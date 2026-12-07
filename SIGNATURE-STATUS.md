@@ -1,0 +1,23 @@
+# 0.9 Signature Edition — checkpoint 1
+
+Base: 46a62a45c050401afbc7279bca59cfa9f6b2616b. Verified code bbc767d, CI 47898705760: Chromium, WebKit, Android and unsigned iOS simulator passed. Separate branch develop/v09-signature. Package stays 0.8.0 until 0.9 integration. No schema change or merge.
+
+## Product audit and first fixes
+
+- Progress has seven navigable task sections; custom period control moved to the period header. Existing analytics remain available and no calculations change. Section focus follows navigation, no new route or browser history.
+- Home shows a compact quick-action area for meal planning, barcode, daily weight and existing recovery form. Recovery visibility preference is respected.
+- Daily nutrition shows actual/target macro amounts and explicit intake above the selected target, with missing calories distinguished.
+- Weight form opens on the selected past/current date, prefilled from that date. Changing date clears the old value or shows that day's entry. No silent copying between dates; save changes only the chosen date.
+- Reuse existing storage, permissions, report and input handlers. No broad visual redesign.
+
+## Verification
+
+New browser regression covers two themes at 320px, date-specific weight edit, unchanged current-day value, all seven analytics jumps and overflow. Existing regression suite retained. Full CI pending; no claim of manual device testing or visual review yet.
+
+## Next checkpoints
+
+1. Food entry and catalog UX: recent/favorite/product search, batch editing, recipe and planner flows; measure actions and preserve snapshots.
+2. Workout UX: active session, one-hand inputs, rest timer, safe-area/keyboard and long names.
+3. Settings and health sources: reduce scrolling, clear permissions, source and backup language.
+4. Product polish: typography, layout, empty/error states, contrast, long content, keyboard navigation, 320/390/430px, both themes.
+5. Final quality and packaging: verify at least 10 daily flows, performance, data compatibility, same-key Android update and unsigned iOS simulator. Physical iPhone/Galaxy, signed iOS, native permissions and real camera/OCR remain explicit field checks. No store publication, servers or monetization.

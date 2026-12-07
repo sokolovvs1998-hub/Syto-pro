@@ -1,8 +1,8 @@
-name: SYTO PRO 0.8 Analytics & Health
+name: SYTO PRO 0.9 Signature Edition
 
 on:
   push:
-    branches: [develop/v03, develop/v07-intelligence, develop/v08-analytics]
+    branches: [develop/v03, develop/v07-intelligence, develop/v08-analytics, develop/v09-signature]
   workflow_dispatch:
 
 permissions:
@@ -27,11 +27,11 @@ jobs:
       - run: SYTO_BROWSER=webkit npm run test:web
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-web
+          name: syto-pro-09-dev-web
           path: dist/preview
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-screens
+          name: syto-pro-09-dev-screens
           path: test-results/screens
   android:
     runs-on: ubuntu-latest
@@ -61,7 +61,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-android-debug
+          name: syto-pro-09-dev-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
   ios:
     runs-on: macos-26

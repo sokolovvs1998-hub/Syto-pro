@@ -31,8 +31,10 @@ function showWidget(name) {
   return !S.view?.hidden?.includes(name);
 }
 function home() {
-  const calories = recorded(day) ? totals(day).k : null;
-  const target = goalsAt(day).k;
+  const actual = recorded(day) ? totals(day) : null;
+  const goals = goalsAt(day);
+  const calories = actual?.k ?? null;
+  const target = goals.k;
   const water = S.water[day] || 0;
   const training = daySport(day);
   const minutes = training.reduce((sum, w) => sum + w.minutes, 0);
@@ -52,21 +54,23 @@ function home() {
     <div class="day-grid"><section class="energy-hero">
       <div class="row between"><h2>Питание</h2><button class="hero-link" data-action="nav" data-page="food">Дневник ${icon("right")}</button></div>
       <div class="hero-kcal"><strong>${fmt(calories)}</strong><span>ккал записано</span></div>
-      <p class="hero-target">${target ? `Ориентир ${num(target)} ккал${calories !== null && calories <= target ? " · осталось " + num(target - calories) : ""}` : "Ориентир можно настроить в профиле"}</p>
+      <p class="hero-target">${target ? `Ориентир ${num(target)} ккал${calories === null ? "" : calories <= target ? " · осталось " + num(target - calories) : " · выше на " + num(calories - target)}` : "Ориентир можно настроить в профиле"}</p>
+      ${actual && calories === null ? '<p class="hero-target">Не у всех записей известна калорийность.</p>' : ""}
       <div class="hero-macros">${[
         ["p", "Белки"],
         ["f", "Жиры"],
         ["c", "Углеводы"],
       ]
         .map(([key, label]) => {
-          const entries = recorded(day) ? totals(day)[key] : null;
-          const goal = goalsAt(day)[key];
-          return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>г</small></strong>
+          const entries = actual?.[key] ?? null;
+          const goal = goals[key];
+          return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>${goal ? " / " + num(goal) : ""} г</small></strong>
           <div class="hero-track"><i style="width:${goal && entries !== null ? Math.min((entries / goal) * 100, 100) : 0}%"></i></div></div>`;
         })
         .join("")}</div>
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
     </section>
+    ${signatureQuickActions()}
     <section class="card meal-overview"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
     ${!S.person.goal ? `<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>` : ""}
     ${

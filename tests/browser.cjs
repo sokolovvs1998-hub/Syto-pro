@@ -528,6 +528,52 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature: home shortcuts, historical weight edit and analytics navigation",async()=>{
+    for(const theme of ["light","dark"]){
+      const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:theme,locale:"ru-RU",timezoneId:"Europe/Moscow"});
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.evaluate(async()=>{
+        const db=await SytoStorage.open(indexedDB);
+        try{
+          const old=await SytoStorage.read(db),s=old.data;
+          s.weights=[{date:shift(today(),-1),kg:90},{date:today(),kg:91}];
+          await SytoStorage.put(db,old.revision,s);
+        }finally{db.close();}
+      });
+      await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+      await page.locator('.signature-quick [data-action="weight"]').click();
+      assert.equal(await page.locator("#weightForm [name=kg]").inputValue(),"91");
+      await page.locator("#weightForm [name=date]").fill(olderDate);
+      assert.equal(await page.locator("#weightForm [name=kg]").inputValue(),"");
+      await click(page,"close");
+      await click(page,"prev");
+      await page.locator('.signature-quick [data-action="weight"]').click();
+      const yesterday=await page.evaluate(()=>shift(today(),-1));
+      assert.equal(await page.locator("#weightForm [name=date]").inputValue(),yesterday);
+      assert.equal(await page.locator("#weightForm [name=kg]").inputValue(),"90");
+      await page.locator("#weightForm [name=kg]").fill("89.5");
+      await formSubmit(page,"weightForm");
+      await page.getByText("Вес сохранён",{exact:true}).waitFor();
+      const values=await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return (await SytoStorage.read(db)).data.weights;}finally{db.close();}});
+      assert.equal(values.find(x=>x.date===yesterday).kg,89.5);
+      assert.equal(values.find(x=>x.date===localDate).kg,91);
+      await page.locator('#nav [data-page="progress"]').click();
+      const links=page.locator("[data-signature-target]");
+      assert.equal(await links.count(),7);
+      for(const id of await links.evaluateAll(xs=>xs.map(x=>x.dataset.signatureTarget))){
+        await page.locator('[data-signature-target="'+id+'"]').click();
+        assert.equal(await page.evaluate(()=>document.activeElement.id),id);
+      }
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await screen(page,"signature-progress-"+theme);
+      assert.deepEqual(errors,[]);
+      await context.close();
+    }
+  });
+
+
   await t.test("Health Analytics: recovery coverage and next-day comparison on 320px",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];

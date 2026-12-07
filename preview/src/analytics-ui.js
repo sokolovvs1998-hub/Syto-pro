@@ -21,7 +21,7 @@ function chartsPanel(dates) {
     state: S,
   });
   const range = SytoAnalytics.bounds(points);
-  const title = `<div class="row between"><h2>Динамика</h2><button class="btn plain" data-action="custom-period">Свой период</button></div>
+  const title = `<div class="row between"><h2>Динамика</h2></div>
     <label>Показатель<select id="chartKind">${Object.entries(chartLabels)
       .map(
         ([k, [name]]) =>

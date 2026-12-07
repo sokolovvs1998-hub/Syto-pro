@@ -713,9 +713,11 @@ document.addEventListener("click", (event) => {
 });
 let editingSport = null;
 function weightForm() {
+  const date = day <= today() ? day : today();
+  const existing = byDate("weights", date)[0];
   openSheet(
     "Записать вес",
-    `<form id="weightForm"><label>Дата<input name="date" type="date" required max="${today()}" value="${today()}"></label><label>Вес, кг<input name="kg" type="number" min="15" max="500" step="0.1" required placeholder="Например, 80,5"></label><button class="btn full">Сохранить</button></form>`,
+    `<form id="weightForm"><label>Дата<input name="date" type="date" required max="${today()}" value="${date}"></label><label>Вес, кг<input name="kg" type="number" min="15" max="500" step="0.1" required value="${existing?.kg ?? ""}" placeholder="Например, 80,5"></label><p class="muted" id="weightDateHint">${existing ? "Сохранение обновит измерение за выбранную дату." : "За выбранную дату ещё нет измерения."}</p><button class="btn full">Сохранить</button></form>`,
   );
 }
 function downloadFile(contents, name) {
@@ -957,7 +959,7 @@ document.addEventListener("submit", async (e) => {
     }
     case "weightForm":
       if (
-        d.date <= today() &&
+        validDate(d.date) && d.date <= today() &&
         (await change((s) => {
           s.weights = s.weights.filter((x) => x.date !== d.date);
           s.weights.push({ date: d.date, kg: n("kg") });
@@ -1983,9 +1985,9 @@ function progress22() {
     fib: "Клетчатка",
   };
   let h =
-    heading("Прогресс", "Данные, а не догадки") +
+    heading("Прогресс", "Питание, тело, спорт и восстановление") +
     datebar() +
-    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p></section>${healthReportCard(p.ds)}${healthAnalyticsPanel(p.ds)}${bodyCompositionPanel(p.ds)}${recoveryAnalyticsPanel(p.ds)}${chartsPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
+    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p><button class="btn plain" data-action="custom-period">Выбрать свой период</button></section>${signatureProgressIndex(p)}<div id="progress-comparison" class="signature-section" tabindex="-1">${healthAnalyticsPanel(p.ds)}${chartsPanel(p.ds)}</div><div id="progress-body" class="signature-section" tabindex="-1">${bodyCompositionPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
       .slice(0, 60)
       .map(
         (w) =>
@@ -1993,7 +1995,7 @@ function progress22() {
       )
       .join(
         "",
-      )}</section><section class="card"><h2>Питание за период</h2><p class="notice">Средние только по подтверждённым дням с известными значениями. Сравнение с историческими ориентирами за те же дни.</p>${Object.keys(
+      )}</section></div><div id="progress-nutrition" class="signature-section" tabindex="-1"><section class="card"><h2>Питание за период</h2><p class="notice">Средние только по подтверждённым дням с известными значениями. Сравнение с историческими ориентирами за те же дни.</p>${Object.keys(
       labs,
     )
       .map((k) => {
@@ -2011,7 +2013,7 @@ function progress22() {
       )
       .join(
         "",
-      )}</details></section><section class="card"><h2>Тренировки</h2><div class="grid"><div><div class="big">${p.ws.length}</div><div class="muted">записано занятий</div></div><div><div class="big">${num(p.minutes)} мин</div><div class="muted">продолжительность</div></div><div><div class="big">${fmt(p.net)}</div><div class="muted">активные ккал · ${p.unknown} без оценки</div></div></div></section>${sportAnalyticsPanel(p.ws)}<section class="card"><div class="row between"><h2 style="margin:0">Замеры</h2><button class="btn secondary" data-action="measure-add22">Записать</button></div>${Object.entries(
+      )}</details></section></div><div id="progress-sport" class="signature-section" tabindex="-1"><section class="card"><h2>Тренировки</h2><div class="grid"><div><div class="big">${p.ws.length}</div><div class="muted">записано занятий</div></div><div><div class="big">${num(p.minutes)} мин</div><div class="muted">продолжительность</div></div><div><div class="big">${fmt(p.net)}</div><div class="muted">активные ккал · ${p.unknown} без оценки</div></div></div></section>${sportAnalyticsPanel(p.ws)}</div><div id="progress-measurements" class="signature-section" tabindex="-1"><section class="card"><div class="row between"><h2 style="margin:0">Замеры</h2><button class="btn secondary" data-action="measure-add22">Записать</button></div>${Object.entries(
       measureLabels22,
     )
       .map(([k, l]) => {
@@ -2020,7 +2022,7 @@ function progress22() {
       })
       .join(
         "",
-      )}<p class="muted">Изменение от первой до последней записи периода.</p><details><summary>История замеров (${ms.length})</summary>${ms.map((x) => `<div class="entry row between"><span>${dateLabel(x.date)}</span><button class="btn secondary" data-action="measure-edit22" data-date="${x.date}">Изменить</button></div>`).join("")}</details></section><section class="card"><div class="row between"><h2 style="margin:0">Восстановление</h2><button class="btn secondary" data-action="checkin22">Записать</button></div><p>Средний сон: ${fmt(average22(sleep), 1)} ч (${sleep.length} записей)</p><p>Самочувствие: ${fmt(average22(mood), 1)}/5 (${mood.length} записей)</p><details><summary>История (${wb.length})</summary>${wb.map((x) => `<div class="entry row between"><span>${dateLabel(x.date)} · ${fmt(x.sleep, 1)} ч</span><button class="btn secondary" data-action="well-edit22" data-date="${x.date}">Изменить</button></div>`).join("")}</details></section>`;
+      )}<p class="muted">Изменение от первой до последней записи периода.</p><details><summary>История замеров (${ms.length})</summary>${ms.map((x) => `<div class="entry row between"><span>${dateLabel(x.date)}</span><button class="btn secondary" data-action="measure-edit22" data-date="${x.date}">Изменить</button></div>`).join("")}</details></section></div><div id="progress-recovery" class="signature-section" tabindex="-1">${recoveryAnalyticsPanel(p.ds)}<section class="card"><div class="row between"><h2 style="margin:0">Восстановление</h2><button class="btn secondary" data-action="checkin22">Записать</button></div><p>Средний сон: ${fmt(average22(sleep), 1)} ч (${sleep.length} записей)</p><p>Самочувствие: ${fmt(average22(mood), 1)}/5 (${mood.length} записей)</p><details><summary>История (${wb.length})</summary>${wb.map((x) => `<div class="entry row between"><span>${dateLabel(x.date)} · ${fmt(x.sleep, 1)} ч</span><button class="btn secondary" data-action="well-edit22" data-date="${x.date}">Изменить</button></div>`).join("")}</details></section></div><div id="progress-report" class="signature-section" tabindex="-1">${healthReportCard(p.ds)}</div>`;
   return h;
 }
 function records22(ws) {
