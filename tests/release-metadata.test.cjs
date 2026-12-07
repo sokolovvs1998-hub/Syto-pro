@@ -1,0 +1,27 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname,"..");
+const read = p => fs.readFileSync(path.join(root,p),"utf8");
+const json = p => JSON.parse(read(p));
+test("0.9 candidate: package, lock, Android and both iOS configurations agree; app identity preserved",()=>{
+  const pkg=json("package.json"), lock=json("package-lock.json");
+  assert.equal(pkg.version,"0.9.0");
+  assert.equal(lock.version,pkg.version);
+  assert.equal(lock.packages[""].version,pkg.version);
+  const gradle=read("android/app/build.gradle");
+  assert.match(gradle,/^\s*versionCode 9\s*$/m);
+  assert.match(gradle,/^\s*versionName "0\.9\.0"\s*$/m);
+  assert.match(gradle,/applicationId "app\.sytopro\.mobile"/);
+  const pbx=read("ios/App/App.xcodeproj/project.pbxproj");
+  assert.deepEqual([...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map(m=>m[1]),["0.9.0","0.9.0"]);
+  assert.deepEqual([...pbx.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)].map(m=>m[1]),["9","9"]);
+  assert.deepEqual([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map(m=>m[1]),["app.sytopro.mobile","app.sytopro.mobile"]);
+  assert.equal(json("capacitor.config.json").appId,"app.sytopro.mobile");
+  assert.equal(json("capacitor.config.json").webDir,"dist/preview");
+  assert.match(read("preview/index.html"),/<title>СЫТО PRO 0\.9<\/title>/);
+  const manifest=json("preview/manifest.webmanifest");
+  assert.equal(manifest.id,"./");assert.equal(manifest.scope,"./");assert.equal(manifest.start_url,"./");
+  assert.equal(manifest.background_color,"#edf1eb");
+});

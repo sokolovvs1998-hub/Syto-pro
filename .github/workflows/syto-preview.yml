@@ -27,12 +27,14 @@ jobs:
       - run: SYTO_BROWSER=webkit npm run test:web
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-09-dev-web
+          name: syto-pro-09-candidate-web
           path: dist/preview
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: syto-pro-09-dev-screens
+          name: syto-pro-09-candidate-screens
           path: test-results/screens
+          if-no-files-found: warn
   android:
     runs-on: ubuntu-latest
     steps:
@@ -61,7 +63,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-09-dev-android-debug
+          name: syto-pro-09-candidate-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
   ios:
     runs-on: macos-26
