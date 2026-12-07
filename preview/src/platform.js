@@ -54,6 +54,23 @@
     }
     exportFile(name, contents);
   }
+  async function saveReport(name, blob) {
+    if (native() && root.Capacitor.Plugins.SytoFiles) {
+      if (blob.type.startsWith("text/csv"))
+        return root.Capacitor.Plugins.SytoFiles.save({ name, contents: await blob.text() });
+      const base64 = await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+        reader.onerror=reject;
+        reader.readAsDataURL(blob);
+      });
+      return root.Capacitor.Plugins.SytoFiles.save({ name, contents: base64, encoding:"base64" });
+    }
+    const url=URL.createObjectURL(blob);
+    const anchor=Object.assign(document.createElement("a"),{href:url,download:name});
+    anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+  }
   function adapter(name) {
     return native() && root.Capacitor.isPluginAvailable?.(name)
       ? root.Capacitor.Plugins[name]
@@ -84,6 +101,12 @@
   const scheduleReminder = (notice) =>
     localAction("SytoNotifications", "schedule", notice);
   // A native adapter can return a local reading only after the user authorizes the named data types.
+  function healthProvider() {
+    const name=healthAdapter();
+    return adapter(name) ? (name==="SytoAppleHealth"?"apple":"android") : null;
+  }
+  const healthStatus = () => localAction(healthAdapter(), "status");
+  const healthSettings = () => localAction(healthAdapter(), "openSettings");
   const healthPermissions = (types) =>
     localAction(healthAdapter(), "requestPermission", { types });
   const healthRead = (range) => localAction(healthAdapter(), "read", range);
@@ -108,9 +131,13 @@
     closeCameras,
     native,
     saveBackup,
+    saveReport,
     capabilities,
     authenticate,
     scheduleReminder,
+    healthProvider,
+    healthStatus,
+    healthSettings,
     healthPermissions,
     healthRead,
   };

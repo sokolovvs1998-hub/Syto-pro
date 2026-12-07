@@ -730,3 +730,13 @@ dialog.sheet {
 @media (max-width: 380px) {
   #main .health-analytics-card .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+#healthImport fieldset {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  padding: .5rem .75rem;
+}
+#healthChoice select { width: 100%; }
+#healthImportPreview .entry,
+#healthChoice + .entry { overflow-wrap: anywhere; }

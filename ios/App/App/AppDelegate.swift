@@ -68,11 +68,27 @@ final class SytoFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelega
             call.reject("Invalid backup")
             return
         }
-        let name = (call.getString("name") ?? "syto-backup.json") as NSString
-        let filename = name.lastPathComponent
-        guard filename.hasSuffix(".json"), filename.count <= 120 else {
+        let filename = call.getString("name") ?? "syto-backup.json"
+        let encoding = call.getString("encoding")
+        guard filename.range(of: #"^[A-Za-z0-9._-]{1,115}\.(json|csv|pdf)$"#, options: .regularExpression) != nil,
+              !filename.hasPrefix(".") else {
             call.reject("Invalid filename")
             return
+        }
+        let bytes: Data
+        if filename.hasSuffix(".pdf") {
+            guard encoding == "base64", contents.utf8.count <= 16_000_000,
+                  let decoded = Data(base64Encoded: contents) else {
+                call.reject("Invalid PDF")
+                return
+            }
+            bytes = decoded
+        } else {
+            guard encoding == nil else {
+                call.reject("Invalid encoding")
+                return
+            }
+            bytes = Data(contents.utf8)
         }
         DispatchQueue.main.async {
             guard self.pending == nil, let presenter = self.bridge?.viewController else {
@@ -83,7 +99,7 @@ final class SytoFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelega
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 let file = directory.appendingPathComponent(filename)
-                try contents.write(to: file, atomically: true, encoding: .utf8)
+                try bytes.write(to: file, options: [.atomic, .completeFileProtection])
                 self.pending = call
                 self.temporaryDirectory = directory
                 let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
@@ -91,7 +107,7 @@ final class SytoFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelega
                 presenter.present(picker, animated: true)
             } catch {
                 try? FileManager.default.removeItem(at: directory)
-                call.reject("Could not prepare backup", nil, error)
+                call.reject("Could not prepare file", nil, error)
             }
         }
     }

@@ -30,6 +30,9 @@
     stress:{label:"Стресс",unit:"/5",kind:"mean"},
     pulse:{label:"Пульс покоя",unit:"уд/мин",kind:"mean"}
   });
+  for (const [type,[label,unit,reducer]] of Object.entries(root.SytoHealthData?.metrics || {})) {
+    metrics["imported_"+type]={label:label+" · импорт",unit,kind:reducer==="sum"?"sum":"mean",imported:type};
+  }
   const known=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
   const total=a=>a.reduce((s,n)=>s+n,0);
   const mean=a=>a.length?total(a)/a.length:null;
@@ -56,7 +59,10 @@
       partial.activeEnergy=workouts.length>0&&net.some(x=>!known(x));
       for(const k of ["workSets","implementVolume","addedVolume"])partial[k]=sport.legacy>0;
       partial.rpeLoad=workouts.length>0&&sport.rpeSessions!==workouts.length;
-      for(const k of Object.keys(metrics))if(!known(values[k]))values[k]=null;
+      for (const [key, metric] of Object.entries(metrics)) {
+        if (metric.imported) values[key]=source.imported?.(metric.imported,date);
+        if (!known(values[key])) values[key]=null;
+      }
       return {date,values,targets,partial};
     });
   }

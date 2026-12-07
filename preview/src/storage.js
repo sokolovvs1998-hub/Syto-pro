@@ -84,6 +84,22 @@
     });
   }
 
+  function eraseHealth(db, expectedRevision, provider) {
+    return access(db, true, (current, store) => {
+      if (!current || current.revision !== expectedRevision) {
+        const error = new Error("Concurrent edit");
+        error.name = "RevisionConflict";
+        throw error;
+      }
+      const next = structuredClone(current);
+      for (const data of [next.data, next.previous])
+        if (data?.healthData) root.SytoHealthData.removeProvider(data, provider);
+      next.revision++;
+      store.put(next, "current");
+      return next;
+    });
+  }
+
   async function checksum(payload) {
     const bytes = new TextEncoder().encode(payload);
     const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -146,6 +162,7 @@
     initialize,
     read,
     put,
+    eraseHealth,
     encode,
     decode,
   };

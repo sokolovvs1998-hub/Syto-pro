@@ -39,6 +39,15 @@ for (const [source, dest] of [
 ]) {
   fs.copyFileSync(path.join(dependencies, source), path.join(ocrDir, dest));
 }
+const pdfDir = path.join(output, "vendor", "report");
+fs.mkdirSync(pdfDir, { recursive: true });
+for (const [source, dest] of [
+  ["build/pdfmake.min.js", "pdfmake.min.js"],
+  ["build/vfs_fonts.js", "vfs_fonts.js"],
+  ["LICENSE", "LICENSE-pdfmake.txt"],
+]) {
+  fs.copyFileSync(path.join(dependencies, "pdfmake", source), path.join(pdfDir, dest));
+}
 const files = fs
   .readdirSync(output, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

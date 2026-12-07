@@ -1,10 +1,20 @@
 "use strict";
 let healthA="weight",healthB="k",healthBucket="auto",healthSelection=0,healthRangeKey="";
+let indexedHealthSnapshot, healthSeries=new Map();
+function importedHealthSeries(type) {
+  if (indexedHealthSnapshot!==S.healthData) {
+    indexedHealthSnapshot=S.healthData;
+    healthSeries=new Map();
+  }
+  if (!healthSeries.has(type)) healthSeries.set(type,Health.daily(Health.state(S),type));
+  return healthSeries.get(type);
+}
 function healthSource(){
   const weight=new Map(S.weights.map(w=>[w.date,w.kg]));
   const measures=new Map((S.measurements||[]).map(w=>[w.date,w]));
   const recovery=new Map(Athlete.state(S).recovery.map(w=>[w.date,w]));
   return {food:dayFood,supp:daySupp,closed:completeDay,goal:goalsAt,workouts:daySport,
+    imported:(kind,d)=>importedHealthSeries(kind).observations.get(d),
     weight:d=>weight.get(d),measure:d=>measures.get(d),recovery:d=>{
       const old=byDate("wellbeing",d)[0],r=recovery.get(d);
       return {...r,sleep:old?old.sleep:r?.sleep,feeling:old?old.mood:r?.feeling,energy:old?.energy??null};
@@ -33,7 +43,10 @@ function healthAnalyticsPanel(dates){
     const ticks=[min,max].map(v=>'<line x1="44" x2="340" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="39" y="'+(y(v)+4)+'" text-anchor="end">'+num(v,1)+'</text>').join("");
     const line=series.map((v,j)=>j>0&&v!==null&&series[j-1]!==null?'<line x1="'+x(j-1)+'" y1="'+y(series[j-1])+'" x2="'+x(j)+'" y2="'+y(v)+'" style="stroke:var(--accent);stroke-width:1.5"/>':"").join("");
     const graph=values.length?'<figure class="trend"><svg viewBox="0 0 360 112" role="img" aria-label="'+esc(m.label)+'">'+ticks+line+marks+'<line id="healthCursor'+i+'" x1="'+x(healthSelection)+'" x2="'+x(healthSelection)+'" y1="8" y2="100" style="stroke:var(--muted);stroke-dasharray:3 3"/><text x="44" y="109">'+dateLabel(dates[0])+'</text><text x="340" y="109" text-anchor="end">'+dateLabel(dates.at(-1))+'</text></svg></figure>':'<p class="empty">Нет полных данных за выбранный период.</p>';
-    return '<section class="entry"><h3>'+esc(m.label)+' · '+(m.kind==="sum"?"сумма записей":"среднее")+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+format(c.current.value,m)+'</b><p class="muted">'+c.current.count+'/'+c.current.days+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+format(c.previous.value,m)+'</b><p class="muted">'+c.previous.count+'/'+c.previous.days+' дн.</p></div></div>'+(c.delta===null?"":'<p class="muted">Разница средних: '+signed22(c.delta,1)+' '+m.unit+'</p>')+(c.current.partial?'<p class="muted">Неполные данные исключены: '+c.current.partial+' дн.</p>':"")+graph+'<p class="muted" id="healthReading'+i+'">'+esc(desc(buckets[healthSelection],key))+'</p></section>';
+    const seriesInfo=m.imported?importedHealthSeries(m.imported):null;
+    const origin=seriesInfo?.sources.find(s=>s.key===seriesInfo.selected);
+    const provenance=m.imported?'<p class="notice">'+(origin?esc(Health.providers[origin.provider]+" · "+origin.origin+" · "+(methodNames[origin.method]||origin.method)):"Выберите один источник в разделе «Данные здоровья».")+' Импорт показан отдельно от ручных записей.</p>':"";
+    return '<section class="entry">'+provenance+'<h3>'+esc(m.label)+' · '+(m.kind==="sum"?"сумма записей":"среднее")+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+format(c.current.value,m)+'</b><p class="muted">'+c.current.count+'/'+c.current.days+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+format(c.previous.value,m)+'</b><p class="muted">'+c.previous.count+'/'+c.previous.days+' дн.</p></div></div>'+(c.delta===null?"":'<p class="muted">Разница средних: '+signed22(c.delta,1)+' '+m.unit+'</p>')+(c.current.partial?'<p class="muted">Неполные данные исключены: '+c.current.partial+' дн.</p>':"")+graph+'<p class="muted" id="healthReading'+i+'">'+esc(desc(buckets[healthSelection],key))+'</p></section>';
   };
   const payload=buckets.map(b=>({date:dateLabel(b.from)+(b.to===b.from?"":" — "+dateLabel(b.to)),a:desc(b,healthA),b:desc(b,healthB)}));
   return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label><label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label></div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+make(healthB,1)+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">Нутриенты: только подтверждённые дни с полным известным составом. Отсутствие записи тренировки не означает подтверждённый отдых. Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';

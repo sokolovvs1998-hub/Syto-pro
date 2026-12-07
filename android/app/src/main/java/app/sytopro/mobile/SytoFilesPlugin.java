@@ -2,6 +2,7 @@ package app.sytopro.mobile;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -19,13 +20,15 @@ public class SytoFilesPlugin extends Plugin {
     public void save(PluginCall call) {
         String name = call.getString("name", "syto-backup.json");
         String contents = call.getString("contents");
-        if (!BackupFile.validName(name) || contents == null || contents.length() > 100_000_000) {
-            call.reject("Invalid backup");
+        String mime = BackupFile.mimeType(name, call.getString("encoding"));
+        if (mime == null || contents == null || contents.length() >
+                (mime.equals("application/pdf") ? 16_000_000 : 100_000_000)) {
+            call.reject("Invalid file");
             return;
         }
         Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         picker.addCategory(Intent.CATEGORY_OPENABLE);
-        picker.setType("application/json");
+        picker.setType(mime);
         picker.putExtra(Intent.EXTRA_TITLE, name);
         startActivityForResult(call, picker, "writeBackup");
     }
@@ -42,9 +45,12 @@ public class SytoFilesPlugin extends Plugin {
         getBridge().execute(() -> {
             try (OutputStream output = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (output == null) throw new IOException("Unable to open document");
-                output.write(call.getString("contents").getBytes(StandardCharsets.UTF_8));
-            } catch (IOException | SecurityException error) {
-                call.reject("Could not save backup", error);
+                String contents = call.getString("contents");
+                output.write("base64".equals(call.getString("encoding"))
+                    ? Base64.decode(contents, Base64.NO_WRAP)
+                    : contents.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | SecurityException | IllegalArgumentException error) {
+                call.reject("Could not save file", error);
                 return;
             }
             call.resolve();

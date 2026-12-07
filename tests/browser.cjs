@@ -215,6 +215,93 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   const platform =
     process.env.SYTO_BROWSER === "webkit" ? "webkit" : "chromium";
 
+  await t.test("Health import: permission, preview, correction, export and deletion at 320px", async () => {
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow",acceptDownloads:true});
+    const page=await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on("pageerror",error=>console.error(error));
+    await page.addInitScript(()=>{
+      let granted=[], count=0;
+      const plugin={
+        status:async()=>({available:true,types:["steps","heart"],granted}),
+        requestPermission:async({types})=>{granted=types.filter(k=>k==="steps");return plugin.status();},
+        read:async({from,types})=>{
+          count++;
+          if (count===1) throw Object.assign(new Error("revoked"),{code:"permissions"});
+          if(count===2) await new Promise(resolve=>setTimeout(resolve,300));
+          return {skipped:types.filter(k=>!granted.includes(k)),records:[
+            {type:"steps",sourceId:"id-1",origin:"example.device",method:"sample",start:from+3600000,end:from+7200000,offset:180,value:987}
+          ]};
+        },
+      };
+      window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",isPluginAvailable:name=>name==="SytoHealthConnect",Plugins:{SytoHealthConnect:plugin}};
+    });
+    await start(page,url);
+    await click(page,"settings");
+    await click(page,"health-open");
+    const panel=page.locator("#healthImport");
+    await panel.getByLabel("Шаги",{exact:true}).check();
+    await panel.getByLabel("Пульс",{exact:true}).check();
+    await click(page,"health-permission");
+    await panel.getByText("Разрешено типов: 1 из 10",{exact:true}).waitFor();
+    await panel.getByRole("button",{name:"Предпросмотр импорта"}).click();
+    await panel.getByText("Разрешения изменились. Проверьте доступ и повторите.",{exact:true}).waitFor();
+    await panel.getByRole("button",{name:"Предпросмотр импорта"}).click();
+    await click(page,"close");
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(()=>SytoHealthData.state(S).records.length),0);
+    await click(page,"health-open");
+    await panel.getByRole("button",{name:"Предпросмотр импорта"}).click();
+    await page.getByText("Новых: 1 · обновлений: 0 · без изменений: 0.",{exact:true}).waitFor();
+    await screen(page,platform+"-health-import");
+    await click(page,"health-commit");
+    await page.getByText("Данные здоровья сохранены",{exact:true}).waitFor();
+    await click(page,"health-open");
+    await panel.getByRole("button",{name:"Предпросмотр импорта"}).click();
+    await page.getByText("Новых: 0 · обновлений: 0 · без изменений: 1.",{exact:true}).waitFor();
+    assert.equal(await page.locator("[data-action=health-commit]").count(),0);
+    await click(page,"close");
+    await click(page,"health-records");
+    await click(page,"health-edit");
+    await page.locator("#healthCorrection [name=value]").fill("1010");
+    await page.locator("#healthCorrection button").click();
+    await page.getByText("Исправление сохранено",{exact:true}).waitFor();
+    const snapshot=await page.evaluate(async()=>{
+      const backup=await SytoStorage.encode(S);
+      const restored=await SytoStorage.decode(backup,valid,migrate);
+      return restored.healthData.records[0];
+    });
+    assert.equal(snapshot.value,987);
+    assert.equal(snapshot.correction.value,1010);
+    await click(page,"close");
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.locator("#healthMetricA").selectOption("imported_steps");
+    await page.getByText("Health Connect · example.device · измерение",{exact:false}).first().waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    await click(page,"health-report-open");
+    const report=page.locator("#healthReportForm");
+    assert.equal(await report.getByRole("checkbox").isChecked(), false);
+    await report.getByRole("checkbox").check();
+    for(const format of ["CSV","PDF"]){
+      const promised=page.waitForEvent("download");
+      await report.getByRole("button",{name:"Скачать "+format}).click();
+      const download=await promised;
+      const buffer=await fs.readFile(await download.path());
+      if (format==="CSV") assert.match(buffer.toString("utf8"),/Шаги · импорт.*1010/);
+      else assert.equal(buffer.subarray(0,5).toString(),"%PDF-");
+      await report.getByText("Файл подготовлен.",{exact:true}).waitFor();
+    }
+    await screen(page,platform+"-health-report");
+    await click(page,"close");
+    await click(page,"settings");
+    page.once("dialog", dialog=>dialog.accept());
+    await click(page,"health-delete");
+    await page.getByText("Импортированные данные удалены",{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>SytoHealthData.state(S).records.length),0);
+    await context.close();
+  });
+  if (process.env.SYTO_HEALTH_ONLY==="1") return;
+
   await t.test(
     "Athlete: restore active workout, save, repeat and schedule a template",
     async () => {
