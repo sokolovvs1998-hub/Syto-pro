@@ -125,6 +125,7 @@
       "completedDays",
       "dayPlans",
       "recommendations",
+      "healthData",
     ];
     if (
       !candidate ||

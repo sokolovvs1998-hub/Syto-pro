@@ -1,0 +1,57 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../preview/src/health-data.js");
+const H = globalThis.SytoHealthData;
+const now = Date.parse("2026-12-07T18:00:00Z");
+const base = Date.parse("2026-12-05T22:00:00Z");
+const raw = (key = "one", extras = {}) => ({ type:"steps", sourceId:key, origin:"device",
+  start:base, end:base + 3600000, offset:180, value:500, method:"sample", ...extras });
+const range = { from:base - 86400000, to:now, types:["steps"] };
+const merge = (data, rows, provider="apple") => H.planImport(data, provider, rows, range, now);
+
+test("idempotent import, revisions, corrections and invalid batches", () => {
+  const h=H.state({});
+  const initial=merge(h,[raw("one",{updatedAt:base}),raw("one",{updatedAt:base})]);
+  assert.equal(initial.counts.added,1);
+  h.records=initial.records;
+  assert.equal(merge(h,[raw("one",{updatedAt:base})]).counts.unchanged,1);
+  h.records[0].correction={value:550,at:now};
+  const next=merge(h,[raw("one",{value:600,updatedAt:base+1000})]);
+  assert.equal(next.counts.retainedCorrections,1);
+  assert.equal(next.records[0].value,600);
+  assert.equal(H.valueOf(next.records[0]),550);
+  assert.equal(H.valid({...h,records:next.records}),true);
+  assert.equal(merge({...h,records:next.records},[raw("one",{updatedAt:base})]).counts.unchanged,1);
+  assert.throws(()=>merge(h,[raw("duplicate"),raw("duplicate",{value:501})]),/invalid-import/);
+  assert.equal(merge(h,[raw("bad",{value:-1})]).counts.rejected,1);
+  assert.equal(h.records[0].value,500);
+});
+test("daily views isolate sources, ignore overlaps, and use recorded offset", () => {
+  const h=H.state({});
+  h.records=merge(h,[raw()]).records;
+  assert.equal(H.measurementDate(h.records[0]),"2026-12-06");
+  h.records=merge(h,[raw()],"android").records;
+  assert.equal(H.daily(h,"steps").observations.size,0);
+  assert.equal(H.daily(h,"steps").unresolved,1);
+  h.choices.steps=H.sourceKey(h.records[0]);
+  assert.equal(H.daily(h,"steps").observations.get("2026-12-06"),500);
+  h.records=merge(h,[raw("overlap",{start:base+1000})]).records;
+  assert.equal(H.daily(h,"steps").overlapping,1);
+  const midnight=merge(H.state({}),[raw("late",{offset:90})]).records;
+  assert.equal(H.daily({...h,records:midnight},"steps").crossDay,1);
+  const data={healthData:h};
+  H.removeProvider(data,"apple");
+  assert.equal(h.records.length,1);
+  assert.equal(h.choices.steps,undefined);
+});
+test("50,000 and 100,000 records validate, repeat and remain representable in backups", () => {
+  const h=H.state({});
+  const records=Array.from({length:100000},(_,i)=>raw(String(i),{start:base+i*1000,end:base+i*1000+1000,value:1}));
+  for (const size of [50000,100000]) {
+    const next=merge(h,records.slice(0,size));
+    const copy=JSON.parse(JSON.stringify({...h,records:next.records}));
+    assert.ok(H.valid(copy));
+    assert.equal(copy.records.length,size);
+    assert.equal(merge(copy,records.slice(0,size)).counts.unchanged,size);
+  }
+});

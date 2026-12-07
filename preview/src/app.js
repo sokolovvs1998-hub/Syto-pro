@@ -219,6 +219,7 @@ function valid(s) {
     validAnalytics(s) &&
     valid23(s) &&
     SytoRecommendation.valid(s.recommendations) &&
+    SytoHealthData.valid(s.healthData) &&
     validFoodPhotos(s.foodPhotos) &&
     Plan.validPlan(s.nutritionPlan, validDate, MEALS, nutrient) &&
     (s.view === undefined ||
