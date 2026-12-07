@@ -1,0 +1,7 @@
+{
+  "appId": "app.sytopro.mobile",
+  "appName": "СЫТО PRO",
+  "webDir": "dist/preview",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "automatic" }
+}

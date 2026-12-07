@@ -1,4 +1,4 @@
-# СЫТО PRO 0.4 — Nutrition Edition
+# СЫТО PRO 0.5 — Smart Scan & Mobile Edition
 
 Локальный дневник питания, тренировок и восстановления. Ветка разработки — `develop/v03`. Сборка находится в `dist/preview`. Стабильная версия 0.1 находится в корневом `index.html`.
 
@@ -31,3 +31,9 @@ python3 -m http.server 8000 --directory dist
 Скачайте архив [SR28ABBR.zip](https://fdc.nal.usda.gov/fdc-datasets/SR-Legacy-Archive/sr28abbr.zip) USDA, извлеките `ABBREV.txt` и выполните `python3 scripts/catalog.py /путь/к/ABBREV.txt`. Состав выборки, ограничения и контрольная сумма входа описаны в [аудите питания](NUTRITION-AUDIT.md). Для обычной сборки скачивать архив не требуется.
 
 Продолжение разработки описано в [ROADMAP.md](ROADMAP.md), [BACKLOG.md](BACKLOG.md) и [DEVELOPMENT.md](DEVELOPMENT.md). [Концепция продукта](PRODUCT.md) · [Стандарты качества](QUALITY.md).
+
+## Сканирование и мобильная сборка
+
+[Установка, сборка и сценарии проверки](MOBILE.md) · [Решения по OCR, каталогу и фото](SMART-SCAN-AUDIT.md).
+
+Для воспроизведения полного каталога выполните `python3 scripts/catalog-archive.py /путь/к/ABBREV.txt`. Сборка PWA и APK использует поставляемый результат. Фотографии этикеток обрабатываются локально, фотографии блюд попадают в резервную копию только после явного сохранения.
