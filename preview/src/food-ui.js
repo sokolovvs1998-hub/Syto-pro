@@ -107,10 +107,11 @@ function measureEvent(event, changedUnit) {
 document.addEventListener("input", (event) => measureEvent(event, false));
 document.addEventListener("change", (event) => measureEvent(event, true));
 
-function extraFields(extras, multiplier = 1) {
-  return `<details class="food-details"><summary>Сахар, натрий, витамины и минералы</summary><div class="grid">${Object.entries(
+function extraFields(extras, multiplier = 1, omitted = []) {
+  return `<details class="food-details"><summary>Дополнительные вещества</summary><div class="grid">${Object.entries(
     Food.fields,
   )
+    .filter(([key]) => !omitted.includes(key))
     .map(
       ([key, [label, unit, max]]) =>
         `<label>${label}, ${unit}<input name="extra-${key}" type="number" min="0" max="${max * multiplier}" step="any" inputmode="decimal" value="${extras?.[key] ?? ""}"></label>`,

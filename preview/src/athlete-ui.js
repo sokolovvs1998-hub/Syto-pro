@@ -17,7 +17,7 @@ function readLive() {
 function persistLive(next, expected) {
   try {
     const raw = JSON.parse(localStorage.getItem(workoutDraftKey));
-    if (expected && (raw?.id!==expected.id || raw.rev!==expected.rev)) {
+    if (expected ? (raw?.id!==expected.id || raw.rev!==expected.rev) : next && Athlete.validDraft(raw,validDate) && !S.sport.some(w=>w.id===raw.id)) {
       notify("Тренировка изменилась в другой вкладке. Откройте её снова.");
       return false;
     }
@@ -83,7 +83,7 @@ function refreshLiveClock() {
 setInterval(refreshLiveClock,1000);
 document.addEventListener("visibilitychange",refreshLiveClock);
 
-const athleteOptions=(values,selected)=>Object.entries(values).map(([v,label])=>`<option value="${v}" ${v===selected?"selected":""}>${esc(label)}</option>`).join("");
+const athleteOptions=(values,selected)=>Object.entries(values).map(([v,label])=>`<option value="${esc(v)}" ${v===selected?"selected":""}>${esc(label)}</option>`).join("");
 const liveNumber=(key,label,value,min,max,step=1)=>`<label>${label}<input type="number" inputmode="${step===1?"numeric":"decimal"}" data-athlete-value="${key}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${value??""}"></label>`;
 function drawLive() {
   const root=$("#athlete-rows");
@@ -264,7 +264,7 @@ document.addEventListener("submit",async ev=>{
     const exercises=Athlete.completed(fresh), minutes=Number(d.minutes);
     const record={id:fresh.id,date:fresh.date,name:fresh.name.trim()||"Силовая тренировка",minutes,sets:0,reps:0,load:0,exercises,
       athlete:{version:1,rpe:d.rpe?Number(d.rpe):null,slot:fresh.slot},
-      energy:Sport.snapshot(null,{...d,type:"strength"},S.person.age),
+      energy:Sport.snapshot(null,{...d,type:"strength"},S.person.restricted?null:S.person.age),
       details:Sport.activityDetails({...d,type:"strength"})};
     if (await change(s=>{
       if (s.sport.some(w=>w.id===record.id)) return;
@@ -280,3 +280,22 @@ document.addEventListener("submit",async ev=>{
     }));
   })) done("Подходы сохранены");
 });
+
+function athletePerformanceText(w) {
+  const d=w.details, p=Sport.performance(w), extras=d?.special||{};
+  if (!d) return "";
+  const parts=[];
+  if (d.type==="hockey"&&extras.kind) parts.push(extras.kind==="match"?"матч":"тренировка");
+  if (p&&["run","walk","ski"].includes(d.type)) parts.push(athleteTime(p.pace*60000)+" мин/км");
+  if (p&&d.type==="bike") parts.push(num(p.speed,1)+" км/ч");
+  if (p&&d.type==="swim") parts.push(athleteTime(p.pace*6000)+" / 100 м");
+  if (extras.ascent!=null) parts.push("набор "+extras.ascent+" м");
+  if (extras.power!=null) parts.push(extras.power+" Вт");
+  if (extras.pulse!=null) parts.push("пульс "+extras.pulse);
+  if (extras.lengths!=null) parts.push("отрезков: "+extras.lengths);
+  if (extras.intervals!=null) parts.push("интервалов: "+extras.intervals);
+  if (extras.goals!=null) parts.push("голов: "+extras.goals);
+  if (extras.assists!=null) parts.push("передач: "+extras.assists);
+  if (d.rpe!=null) parts.push("RPE "+d.rpe);
+  return parts.length?" · "+parts.join(" · "):"";
+}

@@ -215,6 +215,104 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   const platform =
     process.env.SYTO_BROWSER === "webkit" ? "webkit" : "chromium";
 
+  await t.test("Athlete: restore active workout, save, repeat and schedule a template", async () => {
+    const context=await browser.newContext({...devices[platform==="webkit"?"iPhone 13":"Galaxy S9+"],timezoneId:"Europe/Moscow",locale:"ru-RU"});
+    const page=await context.newPage();
+    page.setDefaultTimeout(7500);
+    const errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    const sports=()=>page.getByRole("navigation").getByRole("button",{name:"Спорт",exact:true}).click();
+    await start(page,url);
+    await sports();
+    await click(page,"athlete-start");
+    await page.locator("#athlete-name").fill("Тест зала");
+    for (const [query,key] of [["жим лёжа","bench-press"],["гоблет","goblet-squat"]]) {
+      await click(page,"athlete-add");
+      await page.locator("#athlete-search").fill(query);
+      await page.locator(`#athlete-exercises [data-action=athlete-pick][data-id="${key}"]`).click();
+    }
+    const first=page.locator("[data-ex-index='0']").locator("[data-set-index='0']");
+    await first.getByLabel("Повторы",{exact:true}).fill("5");
+    await first.getByLabel("Кг",{exact:true}).fill("60");
+    await first.getByRole("button",{name:"Отметить подход 1"}).click();
+    await page.locator("#athlete-rest").filter({hasText:"Отдых"}).waitFor();
+    await screen(page,platform+"-athlete-live");
+    const deadline=await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil);
+    await click(page,"athlete-pause");
+    await page.reload();
+    await sports();
+    await click(page,"athlete-start");
+    await page.locator("#athlete-clock").filter({hasText:"Пауза"}).waitFor();
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil),deadline);
+    await click(page,"athlete-pause");
+    await page.locator("[data-ex-index='1']").getByRole("button",{name:"Отметить подход 1"}).click();
+    await click(page,"athlete-review");
+    await page.locator("#athleteFinish [name=template]").fill("Силовая А");
+    await page.locator("#athleteFinish button[type=submit], #athleteFinish button.full").click();
+    await page.getByText("Тренировка сохранена",{exact:true}).waitFor();
+    await click(page,"athlete-repeat");
+    await page.locator("#athlete-rows").getByText("Прошлый раз",{exact:false}).first().waitFor();
+    assert.equal(await page.locator("#athlete-rows [aria-pressed=true]").count(),0);
+    page.once("dialog", dialog=>dialog.accept());
+    await click(page,"athlete-discard");
+    await click(page,"athlete-program-new");
+    await page.locator("#athleteProgram [name=name]").fill("Тест программы");
+    await page.locator("#athleteProgram [name=kind]").selectOption("full");
+    await page.locator("#athleteProgram [name=day-0]").selectOption({label:"Силовая А"});
+    await page.locator("#athleteProgram button.full").click();
+    await page.getByText("Программа сохранена",{exact:true}).waitFor();
+    await screen(page,platform+"-athlete-calendar");
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+  await t.test("Athlete: five sports, recovery and sport nutrition without duplicate entries", async () => {
+    const context=await browser.newContext({...devices[platform==="webkit"?"iPhone 13":"Galaxy S9+"],timezoneId:"Europe/Moscow",locale:"ru-RU"});
+    const page=await context.newPage();
+    page.setDefaultTimeout(7500);
+    page.on("pageerror",error=>console.error(error));
+    await start(page,url);
+    await page.locator('#nav [data-page=sport]').click();
+    for(const [type,inputs] of [
+      ["hockey",{ice:29,goals:2}],["run",{distance:5,intervals:4,pulse:142}],
+      ["bike",{distance:14,power:130}],["swim",{distance:1,pool:25,lengths:40}],
+      ["walk",{distance:3,ascent:20}],
+    ]) {
+      await click(page,"addsport");
+      await page.locator("#sportType").selectOption(type);
+      await fill(page,"sportForm",{name:"Спорт "+type,minutes:45,kg:83,...inputs});
+      await formSubmit(page,"sportForm");
+      await page.getByText("Активность сохранена",{exact:true}).waitFor();
+    }
+    await page.getByText("отрезков: 40",{exact:false}).first().waitFor();
+    await page.getByText("130 Вт",{exact:false}).first().waitFor();
+    await click(page,"athlete-recovery");
+    await fill(page,"athleteRecovery",{sleep:7.5,pulse:58});
+    await page.locator("#athleteRecovery [name=readiness]").selectOption("4");
+    await formSubmit(page,"athleteRecovery");
+    await page.getByText("Данные восстановления сохранены",{exact:true}).waitFor();
+    await screen(page,platform+"-athlete-recovery");
+    await page.locator('#nav [data-page=food]').click();
+    await click(page,"suppnew");
+    await fill(page,"suppForm",{name:"Добавка проверка",amount:25,k:100,p:20,caffeine:0});
+    await formSubmit(page,"suppForm");
+    await page.getByText("Добавка проверка",{exact:true}).waitFor();
+    await click(page,"athlete-supp-plan");
+    await fill(page,"athleteSuppPlan",{name:"По расписанию"});
+    await page.locator("#athleteSuppPlan [name=source]").selectOption({index:1});
+    await formSubmit(page,"athleteSuppPlan");
+    await page.getByText("Расписание сохранено",{exact:true}).waitFor();
+    await page.locator('[data-action=athlete-supp-check]').dblclick();
+    await page.getByText("Приём записан",{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>S.supps.length),2);
+    const snapshot=await page.evaluate(()=>S.athlete);
+    assert.equal(snapshot.recovery[0].sleep,7.5);
+    assert.equal(snapshot.supplementChecks.length,1);
+    await context.close();
+  });
+
+  if (process.env.SYTO_ATHLETE_ONLY==="1") return;
+
   await t.test(
     "fresh profile, complete meal, immutable history, workout, analytics and offline reload",
     async () => {

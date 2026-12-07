@@ -463,6 +463,7 @@ function foodPage() {
     `<section class="grid"><button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="newproduct">Свой продукт</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button><button class="btn secondary" data-action="ocr-open">Этикетка</button></section>` +
     meals() +
     suppPanel() +
+    sportsPlanPanel() +
     recipesPanel() +
     `<section class="card"><h2>Мои продукты</h2>${
       S.custom.some((x) => x.source !== "Мой рецепт")
@@ -925,6 +926,10 @@ document.addEventListener("submit", async (e) => {
         notify("Время на льду не может превышать длительность занятия.");
         return;
       }
+      if (d.type==="hockey" && !n("ice")) {
+        notify("Укажите фактическое время на льду.");
+        return;
+      }
       const x = {
         id: editingSport || id(),
         date: old?.date || day,
@@ -933,7 +938,7 @@ document.addEventListener("submit", async (e) => {
         sets: n("sets"),
         reps: n("reps"),
         load: n("load"),
-        energy: Sport.snapshot(old, d, S.person.age),
+        energy: Sport.snapshot(old, d, S.person.restricted ? null : S.person.age),
         details: Sport.activityDetails(d),
       };
       if (
@@ -1020,7 +1025,7 @@ function sportPage() {
     heading("Спорт", "Энергозатраты и тренировки") +
     datebar() +
     athletePanel() +
-    `<section class="card"><p class="muted">Активные калории · приблизительно</p><div class="big">${list.length > e.unknown ? num(e.net) + " ккал" : "—"}</div><p class="notice">${e.unknown ? e.unknown + " записей без расчёта. " : ""}Расход сверх покоя, не измерение. Ориентир питания тренировочного дня можно изменить отдельно на главной.</p>${p && day === today() ? `<p class="notice">Расход без спорта ≈ ${num(p.base)} ккал. Не складываем автоматически с бытовой активностью.</p>` : ""}<button class="btn full" data-action="addsport">Добавить тренировку</button></section><section class="card"><h2>История дня</h2>${list.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.minutes} мин${x.details?.ice ? " · на льду " + num(x.details.ice) + " мин" : ""}${x.details?.distance ? " · " + num(x.details.distance, 2) + " км" : ""}${x.sets ? " · " + x.sets + " × " + x.reps + " × " + num(x.load, 1) + " кг" : ""}${x.sets ? " · объём " + num(x.sets * x.reps * x.load) + " кг·повт." : ""}</div><div class="muted">${x.energy ? "≈ " + num(x.energy.net) + " активных ккал (" + num(x.energy.low) + "–" + num(x.energy.high) + ") · " + num(x.energy.kg, 1) + " кг" : "Расход неизвестен"}</div></div><button class="iconbtn" data-action="editsport" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}</section>` +
+    `<section class="card"><p class="muted">Активные калории · приблизительно</p><div class="big">${list.length > e.unknown ? num(e.net) + " ккал" : "—"}</div><p class="notice">${e.unknown ? e.unknown + " записей без расчёта. " : ""}Расход сверх покоя, не измерение. Ориентир питания тренировочного дня можно изменить отдельно на главной.</p>${p && day === today() ? `<p class="notice">Расход без спорта ≈ ${num(p.base)} ккал. Не складываем автоматически с бытовой активностью.</p>` : ""}<button class="btn full" data-action="addsport">Добавить тренировку</button></section><section class="card"><h2>История дня</h2>${list.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.minutes} мин${x.details?.ice ? " · на льду " + num(x.details.ice) + " мин" : ""}${x.details?.distance ? " · " + num(x.details.distance, 2) + " км" : ""}${athletePerformanceText(x)}${x.sets ? " · " + x.sets + " × " + x.reps + " × " + num(x.load, 1) + " кг" : ""}${x.sets ? " · объём " + num(x.sets * x.reps * x.load) + " кг·повт." : ""}</div><div class="muted">${x.energy ? "≈ " + num(x.energy.net) + " активных ккал (" + num(x.energy.low) + "–" + num(x.energy.high) + ") · " + num(x.energy.kg, 1) + " кг" : "Расход неизвестен"}</div></div><button class="iconbtn" data-action="editsport" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}</section>` +
     sessionPanel() +
     sessionHistory()
   );
@@ -1073,15 +1078,21 @@ function sportFields(
   entry,
   type = entry?.details?.type || entry?.energy?.type || "other",
 ) {
-  const field = Sport.details[type];
-  if (!field) return "";
-  const [key, label, min, max, step] = field;
-  const value =
-    entry?.details?.[key] ??
-    (key === "ice" && entry?.energy?.type === "hockey"
-      ? entry.energy.minutes
-      : "");
-  return `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  const field=Sport.details[type];
+  const base=field?(()=>{
+    const [key,label,min,max,step]=field;
+    const value=entry?.details?.[key]??(key==="ice"&&entry?.energy?.type==="hockey"?entry.energy.minutes:"");
+    return `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  })():"";
+  const special=Object.entries(Sport.discipline[type]||{}).map(([key,field])=>{
+    const value=entry?.details?.special?.[key]??(key==="kind"?"training":"");
+    if (Array.isArray(field)) {
+      const [label,min,max,step]=field;
+      return `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+    }
+    return `<label>${key==="kind"?"Тип занятия":"Стиль"}<select name="${key}">${athleteOptions(key==="kind"?field:{"":"Не указан",...field},value)}</select></label>`;
+  }).join("");
+  return base+special;
 }
 function sportPreview() {
   const f = $("#sportForm");
@@ -1090,7 +1101,7 @@ function sportPreview() {
     r = Sport.snapshot(
       S.sport.find((x) => x.id === editingSport),
       d,
-      S.person.age,
+      S.person.restricted ? null : S.person.age,
     );
   $("#sportEstimate").textContent = r
     ? `≈ ${r.net} активных ккал (${r.low}–${r.high}); общий расход ≈ ${r.gross} ккал. Оценка.`
@@ -1115,8 +1126,8 @@ const SUP = {
 };
 function suppPanel() {
   const a = daySupp(day),
-    c = a.reduce((s, x) => s + (x.caffeine || 0), 0);
-  return `<section class="card"><div class="row between"><h2 style="margin:0">Спортивное питание</h2><button class="btn secondary" data-action="suppnew">Добавить</button></div><p class="notice" style="margin-top:8px">Калории и БЖУ добавок входят в общий итог. Кофеин по этикеткам добавок: ${num(c)} мг${a.some((x) => x.caffeine === null) ? " (неполные данные)" : ""}. Кофе и чай пока не учитываются.</p>${a.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${num(x.amount, 1)} ${esc(x.unit)} · ${fmt(x.k)} ккал</div></div><button class="iconbtn" data-action="suppedit" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}${a.some((x) => x.category === "creatine") ? '<p class="notice">Креатин может влиять на массу воды в мышцах. По одному взвешиванию нельзя определить причину изменения веса.</p>' : ""}</section>`;
+    c = Food.coverage(dayFood(day), a).caffeine;
+  return `<section class="card"><div class="row between"><h2 style="margin:0">Спортивное питание</h2><button class="btn secondary" data-action="suppnew">Добавить</button></div><p class="notice" style="margin-top:8px">Калории и БЖУ добавок входят в общий итог. Кофеин из продуктов и добавок: ${c.total === null ? "нет данных" : num(c.total) + " мг"}${c.known && !c.complete ? " (известно по " + c.known + " из " + c.count + " записей)" : ""}.</p>${a.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${num(x.amount, 1)} ${esc(x.unit)} · ${fmt(x.k)} ккал</div></div><button class="iconbtn" data-action="suppedit" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}${a.some((x) => x.category === "creatine") ? '<p class="notice">Креатин может влиять на массу воды в мышцах. По одному взвешиванию нельзя определить причину изменения веса.</p>' : ""}</section>`;
 }
 function suppForm(e) {
   openSheet(
@@ -1146,7 +1157,7 @@ function suppForm(e) {
       )
       .join(
         "",
-      )}</div>${extraFields(e?.extras, 10)}<button class="btn full">Сохранить</button>${e ? `<button class="btn danger full" type="button" data-action="suppdel" data-id="${esc(e.id)}" style="margin-top:8px">Удалить</button>` : ""}</form>`,
+      )}</div>${extraFields(e?.extras, 10, ["caffeine"])}<button class="btn full">Сохранить</button>${e ? `<button class="btn danger full" type="button" data-action="suppdel" data-id="${esc(e.id)}" style="margin-top:8px">Удалить</button>` : ""}</form>`,
   );
 }
 // All new actions have a single handler; old dispatcher ignores these names.
@@ -1501,7 +1512,7 @@ function sessionForm(old, template) {
     : 1;
   openSheet(
     old ? "Редактировать силовую тренировку" : "Силовая тренировка",
-    `<form id="sessionForm"><label>Название занятия<input name="title" maxlength="120" required value="${esc(old?.name || template?.title || "Силовая тренировка")}"></label><div class="grid"><label>Продолжительность, мин<input name="minutes" type="number" min="1" max="1440" required value="${old?.minutes || template?.minutes || 60}"></label><label>Масса тела, кг<input name="kg" type="number" min="25" max="400" step="0.1" value="${kg ?? ""}"></label></div><label>Интенсивность<select name="intensity">${["Лёгкая", "Умеренная", "Высокая"].map((x, i) => `<option value="${i}" ${intensity === i ? "selected" : ""}>${x}</option>`).join("")}</select></label><div id="sessionRows"></div><button class="btn secondary full" type="button" data-action="ex-add">+ Упражнение</button><p class="advice" id="sessionTotal"></p><details><summary>Повторить, скопировать или сохранить шаблон</summary><button type="button" class="btn secondary" data-action="repeat-meal">Последний такой приём пищи</button><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120"></label><button class="btn full">Сохранить тренировку</button>${old ? '<button class="btn danger full" style="margin-top:8px" type="button" data-action="session-delete">Удалить тренировку</button>' : ""}</form>`,
+    `<form id="sessionForm"><label>Название занятия<input name="title" maxlength="120" required value="${esc(old?.name || template?.title || "Силовая тренировка")}"></label><div class="grid"><label>Продолжительность, мин<input name="minutes" type="number" min="1" max="1440" required value="${old?.minutes || template?.minutes || 60}"></label><label>Масса тела, кг<input name="kg" type="number" min="25" max="400" step="0.1" value="${kg ?? ""}"></label></div><label>Интенсивность<select name="intensity">${["Лёгкая", "Умеренная", "Высокая"].map((x, i) => `<option value="${i}" ${intensity === i ? "selected" : ""}>${x}</option>`).join("")}</select></label><div id="sessionRows"></div><button class="btn secondary full" type="button" data-action="ex-add">+ Упражнение</button><p class="advice" id="sessionTotal"></p><details><summary>Сохранить шаблон</summary><label>Название шаблона (необязательно)<input name="template" maxlength="120"></label></details><button class="btn full">Сохранить тренировку</button>${old ? '<button class="btn danger full" style="margin-top:8px" type="button" data-action="session-delete">Удалить тренировку</button>' : ""}</form>`,
   );
   drawSession();
 }
@@ -1566,7 +1577,7 @@ function sessionTotals() {
     `${v.sets} подх. · ${v.reps} повт. · ${num(v.volume, 1)} кг·повт. ${e ? " · ≈ " + e.net + " активных ккал (" + e.low + "–" + e.high + ")" : " · расход неизвестен"}. Энергия по всей сессии, не по тоннажу.`;
 }
 function sessionPanel() {
-  return `<section class="card"><h2>Силовые занятия</h2><button class="btn full" data-action="session-new">Собрать тренировку</button><button class="btn secondary full" data-action="session-repeat">Повторить прошлую</button>${(S.workoutTemplates || []).map((t) => `<div class="entry row"><button class="btn secondary grow" data-action="session-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="session-template-del" data-id="${esc(t.id)}" aria-label="Удалить шаблон">×</button></div>`).join("")}<p class="notice">Несколько упражнений, отдельный вес каждого подхода и отдых.</p></section>`;
+  return `<section class="card"><h2>Силовые занятия</h2><button class="btn full" data-action="session-new">Внести прошедшую тренировку</button><button class="btn secondary full" data-action="session-repeat">Повторить прошлую</button>${(S.workoutTemplates || []).map((t) => `<div class="entry row"><button class="btn secondary grow" data-action="session-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="session-template-del" data-id="${esc(t.id)}" aria-label="Удалить шаблон">×</button></div>`).join("")}<p class="notice">Несколько упражнений, отдельный вес каждого подхода и отдых.</p></section>`;
 }
 function sessionHistory() {
   const w = S.sport

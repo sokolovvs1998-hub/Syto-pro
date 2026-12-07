@@ -1,6 +1,7 @@
 (function (root) {
   "use strict";
   const fields = {
+    caffeine: ["Кофеин", "мг", 2000],
     sugar: ["Сахара", "г", 100],
     salt: ["Соль", "г", 100],
     sodium: ["Натрий", "мг", 100000],

@@ -46,12 +46,15 @@ function planDay(date, slots) {
   const coverage = Food.coverage(items);
   const energy = coverage.k;
   const training = daySport(date).length;
+  const scheduled = scheduledTraining(date);
   const plannedTraining = planState().training?.includes(date) || false;
+  const times=scheduled.map(x=>x.time).filter(Boolean).join(" · ");
   return `<section class="card plan-day"><div class="row between wrap"><h2>${new Date(date + "T12:00:00").toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })}</h2>
     ${planView === "week" ? `<button class="btn plain" data-action="plan-focus" data-date="${date}">Открыть день</button>` : ""}</div>
     <p class="muted">${items.length ? `${fmt(energy.total)} ккал в плане${energy.complete ? "" : " · неполные данные"}` : "План пуст"}
       ${target.k ? ` · ориентир ${num(target.k)} ккал` : ""}
-      ${dayPlan23(date) ? " · ориентир тренировочного дня" : ""}${training ? ` · тренировок в дневнике: ${training}` : ""}</p>
+      ${dayPlan23(date) ? " · ориентир тренировочного дня" : ""}${scheduled.length ? " · по программе: " + scheduled.length + (times ? " в " + times : "") : programSlots(date).length ? " · день отдыха по программе" : ""}${training ? ` · тренировок в дневнике: ${training}` : ""}</p>
+    ${scheduled.length && target.k ? `<p class="muted">Ориентиры даты · Б ${fmt(target.p)} г · У ${fmt(target.c)} г. Запланированное занятие не меняет ориентир автоматически.</p>` : ""}
     <button class="btn plain" data-action="schedule-training" data-date="${date}" aria-pressed="${plannedTraining}">${plannedTraining ? "Тренировка запланирована" : "Отметить тренировочный день"}</button>
     ${
       items.length

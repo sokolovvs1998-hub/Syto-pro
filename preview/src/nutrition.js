@@ -37,6 +37,7 @@
     rowing: ["Гребной тренажёр", 5, 11],
     circuit: ["Круговая тренировка", 3.5, 7.5],
     bodyweight: ["Упражнения с весом тела", 3, 6.5],
+    ski: ["Беговые лыжи", 6.8, 12.5],
     other: ["Другая активность", null, null],
   };
   const n = (x, a, b) =>
@@ -84,8 +85,28 @@
           : "standard-met-approx-v1",
     };
   }
+  // Adult Compendium 2024 anchors. Intermediate intensities interpolate between adjacent anchors.
+  const athleteMethod = "adult-compendium-2024-v2";
+  const athleteAnchors = {
+    strength: [3.5, 5, 6], hockey: [8, 9, 10], run: [7.5, 9.3, 12],
+    bike: [4.3, 7, 9], swim: [5.8, 8, 9.8], ski: [6.8, 9, 12.5],
+  };
+  function athleteEnergy(type, kg, minutes, intensity, match=false) {
+    if (!Object.hasOwn(athleteAnchors,type)) return energy(type,kg,minutes,intensity);
+    if (!n(kg,25,400)||!n(minutes,1,1440)||!n(intensity,0,2)) return null;
+    const [lo,mid,hi]=athleteAnchors[type];
+    const met=type==="hockey"&&match?hi:intensity<=1?lo+(mid-lo)*intensity:mid+(hi-mid)*(intensity-1);
+    const factor=3.5*kg*minutes/200;
+    return {type,kg,minutes,met,net:Math.round((met-1)*factor),gross:Math.round(met*factor),
+      low:Math.round((lo-1)*factor),high:Math.round((hi-1)*factor),method:athleteMethod,intensity,match:type==="hockey"&&match};
+  }
   function validEnergy(e) {
     if (!e) return e === null;
+    if (e.method===athleteMethod) {
+      if (!Object.hasOwn(athleteAnchors,e.type)||typeof e.match!=="boolean") return false;
+      const snapshot=athleteEnergy(e.type,e.kg,e.minutes,e.intensity,e.match);
+      return !!snapshot&&["met","net","gross","low","high","match"].every(k=>snapshot[k]===e[k]);
+    }
     const legacy = e.method !== "hockey-compendium-2024";
     const range = metRange(e.type, legacy);
     if (!range) return false;
@@ -162,6 +183,7 @@
     n,
     energy,
     validEnergy,
+    athleteEnergy,
     profileOK,
     profileValid,
     emptyProfile,
