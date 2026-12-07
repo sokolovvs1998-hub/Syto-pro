@@ -1984,7 +1984,7 @@ function progress22() {
   let h =
     heading("Прогресс", "Данные, а не догадки") +
     datebar() +
-    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p></section>${chartsPanel(p.ds)}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
+    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p></section>${chartsPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
       .slice(0, 60)
       .map(
         (w) =>
@@ -2327,6 +2327,28 @@ function intelligenceRows(n, end) {
   });
 }
 
+function goalForecastPanel(){
+  const o=SytoForecast.assess({profile:S.person,days:intelligenceRows(SytoForecast.window,shift(today(),-1))});
+  const reasons={
+    profile:"Сценарий доступен только для подходящих взрослых профилей с целью снижения или набора массы. Дневник работает в любом режиме.",
+    target:"Укажите желаемый вес в профиле.",
+    targetRange:"Для заданной массы эта экспериментальная модель не строит прогноз.",
+    history:"Нужны четыре последовательные недели.",
+    coverage:"Нужно минимум четыре измерения в каждой неделе и хотя бы одно за последние три завершившихся дня.",
+    near:"Последняя недельная медиана близка к цели. Это не подтверждает её устойчивое достижение.",
+    past:"Недельная медиана уже находится за выбранной целью. Проверьте актуальность ориентира.",
+    supplements:"Учёт креатина менялся. Изменение жидкости может искажать тенденцию массы.",
+    direction:"Записанная тенденция не направлена к выбранной цели.",
+    flat:"Изменение массы слишком мало для расчёта срока.",
+    rapid:"Наблюдаемое изменение слишком быстрое для этой модели. Срок не рассчитывается.",
+    variable:"Тенденция неоднородна. Срок по этим наблюдениям не рассчитывается.",
+    horizon:"Цель за пределами горизонта этой простой экстраполяции — 12 недель. Срок не рассчитывается."
+  };
+  const coverage=o.count===undefined?"":'<p class="muted">Измерения: '+o.count+'/28 · по неделям: '+o.weeklyCounts.join(" / ")+'.</p>';
+  const trend=o.current===undefined?"":'<div class="row between"><span>Медиана последней недели</span><b>'+num(o.current,1)+' кг</b></div><div class="row between"><span>Желаемый вес</span><b>'+num(o.goal,1)+' кг</b></div>'+(o.rate===undefined?"":'<div class="row between"><span>Наблюдаемый тренд за неделю</span><b>'+signed22(o.rate,2)+' кг</b></div>');
+  const scenario=o.code==="scenario"?'<div class="big">'+(o.earliest===o.latest?num(o.latest):num(o.earliest)+"–"+num(o.latest))+' нед.</div><p>Условный диапазон до цели, если тенденция продолжится. Не вероятностный прогноз и не обещание срока.</p>':'<p class="notice">'+esc(reasons[o.code]||"Недостаточно данных.")+'</p>';
+  return '<details class="card"><summary>Тенденция к цели веса</summary><p class="muted">Последние 28 завершившихся календарных дней, независимо от выбранного периода графика.</p>'+coverage+trend+scenario+'<p class="notice">Вес меняется не только из-за жира или мышц. Простая экстраполяция не учитывает будущие изменения питания, нагрузки и жидкости. Не меняет цели и не предлагает ускорять снижение или набор массы.</p></details>';
+}
 function observedEnergyPanel(){
   const o=SytoObservedEnergy.assess({profile:S.person,days:intelligenceRows(SytoObservedEnergy.window,shift(today(),-1))});
   const reasons={

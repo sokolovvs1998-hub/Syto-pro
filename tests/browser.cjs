@@ -441,6 +441,34 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Intelligence: conditional weight trend appears only with sufficient observations",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage();
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data;
+        s.person={...SytoEngine.emptyProfile(),sex:"m",age:35,height:180,weight:92,pal:"light",goal:"lose",targetWeight:88};
+        s.weights=dates22(28,shift(today(),-1)).map((date,i)=>({date,kg:92-i*.06}));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.getByText("Тенденция к цели веса",{exact:true}).click();
+    await page.getByText(/Условный диапазон до цели/).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{const old=await SytoStorage.read(db);old.data.weights=old.data.weights.slice(0,20);await SytoStorage.put(db,old.revision,old.data);}finally{db.close();}});
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.getByText("Тенденция к цели веса",{exact:true}).click();
+    await page.getByText(/Нужно минимум четыре измерения/).waitFor();
+    assert.equal(await page.getByText(/Условный диапазон до цели/).count(),0);
+    await context.close();
+  });
+
+
   await t.test("Intelligence: observed energy is read-only and excludes incomplete diaries",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage();
