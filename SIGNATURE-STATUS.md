@@ -29,3 +29,7 @@ Checkpoint 1 CI 47902311231: verify, Android and unsigned iOS simulator all pass
 ## Checkpoint 3 — Athlete Experience
 
 Added live completed/total set count, next unfinished set focus, rest +30 seconds and end controls (absolute deadline retained), date and compact history summary, sticky action footer, and 44px set controls. History lookup scans recorded sessions once and ignores dates after the workout; no change to workout calculations or storage schema. Invalid visible numeric inputs are checked before completion/review, invalid reps/load invalidate the draft's old value, and replacing an exercise or deleting a completed set requires confirmation. Added two unit tests and a 320px dark browser flow. Previous Nutrition CI 47905208860: Android passed, verify running, iOS queued at inspection. New CI pending. Physical keyboard, one-hand usability, signed device testing and actual visual review remain open.
+
+### Nutrition regression correction
+
+CI 47905208860: Chromium failed two existing scenarios because the new accessible favorite button name includes the product name, so unanchored product-button name regex matched both buttons. Tightened the affected product selection locators to start-of-name matches, preserving the original assertions and accessible favorite labels. No product behavior change. Rerun pending.

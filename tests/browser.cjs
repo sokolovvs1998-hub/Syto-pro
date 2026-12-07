@@ -923,13 +923,13 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .click();
       await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
       await page
-        .getByRole("button", { name: /Рис длиннозёрный отварной/ })
+        .getByRole("button", { name: /^Рис длиннозёрный отварной/ })
         .click();
       await page
         .locator("#foodSearch")
         .fill("куриная грудка запечённая без кожи");
       await page
-        .getByRole("button", { name: /Куриная грудка запечённая без кожи/ })
+        .getByRole("button", { name: /^Куриная грудка запечённая без кожи/ })
         .click();
       await screen(page, platform + "-meal");
       await formSubmit(page, "batchForm");
@@ -1462,7 +1462,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await page.locator("#foodSearch").fill("Рис с курицей — тестовый рецепт");
       await page
         .locator("#foodList")
-        .getByRole("button", { name: /Рис с курицей — тестовый рецепт/ })
+        .getByRole("button", { name: /^Рис с курицей — тестовый рецепт/ })
         .click();
       await formSubmit(page, "batchForm");
       await stable(page);
