@@ -1,6 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 require("../preview/src/food-detail.js");
+require("../preview/src/body-sport-analytics.js");
 require("../preview/src/health-analytics.js");
 const A=SytoHealthAnalytics,dates=["2026-01-01","2026-01-02","2026-01-03","2026-01-04"];
 const source={food:d=>d===dates[3]?[]:[{product:{k:200,p:10,f:7,c:20,fib:0,extras:{sodium:d===dates[0]?0:null}},grams:d===dates[0]?1000:1250}],supp:()=>[],closed:d=>d!==dates[2],goal:d=>({k:d===dates[0]?2100:2300}),workouts:d=>d===dates[0]?[{minutes:30,energy:{net:200}}]:d===dates[1]?[{minutes:40,energy:null}]:[],recovery:()=>({sleep:0}),measure:()=>({}),weight:()=>90};

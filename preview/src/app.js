@@ -1984,7 +1984,7 @@ function progress22() {
   let h =
     heading("Прогресс", "Данные, а не догадки") +
     datebar() +
-    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p></section>${healthAnalyticsPanel(p.ds)}${chartsPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
+    `<section class="card"><div class="row wrap">${[7, 14, 30, 90, 365].map((n) => `<button class="btn ${periodDays22 === n && !customPeriod ? "" : "secondary"}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><p class="muted">${dateLabel(p.ds[0])} — ${dateLabel(end)} · питание ${p.logged}/${length} · полных дней ${p.confirmed}</p></section>${healthAnalyticsPanel(p.ds)}${bodyCompositionPanel(p.ds)}${chartsPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
       .slice(0, 60)
       .map(
         (w) =>
@@ -2010,7 +2010,7 @@ function progress22() {
       )
       .join(
         "",
-      )}</details></section><section class="card"><h2>Тренировки</h2><div class="grid"><div><div class="big">${p.ws.length}</div><div class="muted">записано занятий</div></div><div><div class="big">${num(p.minutes)} мин</div><div class="muted">продолжительность</div></div><div><div class="big">${fmt(p.net)}</div><div class="muted">активные ккал · ${p.unknown} без оценки</div></div><div><div class="big">${num(p.ws.reduce((a, w) => a + sessionVolume(w.exercises).volume + (w.exercises ? 0 : w.sets * w.reps * w.load), 0))}</div><div class="muted">кг·повт.</div></div></div>${records22(p.ws)}</section><section class="card"><div class="row between"><h2 style="margin:0">Замеры</h2><button class="btn secondary" data-action="measure-add22">Записать</button></div>${Object.entries(
+      )}</details></section><section class="card"><h2>Тренировки</h2><div class="grid"><div><div class="big">${p.ws.length}</div><div class="muted">записано занятий</div></div><div><div class="big">${num(p.minutes)} мин</div><div class="muted">продолжительность</div></div><div><div class="big">${fmt(p.net)}</div><div class="muted">активные ккал · ${p.unknown} без оценки</div></div></div></section>${sportAnalyticsPanel(p.ws)}<section class="card"><div class="row between"><h2 style="margin:0">Замеры</h2><button class="btn secondary" data-action="measure-add22">Записать</button></div>${Object.entries(
       measureLabels22,
     )
       .map(([k, l]) => {

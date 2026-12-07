@@ -8,6 +8,15 @@
     weight:{label:"Масса тела",unit:"кг",kind:"mean"},
     fat:{label:"Доля жира",unit:"%",kind:"mean"},
     waist:{label:"Талия",unit:"см",kind:"mean"},
+    hips:{label:"Бёдра",unit:"см",kind:"mean"},
+    chest:{label:"Грудь",unit:"см",kind:"mean"},
+    arm:{label:"Рука",unit:"см",kind:"mean"},
+    fatMass:{label:"Жировая масса (оценка)",unit:"кг",kind:"mean"},
+    leanMass:{label:"Безжировая масса (оценка)",unit:"кг",kind:"mean"},
+    workSets:{label:"Выполненные подходы без разминки",unit:"подх.",kind:"sum"},
+    implementVolume:{label:"Объём с весом снаряда",unit:"кг·повт.",kind:"sum"},
+    addedVolume:{label:"Объём с дополнительным весом",unit:"кг·повт.",kind:"sum"},
+    rpeLoad:{label:"Субъективная нагрузка (мин × RPE)",unit:"усл. ед.",kind:"sum"},
     minutes:{label:"Длительность занятий",unit:"мин",kind:"sum"},
     activeEnergy:{label:"Активные калории (оценка)",unit:"ккал",kind:"sum"},
     sessions:{label:"Записанные занятия",unit:"зан.",kind:"sum"},
@@ -35,11 +44,15 @@
         if(metric.goal&&known(goal[k])&&goal[k]>0)targets[k]=goal[k];
       }
       const net=workouts.map(w=>w.energy?.net),mins=workouts.map(w=>w.minutes);
-      Object.assign(values,{weight:source.weight(date),fat:m.bodyFat,waist:m.waist,
+      const weight=source.weight(date),body=root.SytoBodySport.composition(weight,m.bodyFat),sport=root.SytoBodySport.training(workouts);
+      Object.assign(values,{weight,fat:m.bodyFat,waist:m.waist,hips:m.hips,chest:m.chest,arm:m.arm,...body,
+        workSets:sport.legacy?null:sport.workSets,implementVolume:sport.legacy?null:sport.implementVolume,addedVolume:sport.legacy?null:sport.addedVolume,rpeLoad:sport.rpeSessions===workouts.length?sport.rpeLoad:null,
         minutes:workouts.length&&mins.every(known)?total(mins):null,
         activeEnergy:workouts.length&&net.every(known)?total(net):null,
         sessions:workouts.length||null,sleep:r.sleep,readiness:r.readiness,fatigue:r.fatigue,soreness:r.soreness,stress:r.stress,pulse:r.pulse});
       partial.activeEnergy=workouts.length>0&&net.some(x=>!known(x));
+      for(const k of ["workSets","implementVolume","addedVolume"])partial[k]=sport.legacy>0;
+      partial.rpeLoad=workouts.length>0&&sport.rpeSessions!==workouts.length;
       for(const k of Object.keys(metrics))if(!known(values[k]))values[k]=null;
       return {date,values,targets,partial};
     });

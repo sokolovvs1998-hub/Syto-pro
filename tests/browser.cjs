@@ -441,6 +441,33 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Health Analytics: paired composition and classified sports on narrow screen",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data,d=shift(today(),-1);
+        s.weights=[{date:d,kg:90}];
+        s.measurements=[{date:d,waist:90,hips:null,chest:null,arm:null,bodyFat:20}];
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.getByText("Состав тела и замеры",{exact:true}).click();
+    await page.getByText("Безжировая масса (оценка)",{exact:true}).last().waitFor();
+    await page.getByText("72 кг",{exact:true}).waitFor();
+    await page.getByRole("heading",{name:"Спортивная аналитика"}).waitFor();
+    await page.locator("#healthMetricB").selectOption("fatMass");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Health Analytics: shared period, incomplete nutrition and two synchronized metrics",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];

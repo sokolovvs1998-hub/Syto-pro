@@ -18,7 +18,7 @@ function healthAnalyticsPanel(dates){
   if(rangeKey!==healthRangeKey){healthRangeKey=rangeKey;healthSelection=buckets.length-1;}
   healthSelection=Math.max(0,Math.min(buckets.length-1,healthSelection));
   const options=key=>Object.entries(A.metrics).map(([k,m])=>'<option value="'+k+'" '+(key===k?'selected':'')+'>'+esc(m.label)+'</option>').join("");
-  const format=(v,m)=>v==null?"—":num(v,m.unit==="ккал"||m.kind==="sum"?0:1)+" "+m.unit;
+  const format=(v,m)=>v==null?"—":num(v,["ккал","зан.","подх.","мин"].includes(m.unit)?0:1)+" "+m.unit;
   const desc=(b,k)=>{
     const m=A.metrics[k],v=b.metrics[k];
     return m.label+": "+format(v.value,m)+" · дней с данными "+v.count+"/"+v.days+(v.partial?" · неполных "+v.partial:"")+(v.paired?" · факт / цель "+format(v.actual,m)+" / "+format(v.target,m)+" ("+v.paired+" дн.)":"");
@@ -59,4 +59,33 @@ document.addEventListener("input",event=>{
     const cursor=$("#healthCursor"+j),x=44+i/Math.max(1,data.length-1)*296;
     cursor?.setAttribute("x1",x);cursor?.setAttribute("x2",x);
   }
+});
+
+
+function bodyCompositionPanel(dates){
+  const A=SytoHealthAnalytics,B=SytoBodySport,source=healthSource();
+  const data=dates.map(date=>{const m=source.measure(date)||{},weight=source.weight(date);return {date,values:{weight,fat:m.bodyFat,waist:m.waist,hips:m.hips,chest:m.chest,arm:m.arm,...B.composition(weight,m.bodyFat)}};});
+  const fields=["weight","fat","waist","hips","chest","arm","fatMass","leanMass"];
+  const rows=fields.map(k=>{
+    const m=A.metrics[k],v=B.change(data,k);
+    if(!v.count)return '<div class="entry row between"><span>'+esc(m.label)+'</span><b>—</b></div>';
+    return '<div class="entry"><div class="row between"><b>'+esc(m.label)+'</b><b>'+num(v.last.value,1)+' '+m.unit+'</b></div><p class="muted">'+(v.delta===null?"Одна запись: "+dateLabel(v.last.date):dateLabel(v.first.date)+' — '+dateLabel(v.last.date)+' · изменение '+signed22(v.delta,1)+' '+(k==="fat"?"п. п.":m.unit))+' · '+v.count+' изм.</p></div>';
+  }).join("");
+  return '<details class="card"><summary>Состав тела и замеры</summary>'+rows+'<p class="notice">Жировая и безжировая масса рассчитаны только из веса и доли жира, записанных в один день. Это приближения: безжировая масса включает воду, кости и органы и не равна мышечной массе. Изменения от первой к последней записи, без подстановки пропусков.</p></details>';
+}
+let selectedStrengthKey="";
+function sportAnalyticsPanel(sessions){
+  const t=SytoBodySport.training(sessions);
+  const fmt=(v,u)=>v===null?"—":num(v,1)+" "+u;
+  const stats='<div class="grid"><div><p class="muted">Подходы без разминки</p><b>'+fmt(t.workSets,"подх.")+'</b></div><div><p class="muted">Вес снаряда × повторы</p><b>'+fmt(t.implementVolume,"кг·повт.")+'</b></div><div><p class="muted">Доп. вес × повторы</p><b>'+fmt(t.addedVolume,"кг·повт.")+'</b></div><div><p class="muted">Длительность × RPE</p><b>'+fmt(t.rpeLoad,"усл. ед.")+'</b><p class="muted">'+t.rpeSessions+'/'+sessions.length+' занятий</p></div></div>';
+  const muscles=t.muscles.map(x=>'<div class="entry row between"><span>'+esc(x.name)+'</span><b>'+x.sets+' подх.</b></div>').join("");
+  const discipline=t.disciplines.map(d=>'<div class="entry"><b>'+esc(E.A[d.type]?.[0]||"Не классифицировано")+'</b><p>'+d.count+' зан. · '+num(d.minutes)+' мин</p>'+(d.ice!==null?'<p class="muted">На льду '+num(d.ice)+' мин ('+d.iceCount+'/'+d.count+' зан.)</p>':"")+(d.distance!==null?'<p class="muted">Дистанция '+num(d.distance,2)+' км · средний темп '+num(d.pace,2)+' мин/км ('+d.distanceCount+'/'+d.count+' зан. с дистанцией)</p>':"")+'</div>').join("");
+  const active=t.exercises.find(e=>e.key===selectedStrengthKey)||t.exercises[0];
+  const options=t.exercises.map(e=>'<option value="'+esc(e.key)+'" '+(active?.key===e.key?"selected":"")+'>'+esc(e.name+' · '+Athlete.loadModes[e.mode]+' · '+(e.unit==="reps"?"повторы":"время"))+'</option>').join("");
+  const strength=active?'<label>Вариант упражнения<select id="healthStrength">'+options+'</select></label><div class="entry"><b>'+esc(active.name)+'</b><p>'+active.days+' дней · '+active.sets+' подх.</p>'+(active.best?'<p>Наибольший рабочий вес: '+num(active.best.load,1)+' кг × '+active.best.reps+' повт. · '+dateLabel(active.best.date)+'</p>':"")+(active.volume!==null?'<p>Объём: '+num(active.volume,1)+' кг·повт.</p>':"")+'</div>':'<p class="empty">Нет классифицированных подходов.</p>';
+  return '<section class="card"><h2>Спортивная аналитика</h2>'+stats+(t.legacy?'<p class="notice">Старые силовые записи без режима веса: '+t.legacy+'. Они сохранены в истории, но исключены из классифицированных итогов.</p>':"")+'<details><summary>По видам спорта</summary>'+(discipline||'<p class="empty">Нет записей.</p>')+'</details><details><summary>Подходы по основным группам мышц</summary>'+(muscles||'<p class="empty">Нет данных.</p>')+'<p class="muted">По указанной основной группе упражнения. Это число подходов, а не измерение нагрузки на мышцы.</p></details><div class="entry"><h3>Отдельные упражнения</h3>'+strength+'</div><p class="notice">Рабочие, облегчённые, отказные и дроп-сеты учтены; разминка исключена. Упражнения на время, помощь и вес тела не входят в объём повторений с внешним весом. RPE — субъективная оценка, не показатель риска травм.</p></section>';
+}
+document.addEventListener("change",event=>{
+  if(event.target.id!=="healthStrength")return;
+  selectedStrengthKey=event.target.value;render();$("#healthStrength")?.focus();
 });
