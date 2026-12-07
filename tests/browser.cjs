@@ -441,6 +441,37 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Intelligence: observed energy is read-only and excludes incomplete diaries",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage();
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data;
+        s.person={...SytoEngine.emptyProfile(),sex:"m",age:35,height:180,weight:90,pal:"light",goal:"maintain",trainFreq:0};
+        const dates=dates22(42,shift(today(),-1));
+        s.completedDays=dates.map(date=>({date}));
+        s.weights=dates.map(date=>({date,kg:90}));
+        s.food=dates.map(date=>({id:"energy-"+date,date,meal:"Обед",grams:1000,product:{name:"Тестовые данные",k:250,p:10,f:10,c:30,fib:2}}));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();await click(page,"settings");
+    await page.getByText("Энергозатраты по наблюдениям",{exact:true}).click();
+    await page.getByText(/Ориентировочная поддерживающая калорийность по дневнику/).waitFor();
+    assert.match(await page.getByText(/ккал\/сут/).first().innerText(),/2.500/);
+    const goalCount=await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return (await SytoStorage.read(db)).data.goalHistory.length;}finally{db.close();}});
+    assert.equal(goalCount,0);
+    await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{const old=await SytoStorage.read(db);old.data.completedDays.pop();await SytoStorage.put(db,old.revision,old.data);}finally{db.close();}});
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();await click(page,"settings");
+    await page.getByText("Энергозатраты по наблюдениям",{exact:true}).click();
+    await page.getByText(/Нужны все 42 подтверждённых дня/).waitFor();
+    assert.equal(await page.getByText(/Ориентировочная поддерживающая калорийность по дневнику/).count(),0);
+    await context.close();
+  });
+
+
   await t.test("Intelligence: decline and accept decisions persist atomically with the target",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage();
