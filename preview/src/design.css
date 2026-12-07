@@ -791,3 +791,16 @@ dialog.sheet {
 #cartHeading { scroll-margin-top:4.5rem; }
 @media (min-width:430px) { .signature-filters { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (max-width:365px) { #batchForm .food-edit-row { grid-template-columns:minmax(0,1fr) 2.75rem; } #batchForm .food-edit-row .signature-cart-product { grid-column:1 / -1; } }
+
+/* Signature: keep exercise controls accessible during the session. */
+.athlete-livebar { flex-wrap:wrap; gap:.45rem; top:3rem; padding:.45rem .25rem; border-bottom:1px solid var(--line); }
+.athlete-rest-actions { flex:1 0 100%; display:flex; gap:.4rem; flex-wrap:wrap; }
+.athlete-rest-actions[hidden] { display:none !important; }
+.athlete-live-footer { position:sticky; bottom:0; z-index:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.4rem; background:var(--card); padding:.55rem 0; }
+.athlete-live-footer [data-action="athlete-review"] { grid-column:1/-1; }
+.athlete-live-footer .btn { min-width:0; white-space:normal; }
+.athlete-set-main .iconbtn { min-height:44px; min-width:44px; }
+.athlete-set-main label { min-width:0; }
+.athlete-exercise h3 { min-width:0; overflow-wrap:anywhere; }
+.athlete-set { scroll-margin-block:8rem 6rem; }
+@media (max-height:520px) { .athlete-livebar,.athlete-live-footer { position:static; } }

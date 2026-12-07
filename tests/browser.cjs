@@ -528,6 +528,43 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature Athlete: narrow live session, invalid reps, rest controls and next set",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.locator('#nav [data-page="sport"]').click();
+    await click(page,"athlete-start");
+    await click(page,"athlete-add");
+    await page.locator("#athlete-search").fill("жим лёжа");
+    await page.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
+    const first=page.locator('[data-ex-index="0"] [data-set-index="0"]');
+    await first.getByLabel("Повторы",{exact:true}).fill("1001");
+    await first.locator('[data-action="athlete-check"]').click();
+    assert.equal(await first.locator('[data-action="athlete-check"]').getAttribute("aria-pressed"),"false");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).exercises[0].sets[0].reps),null);
+    await first.getByLabel("Повторы",{exact:true}).fill("8");
+    await first.getByLabel("Кг",{exact:true}).fill("60");
+    await first.locator('[data-action="athlete-check"]').click();
+    assert.equal(await page.locator("#athlete-progress").innerText(),"1 / 1 подходов");
+    const deadline=await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil);
+    await click(page,"athlete-rest-more");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil),deadline+30000);
+    await click(page,"athlete-rest-end");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil),null);
+    await click(page,"athlete-set-add");
+    await click(page,"athlete-next");
+    assert.equal(await page.evaluate(()=>document.activeElement.closest("[data-set-index]").dataset.setIndex),"1");
+    page.once("dialog",d=>d.dismiss());
+    await click(page,"athlete-replace");
+    assert.equal(await page.locator("#athlete-rows").count(),1);
+    await screen(page,"signature-athlete-dark");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Signature Nutrition: filter state, live portions and cleared draft",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];

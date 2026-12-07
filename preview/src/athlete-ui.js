@@ -83,9 +83,9 @@ function showLive() {
   liveReturn = "workout";
   openSheet(
     "Тренировка",
-    `<div class="athlete-livebar"><div><b id="athlete-clock"></b><div class="muted" id="athlete-rest" role="timer"></div></div><button class="btn secondary" data-action="athlete-pause">Пауза</button></div>
-    <label>Название занятия<input id="athlete-name" maxlength="120" value="${esc(liveWorkout.name)}"></label><div id="athlete-rows"></div>
-    <div class="row wrap"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn" data-action="athlete-review">Завершить</button></div>
+    `<div class="athlete-livebar"><div><b id="athlete-clock"></b><div class="muted" id="athlete-rest" role="timer"></div><small class="muted" id="athlete-progress"></small></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div>
+    <p class="muted">Дата занятия: ${dateLabel(liveWorkout.date)}</p><label>Название занятия<input id="athlete-name" maxlength="120" value="${esc(liveWorkout.name)}"></label><div id="athlete-rows"></div>
+    <div class="athlete-live-footer"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn secondary" data-action="athlete-next">К подходу</button><button class="btn" data-action="athlete-review">Завершить</button></div>
     <button class="btn plain" data-action="athlete-discard">Удалить черновик</button>`,
   );
   drawLive();
@@ -109,6 +109,10 @@ function refreshLiveClock() {
         : "Отдых завершён";
   $('[data-action="athlete-pause"]').textContent =
     liveWorkout.paused === null ? "Пауза" : "Продолжить";
+  $("#athlete-rest-actions").hidden=rest===null;
+  const p=Athlete.progress(liveWorkout);
+  $("#athlete-progress").textContent=p.done+" / "+p.total+" подходов";
+  $('[data-action="athlete-next"]').disabled=p.next===null;
 }
 setInterval(refreshLiveClock, 1000);
 document.addEventListener("visibilitychange", refreshLiveClock);
@@ -128,15 +132,23 @@ function drawLive() {
   const openSets = new Set(
     [...root.querySelectorAll("details[open]")].map((e) => e.dataset.detail),
   );
+  const catalog=new Map(Exercises.search("",{custom:Athlete.state(S).custom}).map(e=>[e.id,e]));
+  const keys=new Set(liveWorkout.exercises.map(e=>JSON.stringify([e.exerciseId,e.mode,e.unit])));
+  const last=new Map();
+  for(const w of S.sport){
+    if(w.date>liveWorkout.date)continue;
+    for(const e of w.exercises||[]){
+      const key=JSON.stringify([e.exerciseId||"legacy:"+e.name,e.mode||"implement",e.unit||"reps"]);
+      if(keys.has(key)&&(!last.has(key)||last.get(key).date<=w.date))last.set(key,{date:w.date,sets:e.sets});
+    }
+  }
   root.innerHTML =
     liveWorkout.exercises
       .map((e, i) => {
-        const prior = Athlete.history(S.sport, e.exerciseId, e.mode, e.unit)[0];
-        const exercise = Exercises.search("", {
-          custom: Athlete.state(S).custom,
-        }).find((r) => r.id === e.exerciseId);
-        return `<section class="entry athlete-exercise" data-ex-index="${i}"><h3>${esc(e.name)}</h3>
-      <p class="muted">${prior ? "Прошлый раз · " + prior.sets.map((s) => s.reps + (e.unit === "seconds" ? " с" : " повт.") + (s.load ? " × " + num(s.load, 1) + " кг" : "")).join(" · ") : "Для этого варианта пока нет истории"}</p>
+        const prior = last.get(JSON.stringify([e.exerciseId,e.mode,e.unit]));
+        const exercise = catalog.get(e.exerciseId);
+        return `<section class="entry athlete-exercise" data-ex-index="${i}"><div class="row between wrap"><h3>${esc(e.name)}</h3><span class="muted">${e.sets.filter(s=>s.done).length}/${e.sets.length} подх.</span></div>
+      <p class="muted">${prior ? "Прошлый раз · " + dateLabel(prior.date) + " · " + prior.sets.slice(0,4).map((s) => s.reps + (e.unit === "seconds" ? " с" : " повт.") + (s.load ? " × " + num(s.load, 1) + " кг" : "")).join(" · ") + (prior.sets.length>4?" · ещё "+(prior.sets.length-4):"") : "Для этого варианта пока нет истории"}</p>
       <div class="row wrap"><button class="btn plain" data-action="athlete-replace">Заменить</button><button class="iconbtn" data-action="athlete-up" aria-label="Поднять упражнение" ${i === 0 ? "disabled" : ""}>↑</button><button class="iconbtn" data-action="athlete-down" aria-label="Опустить упражнение" ${i === liveWorkout.exercises.length - 1 ? "disabled" : ""}>↓</button><button class="iconbtn" data-action="athlete-remove" aria-label="Удалить упражнение">×</button></div>
       ${exercise?.technique ? `<details data-detail="${i}-tech" ${openSets.has(i + "-tech") ? "open" : ""}><summary>Техника</summary><p>${esc(exercise.technique)}</p></details>` : ""}
       <div class="grid"><label>Учёт веса<select data-athlete-row="mode">${athleteOptions(Athlete.loadModes, e.mode)}</select></label><label>Группа суперсета<select data-athlete-row="group">${athleteOptions({ "": "Нет", A: "A", B: "B", C: "C", D: "D" }, e.group)}</select></label></div>
@@ -305,7 +317,9 @@ document.addEventListener("click", async (ev) => {
   } else if (action === "athlete-library") showExerciseBrowser();
   else if (action === "athlete-back-live") showLive();
   else if (action === "athlete-add") showExerciseBrowser("workout");
-  else if (action === "athlete-replace") showExerciseBrowser("workout", i);
+  else if (action === "athlete-replace") {
+    if(!liveWorkout.exercises[i].sets.some(s=>s.done)||confirm("Заменить упражнение с выполненными подходами?"))showExerciseBrowser("workout",i);
+  }
   else if (action === "athlete-custom") createExerciseForm();
   else if (action === "athlete-ex-more") {
     exerciseOffset += 25;
@@ -354,11 +368,20 @@ document.addEventListener("click", async (ev) => {
       if (sets.length >= 100) return false;
       sets.push({ ...sets.at(-1), done: false });
     });
-  else if (action === "athlete-set-remove")
-    patchLive((d) => {
+  else if (action === "athlete-set-remove"){
+    if(!liveWorkout.exercises[i].sets[j].done||confirm("Удалить выполненный подход?"))patchLive((d) => {
       if (d.exercises[i].sets.length > 1) d.exercises[i].sets.splice(j, 1);
     });
-  else if (action === "athlete-check")
+  }
+  else if (action === "athlete-next"){
+    const next=Athlete.progress(liveWorkout).next;
+    const target=next&&document.querySelector('[data-ex-index="'+next.i+'"] [data-set-index="'+next.j+'"]');
+    if(target){target.querySelector('[data-action="athlete-check"]').focus({preventScroll:true});target.scrollIntoView({block:"center",behavior:"auto"});}
+  }
+  else if (action === "athlete-rest-more"||action==="athlete-rest-end")
+    patchLive(d=>Athlete.adjustRest(d,action==="athlete-rest-more"?30:0,Date.now()),false)&&refreshLiveClock();
+  else if (action === "athlete-check") {
+    if(!validLiveInputs(b.closest("[data-set-index]")))return;
     patchLive((d) => {
       if (d.paused !== null) {
         notify("Сначала продолжите тренировку.");
@@ -369,9 +392,12 @@ document.addEventListener("click", async (ev) => {
         return false;
       }
     });
+  }
   else if (action === "athlete-pause")
-    patchLive((d) => Athlete.togglePause(d, Date.now()));
-  else if (action === "athlete-review") showWorkoutReview();
+    patchLive((d) => Athlete.togglePause(d, Date.now()),false)&&refreshLiveClock();
+  else if (action === "athlete-review") {
+    if(validLiveInputs($("#athlete-rows")))showWorkoutReview();
+  }
   else if (
     action === "athlete-discard" &&
     confirm("Удалить незавершённую тренировку?") &&
@@ -393,6 +419,23 @@ document.addEventListener("click", async (ev) => {
   )
     openStrengthHistory(entry());
 });
+// An invalid visible value must never be replaced by an older draft value
+// during check/review. Optional empty inputs are valid; model checks required
+// repetitions and load. A completed set must have valid visible values too.
+function validLiveInputs(scope){
+  if(!scope)return false;
+  for(const field of scope.querySelectorAll('input[type="number"]')){
+    const required=["reps","load"].includes(field.dataset.athleteValue);
+    if(!field.validity.valid||(required&&field.value==="")){
+      const detail=field.closest("details");
+      if(detail)detail.open=true;
+      field.focus();
+      notify("Проверьте число в поле «"+field.getAttribute("aria-label")+"».");
+      return false;
+    }
+  }
+  return true;
+}
 function workoutInput(ev) {
   const t = ev.target;
   if (!$("#sheet").open) return;
@@ -418,7 +461,20 @@ function workoutInput(ev) {
     t.dataset.athleteRow === undefined
   )
     return;
-  if (t.type === "number" && t.value !== "" && !t.validity.valid) return;
+  if (t.type === "number" && t.value !== "" && !t.validity.valid) {
+    // Invalid required numeric input invalidates the saved value rather than
+    // silently preserving a completed set with old repetitions or load.
+    if(["reps","load"].includes(t.dataset.athleteValue)){
+      const i=Number(t.closest("[data-ex-index]").dataset.exIndex),j=Number(t.closest("[data-set-index]").dataset.setIndex);
+      if(patchLive(d=>{const set=d.exercises[i].sets[j];set[t.dataset.athleteValue]=null;set.done=false;},false)){
+        const button=t.closest("[data-set-index]").querySelector('[data-action="athlete-check"]');
+        button.setAttribute("aria-pressed","false");
+        button.closest(".athlete-set").classList.remove("athlete-set-done");
+        refreshLiveClock();
+      }
+    }
+    return;
+  }
   const i = Number(t.closest("[data-ex-index]").dataset.exIndex);
   patchLive(
     (d) => {

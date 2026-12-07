@@ -340,7 +340,27 @@
           : null,
     };
   }
+  // Controls deliberately leave workout pause state and elapsed time untouched.
+  function adjustRest(draft, seconds, now) {
+    if (!n(now,0,8.64e15) || !Number.isInteger(seconds) || seconds<0 || seconds>3600 || draft.restUntil===null) return false;
+    draft.restUntil=seconds===0?null:Math.min(now+3600000,Math.max(now,draft.restUntil)+seconds*1000);
+    return true;
+  }
+  function progress(draft) {
+    let total=0,done=0,exercises=0,next=null;
+    for(const [i,row] of draft.exercises.entries()){
+      if(row.sets.some(s=>s.done))exercises++;
+      for(const [j,set] of row.sets.entries()){
+        total++;
+        if(set.done)done++;
+        else if(next===null)next={i,j};
+      }
+    }
+    return {total,done,exercises,next};
+  }
   root.SytoAthlete = {
+    adjustRest,
+    progress,
     setKinds,
     loadModes,
     planKinds,
