@@ -49,10 +49,12 @@ npm run build:android
 
 Для повторных APK используйте один keystore с тем же alias. Укажите путь и секреты вне Git через `SYTO_SIGNING_STORE`, `SYTO_SIGNING_STORE_PASSWORD`, `SYTO_SIGNING_KEY_ALIAS` и `SYTO_SIGNING_KEY_PASSWORD`. Это необязательная конфигурация тестового пакета. Для обычной сборки применяется ключ среды Gradle. Перед переходом с APK другого ключа экспортируйте дневник, затем проверьте восстановление после чистой установки.
 
-В Android откройте «Настройки и профиль → Данные здоровья → Health Connect». Выберите типы, подтвердите разрешения в системе, проверьте период и предпросмотр. Отдельно повторите с одним разрешённым типом, отозванным доступом, двумя пересекающимися источниками и отменой до сохранения. На Galaxy включите передачу в Health Connect в Samsung Health, если она доступна. Поддержка конкретных показателей зависит от версии и настроек приложений. [Android Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started)
+В Android откройте «Настройки и профиль → Данные здоровья → Health Connect». Выберите типы, подтвердите разрешения в системе, проверьте период и предпросмотр. Отдельно повторите с одним разрешённым типом, отозванным доступом, двумя пересекающимися источниками и отменой до сохранения. На Galaxy включите передачу в Health Connect в Samsung Health, если она доступна. Начните со сверки шагов, тренировки, пульса и сна. Galaxy Watch передаёт их через Samsung Health на телефоне. Поддержка показателей зависит от версии и настроек приложений. [Android Health Connect](https://developer.android.com/health-and-fitness/health-connect/get-started) · [Samsung Health Connect FAQ](https://developer.samsung.com/health/health-connect-faq.html)
 
 ## HealthKit на iPhone
 
 Для установки из Xcode App ID и профиль подписи должны поддерживать HealthKit. В проект включены capability и описание доступа на чтение. В «Настройки и профиль → Данные здоровья → Apple Health» выполните тот же сценарий. Состояние чтения отдельных типов Apple приложению не раскрывает. Доступ проверяется в профиле приложения «Здоровье». На iPhone нужен подписанный проект Xcode; нативные разрешения на физическом устройстве проверяются отдельно. [Документация Apple](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data)
+
+Apple HealthKit возвращает дистанцию ходьбы и бега, а также HRV методом SDNN. Health Connect возвращает свои записи дистанции и HRV методом RMSSD. Эти ряды имеют разное происхождение.
 
 Apple Watch и Galaxy Watch появляются как источники через записи, которые их приложения реально передают в Apple Health или Health Connect. Garmin может передать только поддерживаемые данные через доступного посредника. Прямой облачной интеграции с Garmin нет.
