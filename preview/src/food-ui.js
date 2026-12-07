@@ -1,0 +1,318 @@
+"use strict";
+
+const Food = window.SytoFoodDetail;
+const Search = window.SytoSearch;
+let searchState;
+
+function foodSearchState() {
+  if (searchState?.state === S) return searchState;
+  const catalog = Search.index([...S.custom, ...FOODS], category23);
+  const recent = new Map();
+  S.food
+    .slice(-100)
+    .forEach(({ product }, i) =>
+      recent.set(product.id || C.normalize(product.name), i + 1),
+    );
+  searchState = {
+    state: S,
+    catalog,
+    recent,
+    frequency: C.frequent(S.food),
+    favorite: new Set(S.favorites),
+  };
+  return searchState;
+}
+function findFoods(query, options = {}) {
+  const { catalog, ...context } = foodSearchState();
+  return Search.search(catalog, query, { ...context, ...options });
+}
+function findFood(id) {
+  return foodSearchState().catalog.byId.get(id);
+}
+
+function amountLabel(record) {
+  const { product, grams, quantity } = record;
+  const base = `${num(grams, 3)} ${Food.labels[Food.baseUnit(product)]}`;
+  if (!quantity || quantity.unit === Food.baseUnit(product)) return base;
+  const option = Food.units(product).find((unit) => unit.id === quantity.unit);
+  return option
+    ? `${num(quantity.value, 3)} × ${option.label.toLowerCase()} (${base})`
+    : base;
+}
+
+function quantityControls(row, field, index = 0) {
+  const { product, grams, quantity } = row;
+  const available = Food.units(product);
+  const base = Food.baseUnit(product);
+  const selected = quantity?.unit || base;
+  return `<div class="food-quantity" data-measure-field="${field}" data-index="${index}">
+      <input type="number" step="any" min="0.001" max="5000" required inputmode="decimal"
+        data-${field}="${index}" aria-label="Количество ${esc(product.name)}" value="${quantity?.value ?? grams}">
+      ${
+        available.length > 1
+          ? `<select aria-label="Единица для ${esc(product.name)}" data-measure-unit>
+        ${available.map(({ id, label, factor }) => `<option value="${id}" ${id === selected ? "selected" : ""}>${esc(label)}${factor === 1 ? "" : ` (${num(factor, 2)} ${Food.labels[base]})`}</option>`).join("")}</select>`
+          : `<span class="muted">${Food.labels[base]}</span>`
+      }
+    </div>`;
+}
+
+function newFoodItem(product) {
+  const grams = Math.max(
+    1,
+    Math.min(5000, Math.round((product.portion || 100) * 1000) / 1000),
+  );
+  return { product: C.snapshot(product), grams };
+}
+function storedFoodItem({ product, grams, quantity }) {
+  return { product, grams, ...(quantity ? { quantity } : {}) };
+}
+function readMeasure(row, editor, changedUnit) {
+  const input = editor.querySelector("input");
+  const unit =
+    editor.querySelector("select")?.value || Food.baseUnit(row.product);
+  if (changedUnit) {
+    const factor = Food.units(row.product).find(
+      (item) => item.id === unit,
+    ).factor;
+    input.value = String(Number(((row.grams || 100) / factor).toFixed(6)));
+  }
+  const value = Number(input.value);
+  const grams = Food.baseAmount(row.product, unit, value);
+  input.setCustomValidity(
+    grams === null ? "Укажите порцию от 1 до 5000 г или мл." : "",
+  );
+  row.grams = grams ?? 0;
+  row.quantity = grams === null ? undefined : { unit, value };
+}
+function measureEvent(event, changedUnit) {
+  const editor = event.target.closest("[data-measure-field]");
+  if (!editor) return;
+  if (changedUnit !== event.target.matches("select")) return;
+  const { measureField, index } = editor.dataset;
+  if (measureField === "cart") {
+    readMeasure(cart[Number(index)], editor, changedUnit);
+    cartTotals();
+  } else if (measureField === "recipe") {
+    readMeasure(recipeDraft[Number(index)], editor, changedUnit);
+    recipeTotals();
+  } else if (measureField === "single") {
+    readMeasure(singleFood, editor, changedUnit);
+    preview();
+  }
+}
+document.addEventListener("input", (event) => measureEvent(event, false));
+document.addEventListener("change", (event) => measureEvent(event, true));
+
+function extraFields(extras, multiplier = 1) {
+  return `<details class="food-details"><summary>Сахар, натрий, витамины и минералы</summary><div class="grid">${Object.entries(
+    Food.fields,
+  )
+    .map(
+      ([key, [label, unit, max]]) =>
+        `<label>${label}, ${unit}<input name="extra-${key}" type="number" min="0" max="${max * multiplier}" step="any" inputmode="decimal" value="${extras?.[key] ?? ""}"></label>`,
+    )
+    .join("")}</div></details>`;
+}
+function readExtraFields(data) {
+  return Object.fromEntries(
+    Object.keys(Food.fields)
+      .filter((key) => data["extra-" + key])
+      .map((key) => [key, Number(data["extra-" + key])]),
+  );
+}
+function portionFields(product) {
+  return `<details class="food-details"><summary>Сколько в штуке, упаковке или ложке</summary>
+    <p class="muted">Укажите вес или объём одной меры по упаковке либо взвесьте её.</p>
+    <div class="grid">${["piece", "pack", "tbsp", "tsp", "cup"]
+      .map(
+        (key) => `<label>${Food.labels[key]}
+      <input name="measure-${key}" aria-label="${Food.labels[key]}, количество в базовой единице" type="number"
+        min="1" max="5000" step="any" value="${product?.portions?.find((portion) => portion.id === key)?.factor ?? ""}"></label>`,
+      )
+      .join("")}</div></details>`;
+}
+function readPortions(data) {
+  return ["piece", "pack", "tbsp", "tsp", "cup"]
+    .filter((key) => data["measure-" + key])
+    .map((key) => ({
+      id: key,
+      label: Food.labels[key],
+      factor: Number(data["measure-" + key]),
+      origin: "Измерено пользователем",
+    }));
+}
+
+function nutritionDetails(date) {
+  const entries = dayFood(date),
+    supplements = daySupp(date);
+  if (!entries.length && !supplements.length) return "";
+  const coverage = Food.coverage(entries, supplements);
+  const fields = {
+    k: ["Калории", "ккал"],
+    p: ["Белки", "г"],
+    f: ["Жиры", "г"],
+    c: ["Углеводы", "г"],
+    fib: ["Клетчатка", "г"],
+    ...Food.fields,
+  };
+  return `<details class="card nutrient-table"><summary>Нутриенты и полнота данных</summary>
+    <p class="muted">Указано, сколько записей содержит значение. В частичный итог входят известные значения.</p>
+    ${Object.entries(fields)
+      .map(([key, [name, unit]]) => {
+        const { total, known, count, complete } = coverage[key];
+        const shown =
+          total === null ? "Нет данных" : `${num(total, 3)} ${unit}`;
+        return `<div class="entry row between"><span>${name}</span><div class="nutrient-value"><b>${shown}</b><small class="muted">${known} из ${count}${known && !complete ? " · частично" : ""}</small></div></div>`;
+      })
+      .join("")}</details>`;
+}
+
+// Preview features; grouped food entry is atomic over existing record format.
+let cart = [],
+  cartDay = null,
+  cartMeal = null,
+  editedMeal = null,
+  editedProducts = [],
+  cartPlan = null;
+function foodPicker(m, f, editing = false, plan = null) {
+  cartPlan = plan;
+  editedMeal = editing ? m : null;
+  editedProducts = editing
+    ? dayFood(day)
+        .filter((x) => x.meal === m)
+        .map((x) => x.id)
+    : [];
+  foodMode = "all";
+  foodCategory23 = "all";
+  pendingMeal = m || mealGuess();
+  cartMeal = pendingMeal;
+  cartDay = plan?.date || day;
+  cart = plan?.slot
+    ? structuredClone(plan.slot.items).map((x) => ({
+        ...x,
+        originalGrams: x.grams,
+      }))
+    : f
+      ? [newFoodItem(f)]
+      : editing
+        ? dayFood(day)
+            .filter((x) => x.meal === m)
+            .map((x) => ({ ...storedFoodItem(x), recordId: x.id }))
+        : [];
+  openSheet(
+    plan
+      ? "Запланировать приём пищи"
+      : editing
+        ? "Изменить приём пищи"
+        : "Собрать приём пищи",
+    `<form id="batchForm">${plan ? `<p class="muted">${dateLabel(cartDay)} · Питание по плану</p>` : ""}${mealSelect(cartMeal)}<label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="row wrap food-filters"><button type="button" class="btn plain grow" data-action="favfilter">Избранное</button><button type="button" class="btn plain grow" data-action="recentfilter">Недавние</button><button type="button" class="btn plain grow" data-action="frequentfilter">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
+      catLabels23,
+    )
+      .map(([k, v]) => `<option value="${k}">${v}</option>`)
+      .join(
+        "",
+      )}</select></label><div class="composer-results" id="foodList"></div><div class="row wrap"><button type="button" class="btn secondary" data-action="label-food">С этикетки</button><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button></div><h3>Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Повторить, скопировать или сохранить шаблон</summary><button type="button" class="btn secondary" data-action="repeat-meal">Последний такой приём пищи</button><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+  );
+  filterFood("");
+  renderCart();
+}
+let foodMode = "all",
+  foodCategory23 = "all";
+function filterFood(q) {
+  if (!$("#foodList")) return;
+  const a = findFoods(q, {
+    category: foodCategory23,
+    mode: foodMode,
+    limit: 40,
+  });
+  $("#foodList").innerHTML =
+    a
+      .slice(0, 60)
+      .map(
+        (f) =>
+          `<div class="entry row"><button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${f.unit === "ml" ? "мл" : "г"} · ${esc(f.source || "Мой продукт")}</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="Избранное">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div>`,
+      )
+      .join("") || '<p class="empty">Нет подходящих продуктов.</p>';
+}
+function renderCart() {
+  const r = $("#cartRows");
+  if (!r) return;
+  r.innerHTML =
+    cart
+      .map(
+        (x, i) =>
+          `<div class="entry food-edit-row"><b>${esc(x.product.name)}</b>${quantityControls(x, "cart", i)}<button type="button" class="iconbtn" data-action="cartdel" data-index="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button></div>`,
+      )
+      .join("") || '<p class="empty">Выберите продукты из списка.</p>';
+  cartTotals();
+}
+function cartTotals() {
+  if (!$("#cartTotals")) return;
+  const t = E.sum(cart);
+  $("#cartTotals").textContent = cart.length
+    ? `${fmt(t.k)} ккал · Б ${fmt(t.p, 1)} · Ж ${fmt(t.f, 1)} · У ${fmt(t.c, 1)} г`
+    : "Приём пищи пока пуст.";
+}
+
+let recipeDraft = [],
+  recipeId = null;
+function recipeForm(r, copying = false) {
+  recipeId = copying ? null : r?.id || null;
+  recipeDraft = clone21(r?.items || []);
+  openSheet(
+    copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
+    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div class="composer-results" id="recipeResults"></div><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+  );
+  recipeSearch("");
+  drawRecipe();
+}
+function recipeSearch(q) {
+  const root = $("#recipeResults");
+  if (!root) return;
+  root.innerHTML =
+    findFoods(q, { exclude: recipeId, limit: 25 })
+      .filter((x) => x.source !== "Мой рецепт")
+      .map(
+        (x) =>
+          `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span></button>`,
+      )
+      .join("") || '<p class="empty">Ничего не найдено</p>';
+}
+function drawRecipe() {
+  if (!$("#recipeRows")) return;
+  $("#recipeRows").innerHTML =
+    recipeDraft
+      .map(
+        (x, i) =>
+          `<div class="entry food-edit-row"><b>${esc(x.product.name)}</b>${quantityControls(x, "recipe", i)}<button class="iconbtn" type="button" data-action="recipe-remove" data-i="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button></div>`,
+      )
+      .join("") || '<p class="empty">Выберите ингредиенты</p>';
+  recipeTotals();
+}
+function recipeData() {
+  const f = $("#recipeForm"),
+    d = Object.fromEntries(new FormData(f));
+  return {
+    id: recipeId || id(),
+    name: d.title.trim(),
+    cooked: Number(d.cooked),
+    servings: Number(d.servings),
+    items: clone21(recipeDraft),
+  };
+}
+function recipeTotals() {
+  if (!$("#recipeForm")) return;
+  const r = recipeData();
+  if (!r.cooked || !r.servings || !r.items.length) {
+    $("#recipeTotal").textContent =
+      "Добавьте ингредиенты и укажите готовый вес.";
+    return;
+  }
+  const z = recipeCalc(r);
+  $("#recipeTotal").textContent =
+    `Всё блюдо: ${fmt(z.total.k)} ккал · на 100 г: ${fmt(z.product.k, 1)} ккал, Б ${fmt(z.product.p, 1)} / Ж ${fmt(z.product.f, 1)} / У ${fmt(z.product.c, 1)} г · порция ${num(z.portion, 1)} г ≈ ${fmt(z.total.k === null ? null : z.total.k / r.servings)} ккал.`;
+}
+function recipesPanel() {
+  return `<section class="card"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>${(S.recipes || []).map((r) => `<div class="entry row"><div class="grow"><b>${esc(r.name)}</b><p class="muted">${fmt(recipeCalc(r).product.k, 1)} ккал/100 г · порция ${num(r.cooked / r.servings, 1)} г</p></div><button class="iconbtn" data-action="recipe-duplicate" data-id="${esc(r.id)}" aria-label="Копировать рецепт">⧉</button><button class="iconbtn" data-action="recipe-edit" data-id="${esc(r.id)}" aria-label="Редактировать">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(r.id)}" aria-label="Добавить в дневник">+</button></div>`).join("") || '<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
+}

@@ -74,6 +74,8 @@ const str = (x, max = 120) =>
 const nutrient = (o) =>
   o &&
   str(o.name) &&
+  SytoFoodDetail.validExtras(o.extras) &&
+  SytoFoodDetail.validMeasures(o.portions) &&
   ["k", "p", "f", "c", "fib"].every(
     (k) => o[k] === null || finite(o[k], 0, k === "k" ? 1000 : 100),
   );
@@ -106,7 +108,8 @@ const validV1 = (s) => {
         validDate(x.date) &&
         MEALS.includes(x.meal) &&
         finite(x.grams, 1, 5000) &&
-        nutrient(x.product),
+        nutrient(x.product) &&
+        SytoFoodDetail.validQuantity(x),
     ) &&
     s.sport.every(
       (x) =>
@@ -169,6 +172,7 @@ function valid(s) {
         str(x.category) &&
         str(x.unit) &&
         finite(x.amount, 0.01, 10000) &&
+        SytoFoodDetail.validExtras(x.extras, 10) &&
         ["k", "p", "f", "c", "fib", "caffeine"].every(
           (k) =>
             x[k] === null ||
@@ -195,7 +199,11 @@ function valid(s) {
         Array.isArray(t.items) &&
         t.items.length > 0 &&
         t.items.every(
-          (i) => i && finite(i.grams, 1, 5000) && nutrient(i.product),
+          (i) =>
+            i &&
+            finite(i.grams, 1, 5000) &&
+            nutrient(i.product) &&
+            SytoFoodDetail.validQuantity(i),
         ),
     ) &&
     Array.isArray(s.favorites) &&
@@ -205,6 +213,7 @@ function valid(s) {
     validExtras(s) &&
     validAnalytics(s) &&
     valid23(s) &&
+    Plan.validPlan(s.nutritionPlan, validDate, MEALS, nutrient) &&
     (s.view === undefined ||
       (s.view &&
         ["system", "light", "dark"].includes(s.view.theme) &&
@@ -427,7 +436,7 @@ function foodRows(m) {
         .slice(0, 100)
         .map(
           (e) =>
-            `<div class="entry row"><div class="grow"><b>${esc(e.product.name)}</b><div class="muted">${num(e.grams, 1)} ${e.product.unit === "ml" ? "мл" : "г"}</div></div><span class="amount">${fmt(e.product.k === null ? null : (e.product.k * e.grams) / 100)} ккал</span><button class="iconbtn" data-action="editfood" data-id="${esc(e.id)}" aria-label="Изменить">${icon("edit")}</button></div>`,
+            `<div class="entry row"><div class="grow"><b>${esc(e.product.name)}</b><div class="muted">${amountLabel(e)}</div></div><span class="amount">${fmt(e.product.k === null ? null : (e.product.k * e.grams) / 100)} ккал</span><button class="iconbtn" data-action="editfood" data-id="${esc(e.id)}" aria-label="Изменить">${icon("edit")}</button></div>`,
         )
         .join("")
     : '<div class="empty">Пока нет записей</div>';
@@ -442,14 +451,27 @@ function foodPage() {
   return (
     heading("Питание", "Продукты, порции и дневник") +
     datebar() +
+    `<div class="row wrap nutrition-shortcuts"><button class="btn secondary" data-action="open-planner">План питания</button><button class="btn secondary" data-action="copy-day">Скопировать рацион</button></div>` +
     summary() +
+    nutritionDetails(day) +
     trainingPlan23() +
     completion22() +
     `<section class="grid"><button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="newproduct">Свой продукт</button></section>` +
     meals() +
     suppPanel() +
     recipesPanel() +
-    `<section class="card"><h2>Мои продукты</h2>${S.custom.length ? S.custom.map((f) => `<div class="entry row"><div class="grow"><b>${esc(f.name)}</b><div class="muted">${fmt(f.k)} ккал / 100 г</div></div><button class="iconbtn" data-action="edit-product" data-id="${esc(f.id)}" aria-label="Редактировать продукт">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(f.id)}" aria-label="Добавить">${icon("plus")}</button></div>`).join("") : '<p class="notice">Сохраните данные с упаковки, чтобы быстро добавлять любимые продукты.</p>'}</section>`
+    `<section class="card"><h2>Мои продукты</h2>${
+      S.custom.some((x) => x.source !== "Мой рецепт")
+        ? S.custom
+            .filter((x) => x.source !== "Мой рецепт")
+            .slice(0, 40)
+            .map(
+              (f) =>
+                `<div class="entry row"><div class="grow"><b>${esc(f.name)}</b><div class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]}</div></div><button class="iconbtn" data-action="edit-product" data-id="${esc(f.id)}" aria-label="Редактировать продукт">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(f.id)}" aria-label="Добавить">${icon("plus")}</button></div>`,
+            )
+            .join("")
+        : '<p class="notice">Сохраните данные с упаковки, чтобы быстро добавлять любимые продукты.</p>'
+    }</section>`
   );
 }
 function settings() {
@@ -515,7 +537,7 @@ function render() {
   $("#nav").innerHTML = nav
     .map(
       ([p, n, i]) =>
-        `<button data-action="nav" data-page="${p}" class="${page === p ? "on" : ""}" ${page === p ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>`,
+        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>`,
     )
     .join("");
   $("#settingsIcon").innerHTML = icon("gear");
@@ -527,6 +549,7 @@ function render() {
       {
         home,
         food: foodPage,
+        planner: plannerPage,
         sport: sportPage,
         progress: progress22,
         settings,
@@ -559,20 +582,20 @@ const mealGuess = () => {
 const mealSelect = (m) =>
   `<label>Приём пищи<select name="meal">${MEALS.map((x) => `<option ${x === m ? "selected" : ""}>${x}</option>`).join("")}</select></label>`;
 let pendingMeal = "Обед",
-  chosen = null,
-  editingId = null;
+  editingId = null,
+  singleFood = null;
 function portion(f, m, e) {
-  chosen = f;
   editingId = e?.id || null;
+  singleFood = e ? structuredClone(storedFoodItem(e)) : newFoodItem(f);
   openSheet(
     e ? "Изменить запись" : "Размер порции",
-    `<form id="portionForm"><h3>${esc(f.name)}</h3><p class="muted">${fmt(f.k)} ккал / 100 ${f.unit === "ml" ? "мл" : "г"}</p>${mealSelect(m)}<label>Количество, ${f.unit === "ml" ? "мл" : "г"}<input name="grams" id="grams" type="number" required min="1" max="5000" step="0.1" value="${e?.grams || 100}"></label><p id="portionPreview" class="advice"></p><button class="btn full">${e ? "Сохранить изменения" : "Добавить в дневник"}</button>${e ? '<button type="button" class="btn danger full" style="margin-top:8px" data-action="deletefood">Удалить запись</button>' : ""}</form>`,
+    `<form id="portionForm"><h3>${esc(f.name)}</h3><p class="muted">${fmt(f.k)} ккал / 100 ${f.unit === "ml" ? "мл" : "г"}</p>${mealSelect(m)}${quantityControls(singleFood, "single")}<p id="portionPreview" class="advice"></p><button class="btn full">${e ? "Сохранить изменения" : "Добавить в дневник"}</button>${e ? '<button type="button" class="btn danger full" style="margin-top:8px" data-action="deletefood">Удалить запись</button>' : ""}</form>`,
   );
   preview();
 }
 function preview() {
-  if (!chosen || !$("#grams")) return;
-  const t = E.sum([{ product: chosen, grams: Number($("#grams").value) }]);
+  if (!singleFood || !$("#portionPreview")) return;
+  const t = E.sum([singleFood]);
   $("#portionPreview").textContent =
     `${fmt(t.k)} ккал · Б ${fmt(t.p, 1)} · Ж ${fmt(t.f, 1)} · У ${fmt(t.c, 1)} г`;
 }
@@ -586,19 +609,24 @@ function saveMealDraft() {
       editing: editedMeal,
       ids: [...editedProducts],
       day: cartDay,
+      plan: cartPlan,
     };
 }
 function restoreMealDraft(product) {
   const draft = returnToMeal;
   returnToMeal = null;
-  foodPicker(draft?.meal || mealGuess(), draft ? null : product);
+  foodPicker(
+    draft?.meal || mealGuess(),
+    draft ? null : product,
+    false,
+    draft?.plan,
+  );
   if (!draft) return;
   cart = draft.items;
   cartDay = draft.day;
   editedMeal = draft.editing;
   editedProducts = draft.ids;
-  if (product)
-    cart.push({ product: C.snapshot(product), grams: product.portion || 100 });
+  if (product) cart.push(newFoodItem(product));
   renderCart();
 }
 function productForm(product, barcode) {
@@ -622,6 +650,7 @@ function productForm(product, barcode) {
         `<label>${label}<input name="${k}" type="number" min="0" max="${max}" step="0.01" value="${product?.[k] ?? ""}"></label>`,
     )
     .join("")}</div>
+  ${extraFields(product?.extras)}${portionFields(product)}
   <button class="btn full">Сохранить продукт</button>
   ${returnToMeal ? '<button type="button" class="btn plain full" data-action="back-to-meal">Вернуться к приёму пищи</button>' : ""}</form>`,
   );
@@ -635,7 +664,10 @@ document.addEventListener("click", (event) => {
     saveMealDraft();
     productForm();
   }
-  if (action === "edit-product") productForm(S.custom.find((x) => x.id === id));
+  if (action === "edit-product") {
+    returnToMeal = null;
+    productForm(S.custom.find((x) => x.id === id));
+  }
   if (action === "back-to-meal") restoreMealDraft();
   if (!["repeat-meal", "copy-meal"].includes(action)) return;
   const form = $("#batchForm");
@@ -657,7 +689,7 @@ document.addEventListener("click", (event) => {
   }
   if (cart.length && !confirm("Заменить выбранные продукты этим приёмом пищи?"))
     return;
-  cart = items.map(({ product, grams }) => ({ product, grams }));
+  cart = items.map(storedFoodItem);
   renderCart();
 });
 let editingSport = null;
@@ -799,7 +831,6 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "foodSearch") filterFood(e.target.value);
-  if (e.target.id === "grams") preview();
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "dateInput" && validDate(e.target.value)) {
@@ -830,8 +861,7 @@ document.addEventListener("submit", async (e) => {
         id: editingId || id(),
         date: day,
         meal: d.meal,
-        grams: n("grams"),
-        product: C.snapshot(chosen),
+        ...storedFoodItem(singleFood),
       };
       if (
         await change((s) => {
@@ -851,12 +881,14 @@ document.addEventListener("submit", async (e) => {
         name: d.name.trim(),
         unit: d.unit,
         source: "Этикетка",
+        extras: readExtraFields(d),
+        portions: readPortions(d),
         ...Object.fromEntries(
           C.keys.map((k) => [k, d[k] === "" ? null : n(k)]),
         ),
       };
       if (d.barcode && SytoScan.validBarcode(d.barcode)) p.barcode = d.barcode;
-      if (C.keys.every((k) => p[k] === null)) {
+      if (C.keys.every((k) => p[k] === null) && !Object.keys(p.extras).length) {
         notify("Укажите хотя бы один показатель с этикетки.");
         return;
       }
@@ -964,108 +996,6 @@ document.addEventListener("click", async (event) => {
     }
   }
 });
-// Preview features; grouped food entry is atomic over existing record format.
-let cart = [],
-  cartDay = null,
-  cartMeal = null,
-  editedMeal = null,
-  editedProducts = [];
-function foodPicker(m, f, editing = false) {
-  editedMeal = editing ? m : null;
-  editedProducts = editing
-    ? dayFood(day)
-        .filter((x) => x.meal === m)
-        .map((x) => x.id)
-    : [];
-  foodMode = "all";
-  foodCategory23 = "all";
-  pendingMeal = m || mealGuess();
-  cartMeal = pendingMeal;
-  cartDay = day;
-  cart = f
-    ? [
-        {
-          product: C.snapshot(f),
-          grams: Math.max(
-            1,
-            Math.min(5000, Math.round((f.portion || 100) * 10) / 10),
-          ),
-        },
-      ]
-    : editing
-      ? dayFood(day)
-          .filter((x) => x.meal === m)
-          .map((x) => ({ product: x.product, grams: x.grams, recordId: x.id }))
-      : [];
-  openSheet(
-    editing ? "Изменить приём пищи" : "Собрать приём пищи",
-    `<form id="batchForm">${mealSelect(cartMeal)}<label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="row" style="margin-bottom:8px"><button type="button" class="btn plain grow" data-action="favfilter">Избранное</button><button type="button" class="btn plain grow" data-action="recentfilter">Недавние</button><button type="button" class="btn plain grow" data-action="frequentfilter">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
-      catLabels23,
-    )
-      .map(([k, v]) => `<option value="${k}">${v}</option>`)
-      .join(
-        "",
-      )}</select></label><div class="composer-results" id="foodList"></div><p class="notice">Справочные значения приблизительны; для брендовых продуктов используйте этикетку.</p><div class="row wrap"><button type="button" class="btn secondary" data-action="label-food">С этикетки</button><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button></div><h3 style="margin:12px 0">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Повторить, скопировать или сохранить шаблон</summary><button type="button" class="btn secondary" data-action="repeat-meal">Последний такой приём пищи</button><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><button class="btn full" type="submit">Сохранить приём пищи</button></form>`,
-  );
-  filterFood("");
-  renderCart();
-}
-let foodMode = "all",
-  foodCategory23 = "all";
-function filterFood(q) {
-  if (!$("#foodList")) return;
-  const normalized = (s) => s.toLowerCase().replaceAll("ё", "е");
-  let a = [...S.custom, ...FOODS].filter(
-    (x) =>
-      normalized(q)
-        .trim()
-        .split(/\s+/)
-        .every((t) => normalized(x.name + " " + (x.syn || "")).includes(t)) &&
-      (foodCategory23 === "all" || category23(x) === foodCategory23),
-  );
-  if (foodMode === "fav") a = a.filter((x) => S.favorites.includes(x.id));
-  if (foodMode === "recent") {
-    const names = new Set(
-      S.food
-        .slice(-100)
-        .map((e) => e.product.id || C.normalize(e.product.name)),
-    );
-    a = a.filter((x) => names.has(x.id) || names.has(C.normalize(x.name)));
-  }
-  if (foodMode === "frequent") {
-    const counts = C.frequent(S.food);
-    const count = (x) =>
-      counts.get(x.id) || counts.get(C.normalize(x.name)) || 0;
-    a = a.filter((x) => count(x) > 0).sort((a, b) => count(b) - count(a));
-  }
-  $("#foodList").innerHTML =
-    a
-      .slice(0, 60)
-      .map(
-        (f) =>
-          `<div class="entry row"><button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${f.unit === "ml" ? "мл" : "г"} · ${esc(f.source || "Мой продукт")}</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="Избранное">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div>`,
-      )
-      .join("") || '<p class="empty">Нет подходящих продуктов.</p>';
-}
-function renderCart() {
-  const r = $("#cartRows");
-  if (!r) return;
-  r.innerHTML =
-    cart
-      .map(
-        (x, i) =>
-          `<div class="entry row"><div class="grow"><b>${esc(x.product.name)}</b><div class="muted">${x.product.unit === "ml" ? "мл" : "г"}</div></div><input aria-label="Количество ${esc(x.product.name)}" type="number" min="1" max="5000" step="0.1" required data-cart="${i}" value="${x.grams}"><button type="button" class="iconbtn" data-action="cartdel" data-index="${i}" aria-label="Удалить">×</button></div>`,
-      )
-      .join("") || '<p class="empty">Выберите продукты из списка.</p>';
-  cartTotals();
-}
-function cartTotals() {
-  if (!$("#cartTotals")) return;
-  const t = E.sum(cart);
-  $("#cartTotals").textContent = cart.length
-    ? `${fmt(t.k)} ккал · Б ${fmt(t.p, 1)} · Ж ${fmt(t.f, 1)} · У ${fmt(t.c, 1)} г`
-    : "Приём пищи пока пуст.";
-}
 function sportPage() {
   const list = daySport(day),
     e = energyDay(day),
@@ -1198,7 +1128,7 @@ function suppForm(e) {
       )
       .join(
         "",
-      )}</div><button class="btn full">Сохранить</button>${e ? `<button class="btn danger full" type="button" data-action="suppdel" data-id="${esc(e.id)}" style="margin-top:8px">Удалить</button>` : ""}</form>`,
+      )}</div>${extraFields(e?.extras, 10)}<button class="btn full">Сохранить</button>${e ? `<button class="btn danger full" type="button" data-action="suppdel" data-id="${esc(e.id)}" style="margin-top:8px">Удалить</button>` : ""}</form>`,
   );
 }
 // All new actions have a single handler; old dispatcher ignores these names.
@@ -1207,27 +1137,21 @@ document.addEventListener("click", async (ev) => {
   if (!b) return;
   const a = b.dataset.action;
   if (a === "cartadd") {
-    const f = [...S.custom, ...FOODS].find((x) => x.id === b.dataset.id);
+    const f = findFood(b.dataset.id);
     if (f) {
-      const x = cart.find(
+      const item = newFoodItem(f);
+      const old = cart.find(
         (x) =>
-          (x.product.id === f.id ||
-            (!x.product.id && x.product.name === f.name)) &&
-          ["k", "p", "f", "c", "fib"].every((k) => x.product[k] === f[k]),
+          x.product.id === f.id &&
+          JSON.stringify(x.product) === JSON.stringify(item.product),
       );
-      if (x)
-        x.grams = Math.min(
+      if (old) {
+        old.grams = Math.min(
           5000,
-          Math.round((x.grams + (f.portion || 100)) * 10) / 10,
+          Math.round((old.grams + item.grams) * 1000) / 1000,
         );
-      else
-        cart.push({
-          product: C.snapshot(f),
-          grams: Math.max(
-            1,
-            Math.min(5000, Math.round((f.portion || 100) * 10) / 10),
-          ),
-        });
+        delete old.quantity;
+      } else cart.push(item);
       renderCart();
     }
   } else if (a === "cartdel") {
@@ -1274,10 +1198,6 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("input", (ev) => {
   const t = ev.target;
-  if (t.hasAttribute("data-cart")) {
-    cart[Number(t.dataset.cart)].grams = t.value === "" ? 0 : Number(t.value);
-    cartTotals();
-  }
   if (t.closest("#sportForm")) sportPreview();
 });
 document.addEventListener("change", (ev) => {
@@ -1317,6 +1237,10 @@ document.addEventListener("submit", async (ev) => {
       return;
     }
     const items = structuredClone(cart);
+    if (cartPlan) {
+      await savePlannedMeal(cartPlan, d.meal, items);
+      return;
+    }
     if (!items.length && !confirm("Удалить все продукты из приёма пищи?"))
       return;
     if (
@@ -1330,15 +1254,14 @@ document.addEventListener("submit", async (ev) => {
             id: x.recordId || id(),
             date: cartDay,
             meal: d.meal,
-            grams: x.grams,
-            product: x.product,
+            ...storedFoodItem(x),
           });
         if (items.length && d.template.trim())
           s.templates.push({
             id: id(),
             name: d.template.trim(),
             meal: d.meal,
-            items: items.map(({ product, grams }) => ({ product, grams })),
+            items: items.map(storedFoodItem),
           });
       })
     )
@@ -1384,6 +1307,7 @@ document.addEventListener("submit", async (ev) => {
       maker: d.maker.trim(),
       time: d.time,
       ingredients: d.ingredients.trim(),
+      extras: readExtraFields(d),
       ...Object.fromEntries(
         ["k", "p", "f", "c", "fib", "caffeine"].map((k) => [k, n(k)]),
       ),
@@ -1445,6 +1369,18 @@ function recipeCalc(r) {
       unit: "g",
       source: "Мой рецепт",
       portion: r.cooked / r.servings,
+      extras: Food.extraTotals(r.items, r.cooked),
+      portions:
+        r.cooked / r.servings >= 1 && r.cooked / r.servings <= 5000
+          ? [
+              {
+                id: "serving",
+                label: "Порция рецепта",
+                factor: r.cooked / r.servings,
+                origin: "Рецепт",
+              },
+            ]
+          : [],
     };
   for (const k of ["k", "p", "f", "c", "fib"])
     p[k] =
@@ -1463,7 +1399,11 @@ function validRecipe(r) {
     r.items.length >= 1 &&
     r.items.length <= 100 &&
     r.items.every(
-      (x) => x && finite(x.grams, 1, 5000) && nutrient(x.product),
+      (x) =>
+        x &&
+        finite(x.grams, 1, 5000) &&
+        nutrient(x.product) &&
+        Food.validQuantity(x),
     ) &&
     nutrient(recipeCalc(r).product)
   );
@@ -1624,75 +1564,6 @@ function sessionHistory() {
       .join("") || '<p class="empty">Нет записей.</p>'
   }</section>`;
 }
-let recipeDraft = [],
-  recipeId = null;
-function recipeForm(r) {
-  recipeId = r?.id || null;
-  recipeDraft = clone21(r?.items || []);
-  openSheet(
-    r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div class="composer-results" id="recipeResults"></div><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
-  );
-  recipeSearch("");
-  drawRecipe();
-}
-function recipeSearch(q) {
-  const root = $("#recipeResults");
-  if (!root) return;
-  const norm = (s) => s.toLowerCase().replaceAll("ё", "е");
-  root.innerHTML =
-    [...S.custom, ...FOODS]
-      .filter(
-        (x) =>
-          x.id !== recipeId &&
-          norm(q)
-            .trim()
-            .split(/\s+/)
-            .every((t) => norm(x.name + " " + (x.syn || "")).includes(t)),
-      )
-      .map(
-        (x) =>
-          `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${num(x.k)} ккал / 100 г</span></button>`,
-      )
-      .join("") || '<p class="empty">Ничего не найдено</p>';
-}
-function drawRecipe() {
-  if (!$("#recipeRows")) return;
-  $("#recipeRows").innerHTML =
-    recipeDraft
-      .map(
-        (x, i) =>
-          `<div class="entry row"><div class="grow"><b>${esc(x.product.name)}</b><div class="muted">граммы</div></div><input type="number" data-recipe="${i}" min="1" max="5000" step="0.1" required value="${x.grams}" aria-label="Вес ингредиента"><button class="iconbtn" type="button" data-action="recipe-remove" data-i="${i}" aria-label="Удалить">×</button></div>`,
-      )
-      .join("") || '<p class="empty">Выберите ингредиенты</p>';
-  recipeTotals();
-}
-function recipeData() {
-  const f = $("#recipeForm"),
-    d = Object.fromEntries(new FormData(f));
-  return {
-    id: recipeId || id(),
-    name: d.title.trim(),
-    cooked: Number(d.cooked),
-    servings: Number(d.servings),
-    items: clone21(recipeDraft),
-  };
-}
-function recipeTotals() {
-  if (!$("#recipeForm")) return;
-  const r = recipeData();
-  if (!r.cooked || !r.servings || !r.items.length) {
-    $("#recipeTotal").textContent =
-      "Добавьте ингредиенты и укажите готовый вес.";
-    return;
-  }
-  const z = recipeCalc(r);
-  $("#recipeTotal").textContent =
-    `Всё блюдо: ${fmt(z.total.k)} ккал · на 100 г: ${fmt(z.product.k, 1)} ккал, Б ${fmt(z.product.p, 1)} / Ж ${fmt(z.product.f, 1)} / У ${fmt(z.product.c, 1)} г · порция ${num(z.portion, 1)} г ≈ ${fmt(z.total.k === null ? null : z.total.k / r.servings)} ккал.`;
-}
-function recipesPanel() {
-  return `<section class="card"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>${(S.recipes || []).map((r) => `<div class="entry row"><div class="grow"><b>${esc(r.name)}</b><p class="muted">${fmt(recipeCalc(r).product.k, 1)} ккал/100 г · порция ${num(r.cooked / r.servings, 1)} г</p></div><button class="iconbtn" data-action="recipe-edit" data-id="${esc(r.id)}" aria-label="Редактировать">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(r.id)}" aria-label="Добавить в дневник">+</button></div>`).join("") || '<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
-}
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-action]");
   if (!b) return;
@@ -1755,13 +1626,13 @@ document.addEventListener("click", async (ev) => {
     )
       done("Тренировка удалена");
   } else if (a === "recipe-new") recipeForm();
-  else if (a === "recipe-edit") {
+  else if (a === "recipe-edit" || a === "recipe-duplicate") {
     const r = (S.recipes || []).find((x) => x.id === b.dataset.id);
-    if (r) recipeForm(r);
+    if (r) recipeForm(r, a === "recipe-duplicate");
   } else if (a === "recipe-add") {
-    const p = [...S.custom, ...FOODS].find((x) => x.id === b.dataset.id);
+    const p = findFood(b.dataset.id);
     if (p && recipeDraft.length < 100) {
-      recipeDraft.push({ product: C.snapshot(p), grams: 100 });
+      recipeDraft.push(newFoodItem(p));
       drawRecipe();
     }
   } else if (a === "recipe-remove") {
@@ -1790,8 +1661,6 @@ document.addEventListener("input", (ev) => {
   }
   if (t.closest("#sessionForm")) sessionTotals();
   if (t.id === "recipeSearch") recipeSearch(t.value);
-  if (t.dataset.recipe !== undefined)
-    recipeDraft[Number(t.dataset.recipe)].grams = Number(t.value);
   if (t.closest("#recipeForm")) recipeTotals();
 });
 document.addEventListener("change", (ev) => {
@@ -2453,4 +2322,3 @@ document.addEventListener("click", async (event) => {
     notify("Ориентир обновлён");
   }
 });
-start();

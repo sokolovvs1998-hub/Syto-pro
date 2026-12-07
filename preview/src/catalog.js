@@ -5,9 +5,23 @@
     String(value || "")
       .toLowerCase()
       .replaceAll("ё", "е")
+      .replace(/[^а-яa-z0-9]+/g, " ")
       .trim();
   const products = root.SytoCatalogRows.map(
-    ([code, name, category23, diet, portion, k, p, f, c, fib]) => ({
+    ([
+      code,
+      name,
+      category23,
+      diet,
+      portion,
+      k,
+      p,
+      f,
+      c,
+      fib,
+      extras,
+      portions,
+    ]) => ({
       id: "sr28-" + code,
       source: "USDA SR28",
       sourceId: code,
@@ -21,25 +35,31 @@
       f,
       c,
       fib,
+      extras,
+      portions,
     }),
   );
 
   function snapshot(product) {
-    return Object.fromEntries(
-      [
-        "id",
-        "name",
-        ...keys,
-        "source",
-        "sourceId",
-        "unit",
-        "portion",
-        "diet",
-        "barcode",
-        "category23",
-      ]
-        .filter((field) => product[field] !== undefined)
-        .map((field) => [field, product[field]]),
+    return structuredClone(
+      Object.fromEntries(
+        [
+          "id",
+          "name",
+          ...keys,
+          "source",
+          "sourceId",
+          "unit",
+          "portion",
+          "diet",
+          "barcode",
+          "category23",
+          "extras",
+          "portions",
+        ]
+          .filter((field) => product[field] !== undefined)
+          .map((field) => [field, product[field]]),
+      ),
     );
   }
 

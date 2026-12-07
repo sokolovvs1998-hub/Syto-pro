@@ -51,6 +51,16 @@
       f: field("fat", 100),
       c: field("carbohydrates", 100),
       fib: field("fiber", 100),
+      extras: Object.fromEntries(
+        [
+          ["sugar", field("sugars", 100)],
+          ["saturated", field("saturated-fat", 100)],
+          [
+            "sodium",
+            field("sodium", 100) === null ? null : field("sodium", 100) * 1000,
+          ],
+        ].filter(([, value]) => value !== null),
+      ),
     };
     if (root.SytoCatalog.keys.every((key) => result[key] === null))
       throw new Error("incomplete");

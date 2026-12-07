@@ -262,3 +262,169 @@ test("barcode validation and unknown nutrient fields from an API product", async
     /missing/,
   );
 });
+
+require("../preview/src/food-detail.js");
+require("../preview/src/catalog-search.js");
+
+test("verified catalogue IDs, nutrients and household measures", () => {
+  const catalogue = SytoCatalog.products;
+  const food = SytoFoodDetail;
+  assert.equal(catalogue.length, 150);
+  assert.equal(new Set(catalogue.map((x) => x.id)).size, catalogue.length);
+  assert.ok(
+    catalogue.every(
+      (x) => food.validExtras(x.extras) && food.validMeasures(x.portions),
+    ),
+  );
+  assert.equal(catalogue.filter((x) => x.portions.length).length, 86);
+  assert.equal(
+    catalogue.find((x) => x.id === "sr28-20009").extras.sugar,
+    undefined,
+  );
+  const rice = catalogue.find((x) => x.id === "sr28-20445");
+  assert.equal(food.baseAmount(rice, rice.portions[0].id, 0.5), 79);
+  assert.equal(food.baseAmount(rice, "ml", 250), null);
+  const label = {
+    unit: "ml",
+    portions: [
+      { id: "pack", label: "Упаковка", factor: 330, origin: "Этикетка" },
+    ],
+  };
+  assert.equal(food.baseAmount(label, "pack", 2), 660);
+  assert.equal(food.baseAmount(label, "g", 300), null);
+  assert.equal(food.baseAmount(label, "pack", 30), null);
+});
+
+test("nutrient coverage knows zero, partial totals and single-count supplements", () => {
+  const milk = { unit: "ml", k: 40, extras: { sugar: 0, calcium: 110 } };
+  const unknown = { k: null, extras: {} };
+  const totals = SytoFoodDetail.coverage(
+    [
+      { product: milk, grams: 250 },
+      { product: unknown, grams: 100 },
+    ],
+    [{ k: 20, extras: { calcium: 50 } }],
+  );
+  assert.deepEqual(totals.k, {
+    total: 120,
+    known: 2,
+    count: 3,
+    complete: false,
+  });
+  assert.deepEqual(totals.sugar, {
+    total: 0,
+    known: 1,
+    count: 3,
+    complete: false,
+  });
+  assert.equal(totals.calcium.total, 325);
+  assert.equal(totals.iron.total, null);
+  assert.equal(
+    SytoFoodDetail.extraTotals([{ product: milk, grams: 250 }], 500).calcium,
+    55,
+  );
+});
+
+test("ranked Russian queries distinguish preparation and work over 10,000 products", (t) => {
+  const products = SytoCatalog.products;
+  const start = performance.now();
+  const catalog = SytoSearch.index(
+    [
+      ...products,
+      ...Array.from({ length: 10000 - products.length }, (_, i) => ({
+        id: "fixture-" + i,
+        name: "Тестовый рис упаковка " + i,
+        category23: "groats",
+      })),
+    ],
+    (x) => x.category23,
+  );
+  t.diagnostic(
+    "cold catalog index: " + Math.round(performance.now() - start) + " ms",
+  );
+  const queries = [
+    "рис длиннозёрный отварной",
+    "рис длиннозёрный сухой",
+    "греча",
+    "сёмга",
+    "геркулес",
+    "чернослив",
+    "таблетки отсутствуют",
+    "творог",
+    "курица запеч",
+    "говядина",
+  ];
+  const durations = [];
+  for (const _ of [0, 1, 2])
+    for (const query of queries) {
+      const from = performance.now();
+      const results = SytoSearch.search(catalog, query);
+      durations.push(performance.now() - from);
+      if (query === queries[0]) assert.equal(results[0].id, "sr28-20445");
+      if (query === queries[1]) assert.equal(results[0].id, "sr28-20444");
+      if (query === "сёмга") assert.match(results[0].name, /Лосось/);
+      if (query === "геркулес") assert.match(results[0].name, /Овсян/);
+      if (query === "таблетки отсутствуют") assert.equal(results.length, 0);
+    }
+  durations.sort((a, b) => a - b);
+  const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
+  t.diagnostic("warm search p95: " + p95.toFixed(1) + " ms");
+  assert.ok(p95 < 100);
+});
+
+require("../preview/src/meal-plan.js");
+
+test("meal plan shopping splits weight from volume and expands ingredient snapshots", () => {
+  const product = { id: "rice", name: "Рис", unit: "g" };
+  const drink = { id: "milk", name: "Молоко", unit: "ml" };
+  const recipe = {
+    cooked: 600,
+    items: [
+      { product, grams: 200 },
+      { product: drink, grams: 250 },
+    ],
+  };
+  const item = {
+    product: { id: "porridge", name: "Каша", unit: "g" },
+    grams: 150,
+  };
+  const ingredients = SytoMealPlan.ingredientSnapshot(item, recipe);
+  assert.deepEqual(
+    ingredients.map((x) => x.grams),
+    [50, 62.5],
+  );
+  recipe.items[0].grams = 600;
+  assert.equal(ingredients[0].grams, 50);
+  const items = [
+    { ...item, ingredients },
+    { product, grams: 100 },
+  ];
+  const values = SytoMealPlan.shoppingList([{ items }]);
+  assert.equal(values.find((x) => x.unit === "g").amount, 150);
+  assert.equal(values.find((x) => x.unit === "ml").amount, 62.5);
+  const date = "2026-03-01",
+    meal = "Обед";
+  const valid = (p) =>
+    SytoMealPlan.validPlan(
+      p,
+      (x) => x === date,
+      [meal],
+      (x) => typeof x.name === "string",
+    );
+  const itemSlot = {
+    id: SytoMealPlan.slotId(date, meal),
+    date,
+    meal,
+    items,
+    logged: false,
+  };
+  const plan = { version: 1, slots: [itemSlot], checked: [] };
+  assert.equal(valid(undefined), true);
+  assert.equal(valid(plan), true);
+  assert.equal(valid({ ...plan, slots: [itemSlot, itemSlot] }), false);
+  assert.equal(valid({ ...plan, slots: [{ ...itemSlot, items: [] }] }), false);
+  assert.equal(
+    valid({ ...plan, slots: [{ ...itemSlot, items: [], logged: true }] }),
+    true,
+  );
+});

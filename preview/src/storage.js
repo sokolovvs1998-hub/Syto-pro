@@ -110,6 +110,7 @@
     }
     if (valid(candidate)) return candidate;
     const extensions = [
+      "nutritionPlan",
       "person",
       "goalHistory",
       "supps",

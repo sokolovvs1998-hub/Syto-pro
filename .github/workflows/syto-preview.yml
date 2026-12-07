@@ -1,4 +1,4 @@
-name: SYTO PRO 0.3 preview
+name: SYTO PRO 0.4 Nutrition Edition
 
 on:
   push:
@@ -25,9 +25,9 @@ jobs:
       - run: SYTO_BROWSER=webkit npm run test:web
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-03-web
+          name: syto-pro-04-web
           path: dist/preview
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-03-screens
+          name: syto-pro-04-screens
           path: test-results/screens
