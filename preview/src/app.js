@@ -210,6 +210,8 @@ function valid(s) {
     s.favorites.every((x) => str(x)) &&
     s.sport.every((x) => x.energy === undefined || E.validEnergy(x.energy)) &&
     s.sport.every(Sport.validDetails) &&
+    s.sport.every(SytoAthlete.validSession) &&
+    SytoAthlete.validState(s, validDate) &&
     validExtras(s) &&
     validAnalytics(s) &&
     valid23(s) &&
@@ -1017,12 +1019,14 @@ function sportPage() {
   return (
     heading("Спорт", "Энергозатраты и тренировки") +
     datebar() +
+    athletePanel() +
     `<section class="card"><p class="muted">Активные калории · приблизительно</p><div class="big">${list.length > e.unknown ? num(e.net) + " ккал" : "—"}</div><p class="notice">${e.unknown ? e.unknown + " записей без расчёта. " : ""}Расход сверх покоя, не измерение. Ориентир питания тренировочного дня можно изменить отдельно на главной.</p>${p && day === today() ? `<p class="notice">Расход без спорта ≈ ${num(p.base)} ккал. Не складываем автоматически с бытовой активностью.</p>` : ""}<button class="btn full" data-action="addsport">Добавить тренировку</button></section><section class="card"><h2>История дня</h2>${list.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.minutes} мин${x.details?.ice ? " · на льду " + num(x.details.ice) + " мин" : ""}${x.details?.distance ? " · " + num(x.details.distance, 2) + " км" : ""}${x.sets ? " · " + x.sets + " × " + x.reps + " × " + num(x.load, 1) + " кг" : ""}${x.sets ? " · объём " + num(x.sets * x.reps * x.load) + " кг·повт." : ""}</div><div class="muted">${x.energy ? "≈ " + num(x.energy.net) + " активных ккал (" + num(x.energy.low) + "–" + num(x.energy.high) + ") · " + num(x.energy.kg, 1) + " кг" : "Расход неизвестен"}</div></div><button class="iconbtn" data-action="editsport" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}</section>` +
     sessionPanel() +
     sessionHistory()
   );
 }
 function sportForm(e) {
+  if (e?.athlete) return athleteHistoryForm(e);
   if (e?.exercises?.length) return sessionForm(e);
   editingSport = e?.id || null;
   const type = e?.details?.type || e?.energy?.type || "other",

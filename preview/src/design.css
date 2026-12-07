@@ -675,3 +675,22 @@ dialog.sheet {
     max-height: calc(var(--visual-height, 100dvh) - 1rem);
   }
 }
+
+.athlete-livebar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface, var(--card));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .5rem 0;
+}
+.athlete-exercise { min-width: 0; overflow-wrap: anywhere; }
+.athlete-set { padding: .5rem; border: 1px solid var(--line); border-radius: .65rem; margin-block: .4rem; }
+.athlete-set-main { display: grid; grid-template-columns: 1.15rem minmax(0,1fr) minmax(0,1fr) 2.75rem; align-items: end; gap: .4rem; }
+.athlete-set-main input { min-width: 0; }
+.athlete-set-main label { margin: 0; }
+.athlete-set-done { border-color: var(--accent); }
+.athlete-set-done .iconbtn[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -4px; }
