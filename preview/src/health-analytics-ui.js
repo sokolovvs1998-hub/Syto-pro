@@ -7,7 +7,7 @@ function healthSource(){
   return {food:dayFood,supp:daySupp,closed:completeDay,goal:goalsAt,workouts:daySport,
     weight:d=>weight.get(d),measure:d=>measures.get(d),recovery:d=>{
       const old=byDate("wellbeing",d)[0],r=recovery.get(d);
-      return {...r,sleep:old?old.sleep:r?.sleep};
+      return {...r,sleep:old?old.sleep:r?.sleep,feeling:old?old.mood:r?.feeling,energy:old?.energy??null};
     }};
 }
 function healthAnalyticsPanel(dates){
@@ -36,7 +36,7 @@ function healthAnalyticsPanel(dates){
     return '<section class="entry"><h3>'+esc(m.label)+' · '+(m.kind==="sum"?"сумма записей":"среднее")+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+format(c.current.value,m)+'</b><p class="muted">'+c.current.count+'/'+c.current.days+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+format(c.previous.value,m)+'</b><p class="muted">'+c.previous.count+'/'+c.previous.days+' дн.</p></div></div>'+(c.delta===null?"":'<p class="muted">Разница средних: '+signed22(c.delta,1)+' '+m.unit+'</p>')+(c.current.partial?'<p class="muted">Неполные данные исключены: '+c.current.partial+' дн.</p>':"")+graph+'<p class="muted" id="healthReading'+i+'">'+esc(desc(buckets[healthSelection],key))+'</p></section>';
   };
   const payload=buckets.map(b=>({date:dateLabel(b.from)+(b.to===b.from?"":" — "+dateLabel(b.to)),a:desc(b,healthA),b:desc(b,healthB)}));
-  return '<section class="card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label><label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label></div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+make(healthB,1)+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">Нутриенты: только подтверждённые дни с полным известным составом. Отсутствие записи тренировки не означает подтверждённый отдых. Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';
+  return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label><label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label></div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+make(healthB,1)+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">Нутриенты: только подтверждённые дни с полным известным составом. Отсутствие записи тренировки не означает подтверждённый отдых. Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';
 }
 document.addEventListener("change",event=>{
   const {id,value}=event.target;
@@ -71,7 +71,7 @@ function bodyCompositionPanel(dates){
     if(!v.count)return '<div class="entry row between"><span>'+esc(m.label)+'</span><b>—</b></div>';
     return '<div class="entry"><div class="row between"><b>'+esc(m.label)+'</b><b>'+num(v.last.value,1)+' '+m.unit+'</b></div><p class="muted">'+(v.delta===null?"Одна запись: "+dateLabel(v.last.date):dateLabel(v.first.date)+' — '+dateLabel(v.last.date)+' · изменение '+signed22(v.delta,1)+' '+(k==="fat"?"п. п.":m.unit))+' · '+v.count+' изм.</p></div>';
   }).join("");
-  return '<details class="card"><summary>Состав тела и замеры</summary>'+rows+'<p class="notice">Жировая и безжировая масса рассчитаны только из веса и доли жира, записанных в один день. Это приближения: безжировая масса включает воду, кости и органы и не равна мышечной массе. Изменения от первой к последней записи, без подстановки пропусков.</p></details>';
+  return '<details class="card health-analytics-card"><summary>Состав тела и замеры</summary>'+rows+'<p class="notice">Жировая и безжировая масса рассчитаны только из веса и доли жира, записанных в один день. Это приближения: безжировая масса включает воду, кости и органы и не равна мышечной массе. Изменения от первой к последней записи, без подстановки пропусков.</p></details>';
 }
 let selectedStrengthKey="";
 function sportAnalyticsPanel(sessions){
@@ -83,9 +83,26 @@ function sportAnalyticsPanel(sessions){
   const active=t.exercises.find(e=>e.key===selectedStrengthKey)||t.exercises[0];
   const options=t.exercises.map(e=>'<option value="'+esc(e.key)+'" '+(active?.key===e.key?"selected":"")+'>'+esc(e.name+' · '+Athlete.loadModes[e.mode]+' · '+(e.unit==="reps"?"повторы":"время"))+'</option>').join("");
   const strength=active?'<label>Вариант упражнения<select id="healthStrength">'+options+'</select></label><div class="entry"><b>'+esc(active.name)+'</b><p>'+active.days+' дней · '+active.sets+' подх.</p>'+(active.best?'<p>Наибольший рабочий вес: '+num(active.best.load,1)+' кг × '+active.best.reps+' повт. · '+dateLabel(active.best.date)+'</p>':"")+(active.volume!==null?'<p>Объём: '+num(active.volume,1)+' кг·повт.</p>':"")+'</div>':'<p class="empty">Нет классифицированных подходов.</p>';
-  return '<section class="card"><h2>Спортивная аналитика</h2>'+stats+(t.legacy?'<p class="notice">Старые силовые записи без режима веса: '+t.legacy+'. Они сохранены в истории, но исключены из классифицированных итогов.</p>':"")+'<details><summary>По видам спорта</summary>'+(discipline||'<p class="empty">Нет записей.</p>')+'</details><details><summary>Подходы по основным группам мышц</summary>'+(muscles||'<p class="empty">Нет данных.</p>')+'<p class="muted">По указанной основной группе упражнения. Это число подходов, а не измерение нагрузки на мышцы.</p></details><div class="entry"><h3>Отдельные упражнения</h3>'+strength+'</div><p class="notice">Рабочие, облегчённые, отказные и дроп-сеты учтены; разминка исключена. Упражнения на время, помощь и вес тела не входят в объём повторений с внешним весом. RPE — субъективная оценка, не показатель риска травм.</p></section>';
+  return '<section class="card health-analytics-card"><h2>Спортивная аналитика</h2>'+stats+(t.legacy?'<p class="notice">Старые силовые записи без режима веса: '+t.legacy+'. Они сохранены в истории, но исключены из классифицированных итогов.</p>':"")+'<details><summary>По видам спорта</summary>'+(discipline||'<p class="empty">Нет записей.</p>')+'</details><details><summary>Подходы по основным группам мышц</summary>'+(muscles||'<p class="empty">Нет данных.</p>')+'<p class="muted">По указанной основной группе упражнения. Это число подходов, а не измерение нагрузки на мышцы.</p></details><div class="entry"><h3>Отдельные упражнения</h3>'+strength+'</div><p class="notice">Рабочие, облегчённые, отказные и дроп-сеты учтены; разминка исключена. Упражнения на время, помощь и вес тела не входят в объём повторений с внешним весом. RPE — субъективная оценка, не показатель риска травм.</p></section>';
 }
 document.addEventListener("change",event=>{
   if(event.target.id!=="healthStrength")return;
   selectedStrengthKey=event.target.value;render();$("#healthStrength")?.focus();
 });
+
+
+function recoveryAnalyticsPanel(dates){
+  const R=SytoRecoveryAnalytics,source=healthSource();
+  const data=R.rows(dates,source,shift(dates[0],-1));
+  const prevDates=dates22(dates.length,shift(dates[0],-1));
+  const previous=R.rows(prevDates,source,shift(prevDates[0],-1)),s=R.summary(data);
+  const fmt=(v,unit)=>v===null?"—":num(v,1)+" "+unit;
+  const total=(stat,unit)=>fmt(stat.median,unit)+" · "+stat.count+" изм.";
+  const rows=Object.entries(R.fields).map(([k,[label,unit]])=>{
+    const ref=R.reference(data,previous,k);
+    return '<div class="entry"><h3>'+esc(label)+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+fmt(ref.currentMedian,unit)+'</b><p class="muted">'+ref.currentCount+'/'+dates.length+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+fmt(ref.previousMedian,unit)+'</b><p class="muted">'+ref.previousCount+'/'+prevDates.length+' дн.</p></div></div>'+(ref.difference===null?"":'<p class="muted">Разница медиан: '+signed22(ref.difference,1)+' '+unit+'</p>')+'</div>';
+  }).join("");
+  const paired=Object.entries(R.fields).map(([k,[label,unit]])=>'<div class="entry"><h3>'+esc(label)+'</h3><div class="grid"><div><p class="muted">После записанной тренировки</p><b>'+total(s[k].after,unit)+'</b></div><div><p class="muted">После дня без записи занятия</p><b>'+total(s[k].unrecorded,unit)+'</b></div></div></div>').join("");
+  const trained=data.filter(d=>d.recordedTraining).length;
+  return '<details class="card health-analytics-card"><summary>Анализ восстановления</summary><p class="muted">'+dateLabel(dates[0])+' — '+dateLabel(dates.at(-1))+' · медианы, минимум три наблюдения.</p>'+rows+'<details><summary>Восстановление на следующий день</summary><p class="muted">После записанных занятий: '+trained+' дн. · после дней без записи занятия: '+(data.length-trained)+' дн. Сопоставление по календарной дате, включая предшествующий дню начала периода день.</p>'+paired+'<p class="notice">День без записи не обязательно был днём отдыха. Сравнение не учитывает все различия между днями и не доказывает влияние нагрузки.</p></details><p class="notice">Значения 1–5 — ваши субъективные оценки. Аналитика не определяет медицинскую норму, не вычисляет процент восстановления и не назначает тренировку.</p></details>';
+}

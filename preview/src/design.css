@@ -716,3 +716,17 @@ dialog.sheet {
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }
+
+/* Contain intrinsic sizes in dense analytical cards, including WebKit native selects. */
+.health-analytics-card, .health-analytics-card .entry, .health-analytics-card .grid,
+.health-analytics-card .grid > *, .health-analytics-card label, .health-analytics-card details {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.health-analytics-card select { display: block; width: 100%; min-width: 0; max-width: 100%; }
+.health-analytics-card .trend, .health-analytics-card .trend svg { min-width: 0; max-width: 100%; }
+.health-analytics-card .row > * { overflow-wrap: anywhere; }
+@media (max-width: 380px) {
+  #main .health-analytics-card .grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -441,6 +441,34 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Health Analytics: recovery coverage and next-day comparison on 320px",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data,dates=dates22(7,shift(today(),-1));
+        s.wellbeing=dates.map((date,i)=>({date,sleep:i===0?0:7,mood:4,energy:3,note:""}));
+        Athlete.writable(s).recovery=dates.map(date=>({date,pulse:60,quality:4,readiness:3}));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.getByText("Анализ восстановления",{exact:true}).click();
+    await page.getByText("Восстановление на следующий день",{exact:true}).click();
+    await page.getByText(/День без записи не обязательно был днём отдыха/).waitFor();
+    await page.locator("#healthMetricB").selectOption("quality");
+    await page.getByText("Анализ восстановления",{exact:true}).click();
+    const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("#main *")].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0).slice(0,10).map(e=>[e.tagName,e.className?.baseVal??e.className,e.getBoundingClientRect().right])}));
+    assert.ok(overflow.scroll<=overflow.width+1,JSON.stringify(overflow));
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Health Analytics: paired composition and classified sports on narrow screen",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];
