@@ -27,11 +27,11 @@ jobs:
       - run: SYTO_BROWSER=webkit npm run test:web
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-dev-web
+          name: syto-pro-08-web
           path: dist/preview
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-dev-screens
+          name: syto-pro-08-screens
           path: test-results/screens
   android:
     runs-on: ubuntu-latest
@@ -61,5 +61,23 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-08-dev-android-debug
+          name: syto-pro-08-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build unsigned iOS simulator app
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

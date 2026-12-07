@@ -145,8 +145,10 @@ final class SytoAppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             return nil
         }
         let zone = (sample.metadata?[HKMetadataKeyTimeZone] as? String).flatMap { TimeZone(identifier: $0) }
+        let origin = [sample.sourceRevision.source.bundleIdentifier, sample.device?.model]
+            .compactMap { $0 }.joined(separator: " · ")
         var result: [String: Any] = [
-            "type": key, "sourceId": sample.uuid.uuidString, "origin": sample.sourceRevision.source.bundleIdentifier,
+            "type": key, "sourceId": sample.uuid.uuidString, "origin": String(origin.prefix(200)),
             "start": Int64(sample.startDate.timeIntervalSince1970 * 1000),
             "end": Int64(sample.endDate.timeIntervalSince1970 * 1000),
             "value": value, "method": method

@@ -11,3 +11,13 @@ Checkpoint 1 CI 47886783512 verify and Android passed, including the 366-day/50,
 ## Checkpoint 3 — recovery observations and WebKit layout correction
 
 Checkpoint 2 (47889201783): unit tests, Chromium and Android passed; WebKit failed the 320px body/sport analytics overflow assertion (browser.cjs:465). Added narrow-card single-column layout, intrinsic-width and wrapping constraints; original assertion remains unchanged. This is a targeted layout correction, not yet verified by WebKit. New recovery analysis uses existing manual measurements, all nine fields, period medians with at least three observations, comparable coverage for differences, and descriptive next-calendar-day groups after recorded training vs after no recorded session (not verified rest). No new data, medical inference, automated readiness score or change to diary. Added three unit tests and narrow-screen browser integration with overflow diagnostics. Eleven isolated assertions passed. Full CI pending; do not mark checkpoint 2 closed until WebKit passes. Native health integrations and export remain open.
+
+## Интеграция 0.8.0
+
+CI 47891161147 прошёл WebKit с исходным проверочным условием на 320 px, Chromium и Android. На этой основе добавлены независимое хранилище, нативные адаптеры, предварительный просмотр, восстановимая ручная правка, очистка предыдущего локального снимка при удалении источника и отчёты CSV/PDF. Веб-аналитика показывает импорт отдельными рядами. Wellness и расчёт калорийности по-прежнему используют ручной дневник.
+
+Записи сохраняют исходные значения и источник. Для одного показателя выбирается одна комбинация приложения-источника, устройства (если сообщается) и метода расчёта. HRV SDNN и RMSSD различаются. Перекрывающиеся суммируемые записи выбранного источника исключаются из дневного итога. Для суммируемых интервалов через полночь остаётся детализация; сон относится к дате окончания, с учётом доступного смещения. При неизвестной зоне используется UTC. Apple не раскрывает статус разрешения на чтение, Android может возвращать ограниченную глубину истории.
+
+Пакет импортирует до 20 000 записей за один вызов адаптера. Можно выбирать меньшие интервалы. Дневник хранит до 100 000 импортированных записей. Исчезновение замера у поставщика не трактуется как указание удалить локальную копию. Скачанные резервные копии управляются пользователем.
+
+Проверки физического iPhone и Galaxy, Apple Watch, Samsung Health, отзыв на устройстве, сохранение PDF через системные диалоги и обновление с постоянным ключом завершаются отдельным прогоном. Инструкции — в [MOBILE.md](MOBILE.md), дальнейший план — в [DEVELOPMENT.md](DEVELOPMENT.md).

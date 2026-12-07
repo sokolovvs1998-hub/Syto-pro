@@ -40,9 +40,10 @@ class SytoHealthConnectPlugin : Plugin() {
         if (Build.VERSION.SDK_INT < 28) return
         launcher = activity.activityResultRegistry.register(
             "syto-health-read", PermissionController.createRequestPermissionResultContract()
-        ) { granted ->
-            pending?.resolve(statusPayload(true, granted))
+        ) {
+            val call = pending
             pending = null
+            if (call != null) status(call)
         }
     }
 
@@ -129,7 +130,8 @@ class SytoHealthConnectPlugin : Plugin() {
             }
         }
         // A revocation during this read invalidates the batch before anything reaches JavaScript.
-        if (selected.any { permission(it) in granted && permission(it) !in client.permissionController.getGrantedPermissions() }) {
+        val currentGrants = client.permissionController.getGrantedPermissions()
+        if (selected.any { permission(it) in granted && permission(it) !in currentGrants }) {
             call.reject("Доступ изменился", "permissions")
             return@launch
         }
@@ -152,7 +154,8 @@ class SytoHealthConnectPlugin : Plugin() {
         fun row(value: Double, start: Instant, end: Instant = start, zone: ZoneOffset?, endZone: ZoneOffset? = zone,
                 method: String = "sample", activity: String? = null): JSObject = JSObject()
             .put("type", type).put("sourceId", record.metadata.id)
-            .put("origin", record.metadata.dataOrigin.packageName)
+            .put("origin", listOfNotNull(record.metadata.dataOrigin.packageName, record.metadata.device?.model)
+                .joinToString(" · ").take(200))
             .put("start", start.toEpochMilli()).put("end", end.toEpochMilli())
             .put("offset", zone?.totalSeconds?.div(60) ?: JSONObject.NULL)
             .put("offsetEnd", endZone?.totalSeconds?.div(60) ?: JSONObject.NULL)

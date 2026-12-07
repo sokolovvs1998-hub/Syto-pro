@@ -2,6 +2,16 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
 def withHealth = !project.hasProperty('sytoWithoutHealth')
+def localSigner = [
+    store: System.getenv('SYTO_SIGNING_STORE'),
+    password: System.getenv('SYTO_SIGNING_STORE_PASSWORD'),
+    alias: System.getenv('SYTO_SIGNING_KEY_ALIAS'),
+    keyPassword: System.getenv('SYTO_SIGNING_KEY_PASSWORD')
+]
+def hasLocalSigner = localSigner.values().any { it }
+if (hasLocalSigner && (!localSigner.values().every { it } || !file(localSigner.store).isFile())) {
+    throw new GradleException('Configure all SYTO_SIGNING variables and a readable external keystore.')
+}
 
 android {
     namespace = "app.sytopro.mobile"
@@ -10,8 +20,8 @@ android {
         applicationId "app.sytopro.mobile"
         minSdkVersion (withHealth ? 26 : rootProject.ext.minSdkVersion)
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "0.7.0"
+        versionCode 8
+        versionName "0.8.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -26,7 +36,20 @@ android {
             release.manifest.srcFile 'src/health/AndroidManifest.xml'
         }
     }
+    signingConfigs {
+        if (hasLocalSigner) {
+            retained {
+                storeFile file(localSigner.store)
+                storePassword localSigner.password
+                keyAlias localSigner.alias
+                keyPassword localSigner.keyPassword
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (hasLocalSigner) signingConfig signingConfigs.retained
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
