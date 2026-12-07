@@ -441,6 +441,31 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Intelligence: menu preview writes only a confirmed empty-day plan",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage();
+    await start(page,url);
+    await click(page,"settings");
+    await fill(page,"personForm",{name:"Тест",age:35,height:180,weight:85});
+    for(const [name,value] of Object.entries({sex:"m",goal:"maintain",pal:"light"}))await page.locator("#personForm [name="+name+"]").selectOption(value);
+    await formSubmit(page,"personForm");
+    await page.getByText("Профиль сохранён",{exact:true}).waitFor();
+    await page.getByRole("button",{name:/Применить с/}).click();
+    await page.getByText("Ориентир применён",{exact:true}).waitFor();
+    await page.locator("#nav [data-page=food]").click();
+    await click(page,"open-planner");
+    await page.locator('[data-action="menu-draft"][data-date="'+localDate+'"]').click();
+    await page.getByRole("button",{name:"Сохранить в план питания"}).waitFor();
+    const before=await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return (await SytoStorage.read(db)).data.food.length;}finally{db.close();}});
+    await page.getByRole("button",{name:"Сохранить в план питания"}).click();
+    await page.getByText("Рацион добавлен в план",{exact:true}).waitFor();
+    const after=await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{const s=(await SytoStorage.read(db)).data;return {food:s.food.length,slots:s.nutritionPlan.slots.length,logged:s.nutritionPlan.slots.some(x=>x.logged)};}finally{db.close();}});
+    assert.deepEqual(after,{food:before,slots:4,logged:false});
+    assert.equal(await page.locator('[data-action="menu-draft"][data-date="'+localDate+'"]').count(),0);
+    await context.close();
+  });
+
+
   await t.test("Intelligence: weekly report and safe adaptation status on mobile", async () => {
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage();
