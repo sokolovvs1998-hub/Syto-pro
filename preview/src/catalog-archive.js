@@ -2,7 +2,7 @@
   "use strict";
   let request = null,
     products = [];
-  const file = "./catalog/sr28.json.gz";
+  const file = "./catalog/sr28.bin";
   const terms = [
     [/\bMILK\b/, "молоко"],
     [/\bYOGURT\b/, "йогурт"],

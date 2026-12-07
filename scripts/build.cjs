@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, "..");
 const output = path.join(root, "dist", "preview");
 fs.rmSync(output, { recursive: true, force: true });
 fs.cpSync(path.join(root, "preview"), output, { recursive: true });
+fs.renameSync(path.join(output, "catalog", "sr28.json.gz"), path.join(output, "catalog", "sr28.bin"));
 fs.mkdirSync(path.join(output, "vendor"), { recursive: true });
 
 const zxingDir = path.join(root, "node_modules", "zxing-wasm");
@@ -33,7 +34,7 @@ for (const [source, dest] of [
   ["tesseract.js-core/LICENSE", "LICENSE-core.txt"],
   ...["eng", "rus"].map((lang) => [
     `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`,
-    `lang/${lang}.traineddata.gz`,
+    `lang/${lang}.traineddata`,
   ]),
 ]) {
   fs.copyFileSync(path.join(dependencies, source), path.join(ocrDir, dest));

@@ -16,9 +16,9 @@ public class OfflineAssetsTest {
         assertEquals("app.sytopro.mobile", context.getPackageName());
         for (String file : new String[] {
             "public/index.html",
-            "public/vendor/ocr/lang/rus.traineddata.gz",
-            "public/vendor/ocr/lang/eng.traineddata.gz",
-            "public/catalog/sr28.json.gz"
+            "public/vendor/ocr/lang/rus.traineddata",
+            "public/vendor/ocr/lang/eng.traineddata",
+            "public/catalog/sr28.bin"
         }) {
             try (var contents = context.getAssets().open(file)) {
                 assertTrue(contents.read() != -1);

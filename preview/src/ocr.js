@@ -26,6 +26,7 @@
       1,
       {
         workerPath: asset("worker.min.js"),
+        gzip: false, // The packaged model keeps its gzip bytes without a .gz suffix.
         corePath: asset("tesseract-core-lstm.wasm.js"),
         langPath: asset("lang"),
         workerBlobURL: false,

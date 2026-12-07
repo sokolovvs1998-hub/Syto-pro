@@ -76,6 +76,7 @@ function serve() {
     ".txt": "text/plain",
     ".wasm": "application/wasm",
   };
+  let updateFixture = false;
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
@@ -85,7 +86,17 @@ function serve() {
       );
       if (!filename.startsWith(root + path.sep))
         throw new Error("Invalid path");
-      const contents = await fs.readFile(filename);
+      let contents = await fs.readFile(filename);
+      if (updateFixture && url.pathname === "/preview/sw.js")
+        contents = Buffer.from(
+          contents
+            .toString()
+            .replace(
+              /syto-pro-v03-[a-f0-9]{16}/,
+              "syto-pro-v03-browser-update-fixture",
+            ),
+        );
+
       res.writeHead(200, {
         "Content-Type":
           types[path.extname(filename)] || "application/octet-stream",
@@ -97,6 +108,9 @@ function serve() {
       res.end();
     }
   });
+  server.updateFixture = () => {
+    updateFixture = true;
+  };
   return new Promise((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve(server)),
   );
@@ -1262,6 +1276,63 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
           .getByText("Исправленная карточка", { exact: true })
           .waitFor();
         await context.setOffline(false);
+        await context.close();
+      },
+    );
+
+  if (platform === "chromium")
+    await t.test(
+      "Mobile reliability: full storage rollback and PWA update retains the diary",
+      async () => {
+        const context = await browser.newContext({ locale: "ru-RU" });
+        const page = await context.newPage();
+        page.setDefaultTimeout(9000);
+        await start(page, url);
+        await page.waitForFunction(() => navigator.serviceWorker.controller);
+        const water = page.getByRole("button", {
+          name: "+250 мл",
+          exact: true,
+        });
+        await water.click();
+        await page.getByText("250 мл", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          window.testOriginalPut = SytoStorage.put;
+          SytoStorage.put = () =>
+            Promise.reject(
+              new DOMException("Test disk full", "QuotaExceededError"),
+            );
+        });
+        await water.click();
+        await page
+          .getByText("Не удалось сохранить данные.", { exact: true })
+          .waitFor();
+        await page.getByText("250 мл", { exact: true }).waitFor();
+        await page.evaluate(() => {
+          SytoStorage.put = window.testOriginalPut;
+        });
+        server.updateFixture();
+        await page.evaluate(async () => {
+          await (await navigator.serviceWorker.getRegistration()).update();
+        });
+        await page
+          .getByRole("button", { name: "Обновить", exact: true })
+          .waitFor();
+        await page
+          .getByRole("button", { name: "Записать еду", exact: true })
+          .click();
+        // The modal traps focus, so an update from another listener must also see the open form.
+        await page.locator("#updateApp").evaluate((button) => button.click());
+        await page
+          .getByText("Завершите запись перед обновлением.", { exact: true })
+          .waitFor();
+        await click(page, "close");
+        const navigated = page.waitForEvent("framenavigated");
+        await page.locator("#updateApp").click();
+        await navigated;
+        await page.getByText("250 мл", { exact: true }).waitFor();
+        await context.setOffline(true);
+        await page.reload();
+        await page.getByText("250 мл", { exact: true }).waitFor();
         await context.close();
       },
     );
