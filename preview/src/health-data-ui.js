@@ -13,6 +13,9 @@ const methodNames = {
 let healthOperation = 0;
 let healthPreview = null;
 let healthListType = "steps";
+let healthListProvider = "all";
+let healthListPage = 0;
+const healthListSize=40;
 
 function healthProviderLabel(provider) {
   return Health.providers[provider];
@@ -34,16 +37,16 @@ function healthNativeStatus(status, provider) {
 function healthSettingsCard() {
   const local = Health.state(S),
     native = SytoPlatform.healthProvider();
+  const counts=new Map();
+  for(const row of local.records)counts.set(row.provider,(counts.get(row.provider)||0)+1);
   const providerCard = Object.entries(Health.providers)
     .map(([key, title]) => {
       const source = local.sources[key];
-      const count = local.records.reduce(
-        (n, row) => n + (row.provider === key ? 1 : 0),
-        0,
-      );
+      const count = counts.get(key)||0;
       return `<div class="entry"><h3>${title}</h3>
-      <p class="muted">${key === native ? (source?.enabled ? "Импорт включён в приложении" : "Импорт выключен в приложении") : "Нативный источник недоступен в этой сборке"}
+      <p class="muted">${key === native ? (source?.enabled ? "Ранее импорт использовался" : "Импорт не настроен или отключён") : "Прямой импорт недоступен в этой сборке"}
       · записей: ${num(count)}${source?.lastImport ? " · последний импорт " + new Date(source.lastImport).toLocaleString("ru-RU") : ""}</p>
+      ${key===native?'<p class="muted">Системный доступ проверяется при открытии импорта.</p>':""}
       ${
         key === native
           ? `<div class="row wrap"><button class="btn secondary" data-action="health-open" data-id="${key}">Открыть импорт</button>
@@ -55,6 +58,8 @@ function healthSettingsCard() {
     .join("");
   return `<section class="card health-analytics-card"><h2>Данные здоровья</h2>
     <p class="notice">Импорт запускается вручную. Эти измерения остаются в отдельных рядах аналитики. Дневник, цели и калорийность не меняются.</p>
+    ${native?"":'<p class="muted">В браузере нет прямого доступа к Apple Health или Health Connect. Уже импортированные измерения можно просматривать и переносить через резервную копию.</p>'}
+    <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
     ${providerCard}
     ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и пересечения</button>' : ""}
   </section>`;
@@ -74,7 +79,7 @@ async function healthImportForm(provider) {
     <p role="status" id="healthStatus">Проверяем доступность источника…</p>
     <div class="grid"><label>С<input type="date" name="from" required value="${shift(today(), -6)}"></label>
     <label>По<input type="date" name="to" required max="${today()}" value="${today()}"></label></div>
-    <fieldset><legend>Что импортировать</legend>
+    <fieldset><legend>Что импортировать</legend><div class="row wrap"><button class="btn plain" type="button" data-action="health-select-all" disabled>Все доступные</button><button class="btn plain" type="button" data-action="health-select-none" disabled>Снять выбор</button></div><p class="muted" id="healthTypeCount" role="status">Выбрано: 0</p>
       ${Object.entries(Health.metrics)
         .map(
           ([key, [label]]) =>
@@ -103,8 +108,13 @@ async function healthImportForm(provider) {
   });
   form.querySelectorAll("input[name=types]").forEach((c) => {
     c.disabled = !status.types?.includes(c.value);
-    c.checked = status.granted?.includes(c.value) === true;
+    c.checked = !c.disabled&&status.granted?.includes(c.value) === true;
   });
+  updateHealthTypeCount(form);
+}
+function updateHealthTypeCount(form){
+  const status=form?.querySelector("#healthTypeCount");
+  if(status)status.textContent="Выбрано: "+selectedHealthTypes(form).length;
 }
 function importHealthPreview(provider, range, response, token) {
   const records = response.records;
@@ -162,10 +172,12 @@ function healthRecordsForm() {
   const local = Health.state(S),
     type = healthListType,
     data = Health.daily(local, type);
-  const rows = local.records
-    .filter((r) => r.type === type)
-    .sort((a, b) => b.start - a.start)
-    .slice(0, 40);
+  const matching = local.records
+    .filter((r) => r.type === type && (healthListProvider==="all"||r.provider===healthListProvider))
+    .sort((a, b) => b.start - a.start||a.id.localeCompare(b.id));
+  const pages=Math.max(1,Math.ceil(matching.length/healthListSize));
+  healthListPage=Math.max(0,Math.min(healthListPage,pages-1));
+  const rows=matching.slice(healthListPage*healthListSize,(healthListPage+1)*healthListSize);
   openSheet(
     "Записи здоровья",
     `<form id="healthChoice"><label>Показатель<select id="healthListType">${Object.entries(
@@ -176,11 +188,12 @@ function healthRecordsForm() {
           `<option value="${key}" ${type === key ? "selected" : ""}>${label}</option>`,
       )
       .join("")}</select></label>
+    <label>Показывать записи<select id="healthListProvider"><option value="all" ${healthListProvider==="all"?"selected":""}>Все источники</option>${Object.entries(Health.providers).map(([key,title])=>`<option value="${key}" ${healthListProvider===key?"selected":""}>${esc(title)}</option>`).join("")}</select></label>
     <label>Источник для графика<select name="source"><option value="">Автоматически, если источник один</option>
        ${data.sources.map((s) => `<option value="${esc(s.key)}" ${local.choices[type] === s.key ? "selected" : ""}>${healthProviderLabel(s.provider)} · ${esc(s.origin)} · ${methodNames[s.method] || s.method}</option>`).join("")}</select></label>
     ${data.sources.length ? '<button class="btn secondary" type="submit">Сохранить источник</button>' : ""}
     <p class="notice">Для графика используется один источник и метод. Дней без выбранного источника: ${data.unresolved}. Дней с пересечением в источнике: ${data.overlapping}. Записей с интервалом через полночь, оставленных только в списке: ${data.crossDay}. Сон относится к дате окончания записи.</p>
-    </form>${rows.length ? rows.map((row) => healthRecordMarkup(row, true)).join("") : '<p class="empty">Записей этого типа пока нет.</p>'}`,
+    </form><p class="muted">Фильтр списка не меняет источник графика.</p><div class="row between wrap health-list-paging"><button class="btn secondary" data-action="health-list-prev" ${healthListPage===0?"disabled":""}>Назад</button><span role="status" id="healthListCount">${matching.length?num(healthListPage*healthListSize+1)+"–"+num(Math.min((healthListPage+1)*healthListSize,matching.length))+" из "+num(matching.length):"0 записей"}</span><button class="btn secondary" data-action="health-list-next" ${healthListPage+1>=pages?"disabled":""}>Далее</button></div>${rows.length ? rows.map((row) => healthRecordMarkup(row, true)).join("") : '<p class="empty">Записей этого типа для выбранного источника пока нет.</p>'}`,
   );
 }
 function healthCorrectionForm(row) {
@@ -203,9 +216,15 @@ document.addEventListener("change", (ev) => {
     Object.hasOwn(Health.metrics, ev.target.value)
   ) {
     healthListType = ev.target.value;
+    healthListPage=0;
     healthRecordsForm();
     $("#healthListType").focus();
-  }
+  } else if(ev.target.id==="healthListProvider"&&(ev.target.value==="all"||Object.hasOwn(Health.providers,ev.target.value))){
+    healthListProvider=ev.target.value;
+    healthListPage=0;
+    healthRecordsForm();
+    $("#healthListProvider").focus();
+  } else if(ev.target.name==="types"&&ev.target.form?.id==="healthImport")updateHealthTypeCount(ev.target.form);
 });
 document.addEventListener("submit", async (ev) => {
   const form = ev.target;
@@ -291,7 +310,20 @@ document.addEventListener("click", async (ev) => {
   const action = button.dataset.action,
     provider = button.dataset.id;
   if (action === "health-open") healthImportForm(provider);
-  else if (action === "health-records") healthRecordsForm();
+  else if (action === "health-records") {healthListPage=0;healthRecordsForm();}
+  else if(action==="health-list-prev"||action==="health-list-next"){
+    healthListPage+=action==="health-list-next"?1:-1;
+    healthRecordsForm();
+    const next=document.querySelector('[data-action="'+action+'"]');
+    if(next&&!next.disabled)next.focus();
+    else $("#healthListType").focus();
+  }
+  else if(action==="health-select-all"||action==="health-select-none"){
+    const form=$("#healthImport");
+    if(!form)return;
+    for(const input of form.querySelectorAll('input[name="types"]:not(:disabled)'))input.checked=action==="health-select-all";
+    updateHealthTypeCount(form);
+  }
   else if (action === "health-edit") {
     const row = Health.state(S).records.find((r) => r.id === button.dataset.id);
     if (row) healthCorrectionForm(row);

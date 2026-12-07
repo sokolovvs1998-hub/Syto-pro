@@ -42,3 +42,28 @@ document.addEventListener("change",event=>{
   const hint=$("#weightDateHint");
   if(hint)hint.textContent=row?"Сохранение обновит измерение за выбранную дату.":"За выбранную дату ещё нет измерения.";
 });
+
+
+function signatureBackupCounts(state){
+  return {food:state.food.length,sport:state.sport.length,weights:state.weights.length,health:SytoHealthData.state(state).records.length};
+}
+function signatureBackupText(state){
+  const n=signatureBackupCounts(state);
+  return "Питание: "+num(n.food)+"; тренировки: "+num(n.sport)+"; измерения веса: "+num(n.weights)+"; импорт здоровья: "+num(n.health)+".";
+}
+function signatureBackupSummary(state){
+  const n=signatureBackupCounts(state);
+  return '<div class="signature-backup-grid">'+[["Питание",n.food],["Тренировки",n.sport],["Измерения веса",n.weights],["Импорт здоровья",n.health]].map(([label,count])=>'<div><span class="muted">'+label+'</span><b>'+num(count)+'</b></div>').join("")+'</div>';
+}
+function signatureSettingsIndex(){
+  const health=SytoHealthData.state(S).records.length;
+  const sections=[
+    ["settings-profile","Личные данные",S.person.goal?"Профиль и активность":"Настроить профиль"],
+    ["settings-energy","Расчёт и рекомендации","Энергия и история целей"],
+    ["settings-targets","Ориентиры","Калории, БЖУ и вода"],
+    ["settings-view","Оформление","Тема и виджеты"],
+    ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
+    ["settings-backup","Резервные копии","Сохранение и перенос"]
+  ];
+  return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="signature-action-grid">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+}

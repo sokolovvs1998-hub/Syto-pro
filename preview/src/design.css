@@ -804,3 +804,11 @@ dialog.sheet {
 .athlete-exercise h3 { min-width:0; overflow-wrap:anywhere; }
 .athlete-set { scroll-margin-block:8rem 6rem; }
 @media (max-height:520px) { .athlete-livebar,.athlete-live-footer { position:static; } }
+
+/* Signature settings and local health data management. */
+.signature-backup-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:.6rem 0; }
+.signature-backup-grid > div { background:var(--soft); border-radius:.7rem; padding:.6rem; min-width:0; overflow-wrap:anywhere; }
+.signature-backup-grid b { display:block; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.health-list-paging { gap:.4rem; margin:.65rem 0; }
+#healthChoice select { width:100%; min-width:0; max-width:100%; }
+#healthImport fieldset { min-width:0; }

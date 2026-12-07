@@ -33,3 +33,7 @@ Added live completed/total set count, next unfinished set focus, rest +30 second
 ### Nutrition regression correction
 
 CI 47905208860: Chromium failed two existing scenarios because the new accessible favorite button name includes the product name, so unanchored product-button name regex matched both buttons. Tightened the affected product selection locators to start-of-name matches, preserving the original assertions and accessible favorite labels. No product behavior change. Rerun pending.
+
+## Checkpoint 4 — Health Experience
+
+Added six accessible settings jumps without hiding existing forms or changing storage. Health source labels distinguish local import history from OS permission status; PWA limitations and disconnect semantics explicit. Imported measurement list paginates all records and filters provider independently of graph selection, preserving source-choice behavior. Added select-all-supported/clear and count for native import types; no implicit permission request or read. Backup summary counts food, sport, weight and imported health records; restore confirms current and incoming counts after existing validation and rejects a changed local revision during file read. Explicit unencrypted JSON and draft limitations. Added narrow-screen browser flow with 85 synthetic records, provider filter and cancelled restore. Prior CI 47906060686 and 47905940816 were still running at inspection, Android passed on both. New CI pending; no native permission or physical device verification.

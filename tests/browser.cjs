@@ -528,6 +528,57 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature Health: settings navigation, all imported records and backup preview",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data,stamp=Date.now();
+        const health=SytoHealthData.writable(s);
+        health.records=Array.from({length:85},(_,i)=>SytoHealthData.normalize(i<45?"android":"apple",{type:"steps",sourceId:"test-"+i,origin:"watch",method:"sample",start:stamp-(i+1)*3600000,end:stamp-i*3600000,offset:180,value:100+i},stamp));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await click(page,"settings");
+    assert.equal(await page.locator('[data-signature-target^="settings-"]').count(),6);
+    await page.locator('[data-signature-target="settings-health"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"settings-health");
+    await page.getByText(/В браузере нет прямого доступа/).waitFor();
+    await click(page,"health-records");
+    await page.locator("#healthListCount").getByText("1–40 из 85",{exact:true}).waitFor();
+    await click(page,"health-list-next");
+    assert.equal(await page.locator("#healthListCount").innerText(),"41–80 из 85");
+    await click(page,"health-list-next");
+    assert.equal(await page.locator("#healthListCount").innerText(),"81–85 из 85");
+    assert.equal(await page.locator('[data-action="health-list-next"]').isDisabled(),true);
+    await page.locator("#healthListProvider").selectOption("android");
+    assert.equal(await page.locator("#healthListCount").innerText(),"1–40 из 45");
+    await click(page,"health-list-next");
+    assert.equal(await page.locator("#healthListCount").innerText(),"41–45 из 45");
+    await click(page,"close");
+    await page.locator('[data-signature-target="settings-backup"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"settings-backup");
+    const backup=await page.evaluate(async()=>SytoStorage.encode(S));
+    let message="";
+    page.once("dialog",async d=>{message=d.message();await d.dismiss();});
+    await page.locator("#importFile").setInputFiles({name:"backup.json",mimeType:"application/json",buffer:Buffer.from(backup)});
+    await page.waitForFunction(()=>!document.querySelector("#importFile").value);
+    for(let i=0;i<50&&!message;i++)await page.waitForTimeout(20);
+    assert.match(message,/Текущий дневник:/);
+    assert.match(message,/Копия:/);
+    assert.match(message,/импорт здоровья: 85/);
+    assert.equal(await page.evaluate(()=>SytoHealthData.state(S).records.length),85);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(errors,[]);
+    await screen(page,"signature-settings-dark");
+    await context.close();
+  });
+
+
   await t.test("Signature Athlete: narrow live session, invalid reps, rest controls and next set",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];
