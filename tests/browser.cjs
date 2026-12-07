@@ -441,6 +441,36 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Health Analytics: shared period, incomplete nutrition and two synchronized metrics",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data,dates=dates22(7,today());
+        s.weights=dates.map((date,i)=>({date,kg:90+i*.1}));
+        s.food=dates.map((date,i)=>({id:"health-"+date,date,meal:"Обед",grams:1000,product:{name:"Тест",k:200,p:10,f:10,c:20,fib:2,extras:{sodium:i===0?0:null}}}));
+        s.completedDays=dates.slice(0,6).map(date=>({date}));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await page.locator('#nav [data-page="progress"]').click();
+    await page.getByRole("heading",{name:"Сопоставление показателей"}).waitFor();
+    await page.locator("#healthMetricB").selectOption("sodium");
+    await page.locator("#healthBucket").selectOption("1");
+    await page.locator("#healthDay").focus();
+    await page.locator("#healthDay").press("End");
+    await page.getByText(/Натрий: — · дней с данными 0\/1/).waitFor();
+    assert.match(await page.locator("#healthReading0").innerText(),/Масса тела:/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Intelligence: conditional weight trend appears only with sufficient observations",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage();

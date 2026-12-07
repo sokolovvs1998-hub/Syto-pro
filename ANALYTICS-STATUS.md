@@ -1,0 +1,5 @@
+# 0.8 Analytics & Health — checkpoint 1
+
+Base: 89967f9f341648dae12a0e8dd99df73c98486b28, both CI jobs passed (47884831906). Separate branch develop/v08-analytics. Existing package versions remain 0.7 until integration checkpoint.
+
+Added aligned dual-metric charts, shared date cursor, daily/7/30-day grouping, equal-length prior-period summaries, nutrition coverage from actual nutrient snapshots including supplements, missing/zero distinction and independent scales. No causal inference or health diagnosis. Sports totals include recorded sessions only and incomplete active-energy days are excluded; no automatic rest-day zero. Means compare only when coverage is adequate and similar; no percent comparison of incomplete workout totals. Three unit tests including a 366-day/50,000-entry scenario and a 320px browser integration test added; ten isolated assertions passed using a coverage stub. Full CI pending. Physical devices, health provider permissions, source deduplication, richer strength/load metrics, export and final audit still open. No schema change, no publication.
