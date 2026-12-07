@@ -59,7 +59,7 @@ final class SytoBridgeViewController: CAPBridgeViewController {
 final class SytoFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     let identifier = "SytoFilesPlugin"
     let jsName = "SytoFiles"
-    let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(#selector(save(_:)))]
     private var pending: CAPPluginCall?
     private var temporaryDirectory: URL?
 

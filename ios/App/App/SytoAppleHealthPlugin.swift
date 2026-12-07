@@ -6,11 +6,11 @@ import UIKit
 final class SytoAppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SytoAppleHealthPlugin"
     let jsName = "SytoAppleHealth"
-    let pluginMethods = [
-        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "requestPermission", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(#selector(status(_:))),
+        CAPPluginMethod(#selector(requestPermission(_:))),
+        CAPPluginMethod(#selector(read(_:))),
+        CAPPluginMethod(#selector(openSettings(_:)))
     ]
 
     private let store = HKHealthStore()
