@@ -10,15 +10,15 @@
     "build:android": "npm run build && cap sync android && cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.3.8",
+    "@capacitor/cli": "8.5.3",
     "bwip-js": "4.11.4",
     "fake-indexeddb": "6.2.9",
     "playwright": "1.62.1"
   },
   "dependencies": {
-    "@capacitor/android": "8.3.8",
-    "@capacitor/core": "8.3.8",
-    "@capacitor/ios": "8.3.8",
+    "@capacitor/android": "8.5.3",
+    "@capacitor/core": "8.5.3",
+    "@capacitor/ios": "8.5.3",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/rus": "1.0.0",
     "pdfmake": "0.2.23",
