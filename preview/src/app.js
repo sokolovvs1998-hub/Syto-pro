@@ -637,6 +637,13 @@ function productForm(product, barcode) {
   <input type="hidden" name="barcode" value="${esc(barcode || product?.barcode || "")}">
   <label>Название<input name="name" required maxlength="120" value="${esc(product?.name || "")}" placeholder="Название с упаковки"></label>
   <label>Единицы на этикетке<select name="unit"><option value="g">На 100 г</option><option value="ml" ${product?.unit === "ml" ? "selected" : ""}>На 100 мл</option></select></label>
+  <label>Категория<select name="category">${Object.entries(catLabels23)
+    .filter(([key]) => key !== "all")
+    .map(
+      ([key, label]) =>
+        `<option value="${key}" ${key === (product?.category23 || "custom") ? "selected" : ""}>${esc(label)}</option>`,
+    )
+    .join("")}</select></label>
   <p class="notice">Оставьте неизвестные значения пустыми. Ноль нужен только если он указан на упаковке.</p>
   <div class="grid">${[
     ["k", "Калории, ккал", 1000],
@@ -881,6 +888,10 @@ document.addEventListener("submit", async (e) => {
         name: d.name.trim(),
         unit: d.unit,
         source: "Этикетка",
+        category23:
+          Object.hasOwn(catLabels23, d.category) && d.category !== "all"
+            ? d.category
+            : "custom",
         extras: readExtraFields(d),
         portions: readPortions(d),
         ...Object.fromEntries(

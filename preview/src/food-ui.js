@@ -123,7 +123,7 @@ function readExtraFields(data) {
 }
 function portionFields(product) {
   return `<details class="food-details"><summary>Сколько в штуке, упаковке или ложке</summary>
-    <p class="muted">Укажите вес или объём одной меры по упаковке либо взвесьте её.</p>
+    <p class="muted" data-portion-hint>Укажите ${product?.unit === "ml" ? "объём одной меры в миллилитрах" : "массу одной меры в граммах"}.</p>
     <div class="grid">${["piece", "pack", "tbsp", "tsp", "cup"]
       .map(
         (key) => `<label>${Food.labels[key]}
@@ -132,6 +132,18 @@ function portionFields(product) {
       )
       .join("")}</div></details>`;
 }
+document.addEventListener("change", (event) => {
+  const field = event.target;
+  const form = field.form;
+  if (form?.id !== "productForm" || field.name !== "unit") return;
+  for (const input of form.querySelectorAll('input[name^="measure-"]'))
+    input.value = "";
+  form.querySelector("[data-portion-hint]").textContent =
+    field.value === "ml"
+      ? "Укажите объём одной меры в миллилитрах. Меры сброшены при смене единицы."
+      : "Укажите массу одной меры в граммах. Меры сброшены при смене единицы.";
+});
+
 function readPortions(data) {
   return ["piece", "pack", "tbsp", "tsp", "cup"]
     .filter((key) => data["measure-" + key])

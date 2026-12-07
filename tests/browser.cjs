@@ -578,4 +578,352 @@ test("preview browser integration", { timeout: 140000 }, async (t) => {
     await page.getByText("250 мл", { exact: true }).waitFor();
     await context.close();
   });
+  await t.test(
+    "Nutrition 0.4: action budgets, yesterday, measures and historical snapshots",
+    async (t) => {
+      const context = await browser.newContext({
+        ...devices[platform === "webkit" ? "iPhone 13" : "Galaxy S9+"],
+        locale: "ru-RU",
+        timezoneId: "Europe/Moscow",
+      });
+      const yesterday = new Date(
+        new Date(localDate + "T12:00:00Z").getTime() - 86400000,
+      )
+        .toISOString()
+        .slice(0, 10);
+      const foods = [
+        {
+          id: "sr28-08121",
+          name: "Овсяная каша на воде",
+          k: 71,
+          p: 2.5,
+          f: 1.5,
+          c: 12,
+          fib: 1.7,
+        },
+        {
+          id: "sr28-09040",
+          name: "Банан",
+          k: 89,
+          p: 1.1,
+          f: 0.3,
+          c: 22.8,
+          fib: 2.6,
+        },
+      ].map((product, i) => ({
+        id: "old-" + i,
+        date: yesterday,
+        meal: "Завтрак",
+        grams: 120,
+        product,
+      }));
+      await context.addInitScript(
+        (seed) => {
+          if (!localStorage.getItem("syto-pro-preview-v2"))
+            localStorage.setItem("syto-pro-preview-v2", JSON.stringify(seed));
+        },
+        { ...stale, food: foods },
+      );
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(String(error)));
+      await start(page, url);
+      let actions = 0;
+      async function action(run) {
+        await run();
+        actions++;
+      }
+      const breakfastOpening = () =>
+        page
+          .locator('[data-action=addfood][data-meal="Завтрак"]')
+          .last()
+          .click();
+      await action(breakfastOpening);
+      await action(() => click(page, "recentfilter"));
+      await action(() =>
+        page.locator('[data-action=cartadd][data-id="sr28-08121"]').click(),
+      );
+      await action(() =>
+        page.locator('[data-action=cartadd][data-id="sr28-09040"]').click(),
+      );
+      await action(() => formSubmit(page, "batchForm"));
+      await stable(page);
+      assert.equal(actions, 5);
+      t.diagnostic(
+        "Breakfast from two recent products: " + actions + " actions",
+      );
+      await page.locator("#nav [data-page=food]").click();
+
+      // Copy the same source day into a fresh destination.
+      await page
+        .locator("#dateInput")
+        .fill(
+          new Date(new Date(localDate + "T12:00:00Z").getTime() - 2 * 86400000)
+            .toISOString()
+            .slice(0, 10),
+        );
+      actions = 0;
+      await action(() => click(page, "copy-day"));
+      await action(() => fill(page, "copyDayForm", { from: yesterday }));
+      await action(() => page.locator("#copyDayForm button").last().click());
+      await stable(page);
+      await page.locator("#main").getByText("Банан", { exact: true }).waitFor();
+      assert.equal(actions, 3);
+      t.diagnostic(
+        "Yesterday's meals to an empty date: " + actions + " actions",
+      );
+
+      actions = 0;
+      await action(breakfastOpening);
+      await action(() =>
+        page.locator("#foodSearch").fill("рис длиннозёрный отварной"),
+      );
+      await action(() =>
+        page.locator('[data-action=cartadd][data-id="sr28-20445"]').click(),
+      );
+      assert.equal(actions, 3);
+      t.diagnostic(
+        "Exact product search and selection: " + actions + " actions",
+      );
+      const amount = page.locator("input[data-cart]");
+      await page.locator("[data-measure-unit]").selectOption("usda-48");
+      await amount.fill("0.5");
+      await formSubmit(page, "batchForm");
+      await stable(page);
+      await page
+        .locator("#main")
+        .getByText(/0,5.*79 г/)
+        .waitFor();
+      await page
+        .getByText("Нутриенты и полнота данных", { exact: true })
+        .click();
+      assert.match(
+        await page.locator(".nutrient-table").innerText(),
+        /1 из 3 · частично/,
+      );
+      await page.reload();
+      await page.locator("#nav [data-page=food]").click();
+      const snapshot = await page.evaluate(async () => {
+        const db = await SytoStorage.open(indexedDB);
+        try {
+          return (await SytoStorage.read(db)).data.food;
+        } finally {
+          db.close();
+        }
+      });
+      assert.equal(
+        snapshot.find((entry) => entry.id === "old-1").product.p,
+        1.1,
+      );
+      assert.equal(
+        snapshot.find((entry) => entry.quantity?.value === 0.5).grams,
+        79,
+      );
+      assert.deepEqual(errors, []);
+      await context.close();
+    },
+  );
+
+  await t.test(
+    "Nutrition 0.4: recipe, week plan, shopping and one-time logging",
+    async (t) => {
+      const context = await browser.newContext({
+        viewport: { width: 320, height: 740 },
+        locale: "ru-RU",
+        timezoneId: "Europe/Moscow",
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      page.on("dialog", (dialog) => dialog.accept());
+      await start(page, url);
+      await page.locator("#nav [data-page=food]").click();
+      let actions = 0;
+      async function action(run) {
+        await run();
+        actions++;
+      }
+      await action(() => click(page, "recipe-new"));
+      await action(() =>
+        fill(page, "recipeForm", { title: "Рис с курицей — тестовый рецепт" }),
+      );
+      await action(() =>
+        page.locator("#recipeSearch").fill("рис длиннозёрный отварной"),
+      );
+      await action(() =>
+        page.locator('[data-action=recipe-add][data-id="sr28-20445"]').click(),
+      );
+      await action(() =>
+        page
+          .locator("#recipeSearch")
+          .fill("куриная грудка запечённая без кожи"),
+      );
+      await action(() =>
+        page.locator('[data-action=recipe-add][data-id="sr28-05064"]').click(),
+      );
+      await action(() => fill(page, "recipeForm", { cooked: 270 }));
+      await action(() => fill(page, "recipeForm", { servings: 2 }));
+      await action(() => formSubmit(page, "recipeForm"));
+      await stable(page);
+      assert.equal(actions, 9);
+      t.diagnostic("Two-ingredient weighed recipe: " + actions + " actions");
+      await page
+        .getByText("Рис с курицей — тестовый рецепт", { exact: true })
+        .waitFor();
+      await click(page, "open-planner");
+      await page
+        .locator(
+          `[data-action=plan-meal][data-date="${localDate}"][data-meal="Обед"]`,
+        )
+        .click();
+      await page.locator("#foodSearch").fill("Рис с курицей — тестовый рецепт");
+      await page
+        .locator("#foodList")
+        .getByRole("button", { name: /Рис с курицей — тестовый рецепт/ })
+        .click();
+      await formSubmit(page, "batchForm");
+      await stable(page);
+      await page
+        .locator(`[data-action=schedule-training][data-date="${localDate}"]`)
+        .click();
+      await page
+        .getByText("Тренировка запланирована", { exact: true })
+        .waitFor();
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        true,
+      );
+      await screen(page, platform + "-nutrition-plan");
+      await click(page, "show-shopping");
+      await page
+        .getByText("Рис длиннозёрный отварной", { exact: true })
+        .waitFor();
+      assert.match(await page.locator("#sheet").innerText(), /75 г/);
+      assert.match(await page.locator("#sheet").innerText(), /60 г/);
+      await page.locator("[data-shopping]").first().check();
+      await page.waitForFunction(() => S.nutritionPlan.checked.length === 1);
+      await screen(page, platform + "-nutrition-shopping");
+      await click(page, "close");
+      await page.locator("#nav [data-page=food]").click();
+      assert.equal(
+        await page
+          .locator("#main")
+          .getByText(/ккал записано/)
+          .count(),
+        1,
+      );
+      assert.match(await page.locator(".ringtext").innerText(), /—/);
+
+      await click(page, "open-planner");
+      await click(page, "show-shopping");
+      assert.equal(await page.locator("[data-shopping]:checked").count(), 1);
+      await click(page, "close");
+      await page
+        .locator(
+          `[data-action=plan-log][data-date="${localDate}"][data-meal="Обед"]`,
+        )
+        .click();
+      await page.getByText("План внесён в дневник", { exact: true }).waitFor();
+      assert.equal(
+        await page.locator('[data-action=plan-log][data-meal="Обед"]').count(),
+        0,
+      );
+      await page.locator("#nav [data-page=food]").click();
+      const meals = page
+        .locator(".entry")
+        .filter({ hasText: "Рис с курицей — тестовый рецепт" });
+      assert.equal(await meals.count(), 2); // one diary entry and one recipe card
+      if (platform === "chromium") {
+        await page.waitForFunction(() => navigator.serviceWorker.controller);
+        await context.setOffline(true);
+        await page.reload();
+        await page
+          .getByRole("heading", { name: "Сегодня", exact: true })
+          .waitFor();
+        await page.locator("#nav [data-page=food]").click();
+        await click(page, "open-planner");
+        await page
+          .getByText("Тренировка запланирована", { exact: true })
+          .waitFor();
+      }
+      await context.close();
+    },
+  );
+  await t.test(
+    "Nutrition 0.4: package unit, supplement coverage and 320 px layout",
+    async () => {
+      const context = await browser.newContext({
+        viewport: { width: 320, height: 740 },
+        locale: "ru-RU",
+        timezoneId: "Europe/Moscow",
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      await start(page, url);
+      await page.locator("#nav [data-page=food]").click();
+      await click(page, "newproduct");
+      await page.locator("#productForm [name=unit]").selectOption("ml");
+      await page.locator("#productForm [name=category]").selectOption("drinks");
+      await fill(page, "productForm", {
+        name: "Тестовый напиток по этикетке",
+        k: 40,
+      });
+      await page
+        .locator("#productForm")
+        .getByText("Сколько в штуке, упаковке или ложке", { exact: true })
+        .click();
+      await fill(page, "productForm", { "measure-pack": 330 });
+      await page
+        .locator("#productForm")
+        .getByText("Сахар, натрий, витамины и минералы", { exact: true })
+        .click();
+      await fill(page, "productForm", { "extra-sugar": 0, "extra-sodium": 15 });
+      await formSubmit(page, "productForm");
+      await stable(page);
+      await page
+        .locator("#main")
+        .getByText(/40 ккал \/ 100 мл/)
+        .waitFor();
+      await page
+        .locator(".entry")
+        .filter({ hasText: "Тестовый напиток по этикетке" })
+        .locator("[data-action=addcustom]")
+        .click();
+      await page.locator("[data-measure-unit]").selectOption("pack");
+      await page.locator("input[data-cart]").fill("1");
+      assert.equal(
+        await page.evaluate(
+          () => document.querySelector("#sheet").scrollWidth <= innerWidth + 1,
+        ),
+        true,
+      );
+      await formSubmit(page, "batchForm");
+      await stable(page);
+      await page.getByText(/упаковка \(330 мл\)/).waitFor();
+      await click(page, "suppnew");
+      await fill(page, "suppForm", {
+        name: "Добавка по этикетке",
+        amount: 10,
+        k: 25,
+      });
+      await page
+        .locator("#suppForm")
+        .getByText("Сахар, натрий, витамины и минералы", { exact: true })
+        .click();
+      await fill(page, "suppForm", { "extra-sodium": 20 });
+      await formSubmit(page, "suppForm");
+      await stable(page);
+      await page
+        .getByText("Нутриенты и полнота данных", { exact: true })
+        .click();
+      const info = page.locator(".nutrient-table");
+      await info.getByText("157 ккал", { exact: true }).waitFor();
+      await info.getByText("69,5 мг", { exact: true }).waitFor();
+      await info.getByText("0 г", { exact: true }).waitFor();
+      assert.match(await info.innerText(), /1 из 2 · частично/);
+      await context.close();
+    },
+  );
 });
