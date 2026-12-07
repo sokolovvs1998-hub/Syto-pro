@@ -428,3 +428,111 @@ test("meal plan shopping splits weight from volume and expands ingredient snapsh
     true,
   );
 });
+
+require("../preview/src/label-parser.js");
+const { codes, labelFixture } = require("./fixtures/smart-scan.cjs");
+
+test("20 GTIN controls verify check digits, legacy leading zeros and UPC-E expansion", () => {
+  assert.equal(codes.length, 20);
+  for (const { type, code, expected } of codes) {
+    const format = type === "upce" ? "upc_e" : undefined;
+    assert.equal(SytoScan.canonical(code, format), expected || code);
+  }
+  assert.equal(SytoScan.canonical("00000000"), null);
+  assert.equal(SytoScan.canonical("036000291453"), null);
+  assert.equal(SytoScan.equivalent("0036000291452", "036000291452"), true);
+});
+test("30 Russian and English label layouts parse without substituting missing values", () => {
+  for (let i = 0; i < 30; i++) {
+    const { label, expected, unit } = labelFixture(i);
+    const parsed = SytoLabel.parse(label);
+    assert.equal(parsed.unit, unit, i);
+    assert.deepEqual(parsed.fields, expected, i);
+    assert.equal(parsed.pack.amount, 250);
+    assert.equal(parsed.fields.iron, undefined);
+  }
+  assert.deepEqual(
+    SytoLabel.parse("Nutrition Facts\nPer 100 g / Per serving\nFat: 12 g   6 g")
+      .fields,
+    {},
+  );
+  assert.equal(SytoLabel.parse("На 100 г\nЭнергия 418,4 кДж").fields.k, 100);
+  assert.equal(SytoLabel.parse("На 100 г\nНатрий 1000 мкг").fields.sodium, 1);
+  assert.equal(
+    SytoLabel.parse("На 100 г\nСоль 1 г\nНатрий 390 мг").fields.sodium,
+    390,
+  );
+});
+test("lookup shares in-flight work, validates offline and survives full cache storage", async () => {
+  const values = new Map();
+  let requests = 0;
+  const cached = SytoScan.cachedLookup(
+    { getItem: (key) => values.get(key), setItem: (k, v) => values.set(k, v) },
+    async (code) => {
+      requests++;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { barcode: code, name: "fixture" };
+    },
+  );
+  const a = await Promise.all([
+    cached("036000291452"),
+    cached("0036000291452"),
+  ]);
+  assert.equal(requests, 1);
+  assert.deepEqual(a[0], a[1]);
+  assert.equal((await cached("036000291452", null, false)).source, "cache");
+  await assert.rejects(cached("3017620422003", null, false), /offline/);
+  const full = SytoScan.cachedLookup(
+    {
+      getItem: () => null,
+      setItem: () => {
+        throw Error("quota");
+      },
+    },
+    async () => ({ name: "fixture" }),
+  );
+  assert.equal((await full("3017620422003")).product.name, "fixture");
+});
+test("real expanded catalogue and capacity benchmarks at 10k, 50k and 100k", (t) => {
+  const fs = require("node:fs"),
+    zlib = require("node:zlib");
+  const source = JSON.parse(
+    zlib.gunzipSync(
+      fs.readFileSync(require.resolve("../preview/catalog/sr28.json.gz")),
+    ),
+  );
+  assert.equal(source.foods.length, 8640);
+  assert.equal(new Set(source.foods.map((row) => row[0])).size, 8640);
+  for (const amount of [10000, 50000, 100000]) {
+    const products = Array.from({ length: amount }, (_, i) => {
+      const [code, name] = source.foods[i % source.foods.length];
+      return {
+        id: code + "-" + i,
+        name,
+        source: "USDA SR28",
+        category23: "other",
+      };
+    });
+    const from = performance.now();
+    const index = SytoSearch.index(products, (x) => x.category23);
+    const indexing = performance.now() - from;
+    const queries = [
+      "milk",
+      "yogurt",
+      "whole",
+      "rice",
+      "chicken",
+      "whey",
+      "cheese",
+      "frozen",
+    ];
+    const timings = queries.map((q) => {
+      const start = performance.now();
+      assert.ok(SytoSearch.search(index, q).length > 0);
+      return performance.now() - start;
+    });
+    t.diagnostic(
+      `${amount}: индекс ${indexing.toFixed(1)} мс, самый долгий запрос ${Math.max(...timings).toFixed(1)} мс`,
+    );
+  }
+});

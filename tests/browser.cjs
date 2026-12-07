@@ -74,6 +74,7 @@ function serve() {
     ".webmanifest": "application/manifest+json",
     ".png": "image/png",
     ".txt": "text/plain",
+    ".wasm": "application/wasm",
   };
   const server = http.createServer(async (req, res) => {
     try {
@@ -184,7 +185,7 @@ function eanImage(code) {
   );
 }
 
-test("preview browser integration", { timeout: 140000 }, async (t) => {
+test("preview browser integration", { timeout: 240000 }, async (t) => {
   const server = await serve();
   t.after(() => server.close());
   const url = `http://127.0.0.1:${server.address().port}/preview/`;
@@ -926,4 +927,342 @@ test("preview browser integration", { timeout: 140000 }, async (t) => {
       await context.close();
     },
   );
+  await t.test("Smart Scan: twenty rendered barcode controls", async (t) => {
+    const { codes, barcodePng } = require("./fixtures/smart-scan.cjs");
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await start(page, url);
+    const images = await Promise.all(
+      codes.map(async ({ type, code, expected }) => ({
+        encoded: (await barcodePng(type, code)).toString("base64"),
+        expected: expected || code,
+      })),
+    );
+    const from = performance.now();
+    const result = await page.evaluate(async (images) => {
+      const actual = [];
+      for (const row of images) {
+        const bytes = Uint8Array.from(atob(row.encoded), (c) =>
+          c.charCodeAt(0),
+        );
+        try {
+          actual.push(
+            await SytoScan.decodeImage(
+              new File([bytes], "barcode.png", { type: "image/png" }),
+            ),
+          );
+        } catch (error) {
+          actual.push(String(error));
+        }
+      }
+      return actual;
+    }, images);
+    assert.deepEqual(
+      result,
+      images.map((row) => row.expected),
+    );
+    t.diagnostic(
+      "20 images per browser: " + Math.round(performance.now() - from) + " ms",
+    );
+    await context.close();
+  });
+
+  await t.test(
+    "Smart Scan: blocked camera, oversized and corrupt photo, saved meal draft",
+    async () => {
+      const context = await browser.newContext({
+        viewport: { width: 320, height: 740 },
+      });
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+          value: () =>
+            Promise.reject(new DOMException("Test fixture", "NotAllowedError")),
+        });
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(7500);
+      await start(page, url);
+      await page
+        .getByRole("button", { name: "Записать еду", exact: true })
+        .click();
+      await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+      await page.locator('[data-action=cartadd][data-id="sr28-20445"]').click();
+      await click(page, "scan-food");
+      await click(page, "scan-live");
+      await page.getByText(/Доступ к камере закрыт/).waitFor();
+      await page.locator("#scanPhoto").setInputFiles({
+        name: "broken.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("broken"),
+      });
+      await page.getByText(/Штрихкод не прочитан/).waitFor();
+      await page.locator("#scanPhoto").setInputFiles({
+        name: "large.png",
+        mimeType: "image/png",
+        buffer: Buffer.alloc(20_000_001),
+      });
+      await page.getByText(/Выберите фото размером/).waitFor();
+      await page.locator("#scanForm [name=code]").fill("3017620422003");
+      await page.reload();
+      await page.locator("#nav [data-page=food]").click();
+      await click(page, "resume-food-draft");
+      assert.equal(
+        await page.locator("#scanForm [name=code]").inputValue(),
+        "3017620422003",
+      );
+      await click(page, "back-to-meal");
+      await page
+        .locator("#cartRows")
+        .getByText("Рис длиннозёрный отварной", { exact: true })
+        .waitFor();
+      await context.close();
+    },
+  );
+
+  await t.test(
+    "Smart Scan: local OCR confirmation and private food photo",
+    async () => {
+      const { labelFixture } = require("./fixtures/smart-scan.cjs");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        locale: "ru-RU",
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(9000);
+      const external = [];
+      page.on("request", (request) => {
+        if (
+          /^https?:/.test(request.url()) &&
+          !request.url().startsWith(url.split("/preview/")[0])
+        )
+          external.push(request.url());
+      });
+      await start(page, url);
+      if (platform === "chromium") {
+        await page.waitForFunction(() => navigator.serviceWorker.controller);
+        await context.setOffline(true);
+      }
+      await page
+        .getByRole("button", { name: "Записать еду", exact: true })
+        .click();
+      await click(page, "load-archive");
+      await page
+        .getByText("Расширенный каталог подключён", { exact: true })
+        .waitFor();
+      assert.equal(
+        await page.evaluate(() => SytoArchive.current().length),
+        8640,
+      );
+      await click(page, "ocr-open");
+      const fixture = labelFixture(2);
+      await page.locator("#ocrGallery").setInputFiles({
+        name: "fixture.svg",
+        mimeType: "image/svg+xml",
+        buffer: Buffer.from(fixture.svg),
+      });
+      await page.locator("#ocrForm [name=language]").selectOption("rus");
+      await page.locator("#ocrForm [name=contrast]").check();
+      await click(page, "ocr-run");
+      await page.getByText(/Текст получен/).waitFor({ timeout: 45000 });
+      assert.match(
+        await page.locator("#ocrForm [name=text]").inputValue(),
+        /Белки/i,
+      );
+      await screen(page, platform + "-smart-ocr");
+      await page
+        .getByRole("button", { name: "Проверить поля", exact: true })
+        .click();
+      await page.locator("#productForm").waitFor();
+      assert.equal(
+        Number(await page.locator("#productForm [name=k]").inputValue()),
+        82,
+      );
+      assert.equal(
+        await page.locator("#productForm [name=verifiedOCR]").isChecked(),
+        false,
+      );
+      await page.locator("#productForm [name=verifiedOCR]").check();
+      await formSubmit(page, "productForm");
+      await page
+        .locator("#cartRows")
+        .getByText(/ЙОГУРТ/i)
+        .waitFor();
+      await click(page, "food-photo-cart");
+      await page.locator("#foodPhotoForm [name=gallery]").setInputFiles({
+        name: "photo.svg",
+        mimeType: "image/svg+xml",
+        buffer: Buffer.from(fixture.svg),
+      });
+      await formSubmit(page, "foodPhotoForm");
+      await page
+        .getByText("Фото сохранено на устройстве", { exact: true })
+        .waitFor();
+      await click(page, "food-photo-compose");
+      await page
+        .locator("#cartRows")
+        .getByText(/ЙОГУРТ/i)
+        .waitFor();
+      await formSubmit(page, "batchForm");
+      await stable(page);
+      if (platform === "chromium") await context.setOffline(false);
+      assert.deepEqual(external, []);
+      await context.close();
+    },
+  );
+
+  if (platform === "chromium")
+    await t.test(
+      "Smart Scan: 30 labelled OCR images, field accuracy and latency",
+      async (t) => {
+        const { labelFixture } = require("./fixtures/smart-scan.cjs");
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await start(page, url);
+        const fixtures = Array.from({ length: 30 }, (_, i) => labelFixture(i));
+        const metrics = await page.evaluate(async (fixtures) => {
+          const worker = await SytoOCR.create("both");
+          try {
+            const stats = {
+              correct: 0,
+              total: 0,
+              absent: 0,
+              wrong: 0,
+              ms: [],
+              byField: {},
+              names: 0,
+              pack: 0,
+              basis: 0,
+            };
+            for (const [index, fixture] of fixtures.entries()) {
+              const started = performance.now();
+              const canvas = await SytoImages.canvasFrom(
+                new File([fixture.svg], "label.svg", { type: "image/svg+xml" }),
+                { quarterTurns: fixture.turns, contrast: fixture.contrast },
+              );
+              const { data } = await worker.recognize(canvas);
+              const parsed = SytoLabel.parse(data.text);
+              for (const [key, value] of Object.entries(fixture.expected)) {
+                const got = parsed.fields[key];
+                const stat = (stats.byField[key] ??= { correct: 0, total: 0 });
+                stat.total++;
+                stats.total++;
+                if (got === value) {
+                  stats.correct++;
+                  stat.correct++;
+                } else if (got === undefined) stats.absent++;
+                else stats.wrong++;
+              }
+              if (
+                parsed.name ===
+                (index % 2 === 0 ? "ТЕСТОВЫЙ ЙОГУРТ" : "TEST YOGURT")
+              )
+                stats.names++;
+              if (parsed.pack?.amount === 250) stats.pack++;
+              if (parsed.unit === fixture.unit) stats.basis++;
+              stats.ms.push(Math.round(performance.now() - started));
+            }
+            return stats;
+          } finally {
+            await worker.terminate();
+          }
+        }, fixtures);
+        metrics.ms.sort((a, b) => a - b);
+        t.diagnostic(
+          JSON.stringify({
+            ...metrics,
+            max: metrics.ms.at(-1),
+            median: (metrics.ms[14] + metrics.ms[15]) / 2,
+            ms: undefined,
+          }),
+        );
+        assert.ok(metrics.correct / metrics.total >= 0.65);
+        await context.close();
+      },
+    );
+  if (platform === "chromium")
+    await t.test(
+      "Smart Scan: continuous video, one lookup and cached correction offline",
+      async () => {
+        const { barcodePng } = require("./fixtures/smart-scan.cjs");
+        const encoded = (await barcodePng("ean13", "3017620422003")).toString(
+          "base64",
+        );
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          serviceWorkers: "block",
+        });
+        await context.addInitScript((encoded) => {
+          window.cameraTrack = null;
+          Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+            value: async () => {
+              const canvas = document.createElement("canvas");
+              canvas.width = 640;
+              canvas.height = 450;
+              const drawing = canvas.getContext("2d");
+              drawing.fillStyle = "#fff";
+              drawing.fillRect(0, 0, 640, 450);
+              const image = new Image();
+              image.src = "data:image/png;base64," + encoded;
+              await image.decode();
+              const stream = canvas.captureStream(12);
+              window.cameraTrack = stream.getVideoTracks()[0];
+              let number = 0;
+              const draw = setInterval(() => {
+                if (window.cameraTrack.readyState !== "live") {
+                  clearInterval(draw);
+                  return;
+                }
+                if (number++ > 2) drawing.drawImage(image, 30, 40, 550, 300);
+              }, 85);
+              return stream;
+            },
+          });
+        }, encoded);
+        let requests = 0;
+        await context.route("https://world.openfoodfacts.org/**", (route) => {
+          requests++;
+          return route.fulfill({
+            json: {
+              status: 1,
+              product: {
+                product_name_ru: "Тестовый товар с камеры",
+                nutriments: { "energy-kcal_100g": 120 },
+              },
+            },
+          });
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(7500);
+        await start(page, url);
+        await page
+          .getByRole("button", { name: "Записать еду", exact: true })
+          .click();
+        await click(page, "scan-food");
+        await click(page, "scan-live");
+        await page
+          .getByText("Тестовый товар с камеры", { exact: true })
+          .waitFor();
+        assert.equal(requests, 1);
+        assert.equal(
+          await page.evaluate(() => window.cameraTrack.readyState),
+          "ended",
+        );
+        await screen(page, platform + "-smart-barcode");
+        await context.setOffline(true);
+        await page
+          .getByRole("button", { name: "Найти продукт", exact: true })
+          .click();
+        await page.getByText(/Сохранённый результат Open Food Facts/).waitFor();
+        assert.equal(requests, 1);
+        await click(page, "scan-edit");
+        await fill(page, "productForm", { name: "Исправленная карточка" });
+        await formSubmit(page, "productForm");
+        await page
+          .locator("#cartRows")
+          .getByText("Исправленная карточка", { exact: true })
+          .waitFor();
+        await context.setOffline(false);
+        await context.close();
+      },
+    );
 });

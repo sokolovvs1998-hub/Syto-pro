@@ -609,3 +609,69 @@ dialog.sheet {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+.scan-actions {
+  align-items: center;
+  margin: 0.45rem 0;
+}
+.scan-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+  margin: 0;
+}
+.scan-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.scan-file:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+#scanVideo,
+#ocrPreview {
+  width: 100%;
+  max-height: 34dvh;
+  object-fit: contain;
+  border-radius: 0.75rem;
+  background: #111;
+}
+#scanVideo[hidden],
+#ocrPreview[hidden] {
+  display: none;
+}
+#ocrForm textarea {
+  width: 100%;
+  min-height: 6rem;
+  resize: vertical;
+}
+#sheetbody {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+#foodPhotoPreview {
+  display: block;
+  width: 100%;
+  max-height: 42dvh;
+  object-fit: contain;
+  border-radius: 0.75rem;
+}
+#foodPhotoPreview[hidden] {
+  display: none;
+}
+@media (max-width: 680px) {
+  dialog.sheet {
+    margin-bottom: var(--keyboard-offset, 0px);
+    max-height: calc(var(--visual-height, 100dvh) - 0.6rem);
+  }
+  dialog.sheet .sheetinner {
+    max-height: calc(var(--visual-height, 100dvh) - 1rem);
+  }
+}

@@ -1,5 +1,9 @@
 start();
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
+if (
+  !SytoPlatform.native() &&
+  "serviceWorker" in navigator &&
+  location.protocol !== "file:"
+) {
   navigator.serviceWorker
     .register("./sw.js", { updateViaCache: "none" })
     .then((registration) => {

@@ -8,15 +8,35 @@ fs.rmSync(output, { recursive: true, force: true });
 fs.cpSync(path.join(root, "preview"), output, { recursive: true });
 fs.mkdirSync(path.join(output, "vendor"), { recursive: true });
 
-const zxingDir = path.dirname(require.resolve("@zxing/library/package.json"));
+const zxingDir = path.join(root, "node_modules", "zxing-wasm");
 for (const [source, dest] of [
-  ["umd/index.min.js", "zxing.js"],
+  ["dist/iife/reader/index.js", "zxing.js"],
+  ["dist/reader/zxing_reader.wasm", "zxing_reader.wasm"],
   ["LICENSE", "LICENSE-zxing.txt"],
 ]) {
   fs.copyFileSync(
     path.join(zxingDir, source),
     path.join(output, "vendor", dest),
   );
+}
+const ocrDir = path.join(output, "vendor", "ocr");
+fs.mkdirSync(path.join(ocrDir, "lang"), { recursive: true });
+const dependencies = path.join(root, "node_modules");
+for (const [source, dest] of [
+  ["tesseract.js/dist/tesseract.min.js", "tesseract.min.js"],
+  ["tesseract.js/dist/worker.min.js", "worker.min.js"],
+  ["tesseract.js/LICENSE.md", "LICENSE-tesseract.txt"],
+  [
+    "tesseract.js-core/tesseract-core-lstm.wasm.js",
+    "tesseract-core-lstm.wasm.js",
+  ],
+  ["tesseract.js-core/LICENSE", "LICENSE-core.txt"],
+  ...["eng", "rus"].map((lang) => [
+    `@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`,
+    `lang/${lang}.traineddata.gz`,
+  ]),
+]) {
+  fs.copyFileSync(path.join(dependencies, source), path.join(ocrDir, dest));
 }
 const files = fs
   .readdirSync(output, { recursive: true, withFileTypes: true })

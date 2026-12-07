@@ -1,17 +1,26 @@
 {
   "name": "syto-pro",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "test:web": "node --test tests/browser.cjs",
-    "build": "node scripts/build.cjs"
+    "build": "node scripts/build.cjs",
+    "build:android": "npm run build && cap sync android && cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.3.8",
+    "bwip-js": "4.11.4",
     "fake-indexeddb": "6.2.9",
     "playwright": "1.62.1"
   },
   "dependencies": {
-    "@zxing/library": "0.23.0"
+    "@capacitor/android": "8.3.8",
+    "@capacitor/core": "8.3.8",
+    "@capacitor/ios": "8.3.8",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/rus": "1.0.0",
+    "tesseract.js": "7.0.0",
+    "zxing-wasm": "3.1.8"
   }
 }

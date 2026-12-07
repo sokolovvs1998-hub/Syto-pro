@@ -213,6 +213,7 @@ function valid(s) {
     validExtras(s) &&
     validAnalytics(s) &&
     valid23(s) &&
+    validFoodPhotos(s.foodPhotos) &&
     Plan.validPlan(s.nutritionPlan, validDate, MEALS, nutrient) &&
     (s.view === undefined ||
       (s.view &&
@@ -444,7 +445,7 @@ function foodRows(m) {
 function meals() {
   return MEALS.map(
     (m) =>
-      `<section class="card"><div class="row between"><h2 style="margin:0">${m}</h2><div class="row wrap">${dayFood(day).some((x) => x.meal === m) ? `<button class="btn plain" data-action="edit-meal" data-meal="${m}">Изменить</button>` : ""}<button class="btn secondary" data-action="addfood" data-meal="${m}" aria-label="Добавить продукты, ${m}">${icon("plus")}</button></div></div>${foodRows(m)}</section>`,
+      `<section class="card"><div class="row between"><h2 style="margin:0">${m}</h2><div class="row wrap">${dayFood(day).some((x) => x.meal === m) ? `<button class="btn plain" data-action="edit-meal" data-meal="${m}">Изменить</button>` : ""}<button class="btn secondary" data-action="addfood" data-meal="${m}" aria-label="Добавить продукты, ${m}">${icon("plus")}</button></div></div>${foodRows(m)}${mealPhotoButton(day, m)}</section>`,
   ).join("");
 }
 function foodPage() {
@@ -452,11 +453,12 @@ function foodPage() {
     heading("Питание", "Продукты, порции и дневник") +
     datebar() +
     `<div class="row wrap nutrition-shortcuts"><button class="btn secondary" data-action="open-planner">План питания</button><button class="btn secondary" data-action="copy-day">Скопировать рацион</button></div>` +
+    resumeDraftPanel() +
     summary() +
     nutritionDetails(day) +
     trainingPlan23() +
     completion22() +
-    `<section class="grid"><button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="newproduct">Свой продукт</button></section>` +
+    `<section class="grid"><button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="newproduct">Свой продукт</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button><button class="btn secondary" data-action="ocr-open">Этикетка</button></section>` +
     meals() +
     suppPanel() +
     recipesPanel() +
@@ -558,6 +560,7 @@ function render() {
 }
 let sheetTrigger;
 function openSheet(title, html) {
+  stopLiveScan();
   if (!$("#sheet").open) sheetTrigger = document.activeElement;
   $("#sheetbody").innerHTML =
     `<div class="row between sheethead"><h2 id="sheetTitle">${title}</h2><button autofocus class="iconbtn" data-action="close" aria-label="Закрыть">${icon("close")}</button></div>${html}`;
@@ -571,6 +574,7 @@ $("#sheet").addEventListener("close", () => {
   if (sheetTrigger?.isConnected) sheetTrigger.focus({ preventScroll: true });
 });
 function done(msg) {
+  if ($("#batchForm,#recipeForm,#productForm,#scanForm")) clearScanDraft();
   closeSheet();
   render();
   notify(msg);
@@ -629,10 +633,10 @@ function restoreMealDraft(product) {
   if (product) cart.push(newFoodItem(product));
   renderCart();
 }
-function productForm(product, barcode) {
+function productForm(product, barcode, confirmOCR = false) {
   openSheet(
     product?.id ? "Изменить продукт" : "Данные с этикетки",
-    `<form id="productForm">
+    `<form id="productForm" data-ocr="${confirmOCR ? 1 : 0}">
   <input type="hidden" name="recordId" value="${esc(product?.id || "")}">
   <input type="hidden" name="barcode" value="${esc(barcode || product?.barcode || "")}">
   <label>Название<input name="name" required maxlength="120" value="${esc(product?.name || "")}" placeholder="Название с упаковки"></label>
@@ -654,10 +658,11 @@ function productForm(product, barcode) {
   ]
     .map(
       ([k, label, max]) =>
-        `<label>${label}<input name="${k}" type="number" min="0" max="${max}" step="0.01" value="${product?.[k] ?? ""}"></label>`,
+        `<label>${label}<input name="${k}" type="number" min="0" max="${max}" step="any" value="${product?.[k] ?? ""}"></label>`,
     )
     .join("")}</div>
   ${extraFields(product?.extras)}${portionFields(product)}
+  ${confirmOCR ? '<label class="check"><input type="checkbox" name="verifiedOCR" required>Я сверил название, единицы и значения с этикеткой</label>' : ""}
   <button class="btn full">Сохранить продукт</button>
   ${returnToMeal ? '<button type="button" class="btn plain full" data-action="back-to-meal">Вернуться к приёму пищи</button>' : ""}</form>`,
   );
@@ -707,20 +712,16 @@ function weightForm() {
   );
 }
 function downloadFile(contents, name) {
-  const a = document.createElement("a");
-  const url = URL.createObjectURL(
-    new Blob([contents], { type: "application/json" }),
-  );
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  return SytoPlatform.saveBackup(name, contents);
 }
 async function downloadBackup() {
   try {
     const saved = await Store.read(db);
     if (!saved || !valid(saved.data)) throw new Error("Invalid snapshot");
-    downloadFile(await Store.encode(saved.data), `syto-backup-${today()}.json`);
+    await downloadFile(
+      await Store.encode(saved.data),
+      `syto-backup-${today()}.json`,
+    );
   } catch {
     notify("Не удалось подготовить копию дневника.");
   }
@@ -909,8 +910,10 @@ document.addEventListener("submit", async (e) => {
           s.custom.push(p);
         })
       ) {
-        if (returnToMeal) restoreMealDraft(p);
-        else done("Продукт сохранён");
+        if (returnToMeal) {
+          clearScanDraft();
+          restoreMealDraft(p);
+        } else done("Продукт сохранён");
       }
       break;
     }
@@ -983,7 +986,7 @@ document.addEventListener("click", async (event) => {
         notify("В этом браузере нет данных этой версии.");
         return;
       }
-      downloadFile(text, `syto-${older ? "01" : "023"}-${today()}.json`);
+      await downloadFile(text, `syto-${older ? "01" : "023"}-${today()}.json`);
     } catch {
       notify("Браузер не открыл данные предыдущей версии.");
     }

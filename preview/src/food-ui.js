@@ -5,8 +5,10 @@ const Search = window.SytoSearch;
 let searchState;
 
 function foodSearchState() {
-  if (searchState?.state === S) return searchState;
-  const catalog = Search.index([...S.custom, ...FOODS], category23);
+  const archive = SytoArchive.current();
+  if (searchState?.state === S && searchState.archive === archive)
+    return searchState;
+  const catalog = Search.index([...S.custom, ...FOODS, ...archive], category23);
   const recent = new Map();
   S.food
     .slice(-100)
@@ -15,6 +17,7 @@ function foodSearchState() {
     );
   searchState = {
     state: S,
+    archive,
     catalog,
     recent,
     frequency: C.frequent(S.food),
@@ -124,7 +127,7 @@ function readExtraFields(data) {
 function portionFields(product) {
   return `<details class="food-details"><summary>Сколько в штуке, упаковке или ложке</summary>
     <p class="muted" data-portion-hint>Укажите ${product?.unit === "ml" ? "объём одной меры в миллилитрах" : "массу одной меры в граммах"}.</p>
-    <div class="grid">${["piece", "pack", "tbsp", "tsp", "cup"]
+    <div class="grid">${["piece", "pack", "serving", "tbsp", "tsp", "cup"]
       .map(
         (key) => `<label>${Food.labels[key]}
       <input name="measure-${key}" aria-label="${Food.labels[key]}, количество в базовой единице" type="number"
@@ -145,13 +148,13 @@ document.addEventListener("change", (event) => {
 });
 
 function readPortions(data) {
-  return ["piece", "pack", "tbsp", "tsp", "cup"]
+  return ["piece", "pack", "serving", "tbsp", "tsp", "cup"]
     .filter((key) => data["measure-" + key])
     .map((key) => ({
       id: key,
       label: Food.labels[key],
       factor: Number(data["measure-" + key]),
-      origin: "Измерено пользователем",
+      origin: "Этикетка или замер",
     }));
 }
 
@@ -188,6 +191,7 @@ let cart = [],
   editedProducts = [],
   cartPlan = null;
 function foodPicker(m, f, editing = false, plan = null) {
+  returnToMeal = null;
   cartPlan = plan;
   editedMeal = editing ? m : null;
   editedProducts = editing
@@ -224,7 +228,7 @@ function foodPicker(m, f, editing = false, plan = null) {
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><div class="composer-results" id="foodList"></div><div class="row wrap"><button type="button" class="btn secondary" data-action="label-food">С этикетки</button><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button></div><h3>Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Повторить, скопировать или сохранить шаблон</summary><button type="button" class="btn secondary" data-action="repeat-meal">Последний такой приём пищи</button><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><div class="composer-results" id="foodList"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенный каталог USDA</button><div class="row wrap"><button type="button" class="btn secondary" data-action="label-food">С этикетки</button><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button><button type="button" class="btn plain" data-action="ocr-open">Сканировать этикетку</button>${!plan ? '<button type="button" class="btn plain" data-action="food-photo-cart">Фото блюда</button>' : ""}</div><h3>Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Повторить, скопировать или сохранить шаблон</summary><button type="button" class="btn secondary" data-action="repeat-meal">Последний такой приём пищи</button><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
   filterFood("");
   renderCart();
@@ -274,7 +278,7 @@ function recipeForm(r, copying = false) {
   recipeDraft = clone21(r?.items || []);
   openSheet(
     copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div class="composer-results" id="recipeResults"></div><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенный каталог USDA</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
   );
   recipeSearch("");
   drawRecipe();
@@ -328,3 +332,21 @@ function recipeTotals() {
 function recipesPanel() {
   return `<section class="card"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>${(S.recipes || []).map((r) => `<div class="entry row"><div class="grow"><b>${esc(r.name)}</b><p class="muted">${fmt(recipeCalc(r).product.k, 1)} ккал/100 г · порция ${num(r.cooked / r.servings, 1)} г</p></div><button class="iconbtn" data-action="recipe-duplicate" data-id="${esc(r.id)}" aria-label="Копировать рецепт">⧉</button><button class="iconbtn" data-action="recipe-edit" data-id="${esc(r.id)}" aria-label="Редактировать">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(r.id)}" aria-label="Добавить в дневник">+</button></div>`).join("") || '<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
 }
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest('button[data-action="load-archive"]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await SytoArchive.load();
+    if (!button.isConnected) return;
+    button.textContent = "Расширенный каталог подключён";
+    if ($("#foodSearch")) filterFood($("#foodSearch").value);
+    if ($("#recipeSearch")) recipeSearch($("#recipeSearch").value);
+  } catch {
+    button.disabled = false;
+    notify(
+      "Каталог не загрузился. Повторите после первого запуска с интернетом.",
+    );
+  }
+});
