@@ -170,3 +170,30 @@ input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
   .hero-macros { gap:.3rem; }
   .signature-action-grid { gap:.4rem; }
 }
+
+
+/* Visual viewport rather than layout-height alone; keyboard may resize only
+   the visual viewport on iOS. Never disable pinch zoom or native controls. */
+#sheetbody { min-width:0; scroll-padding-top:4.5rem; scroll-padding-bottom:6rem; }
+#sheetbody input, #sheetbody select, #sheetbody textarea { scroll-margin-block:1rem; }
+#sheetbody .sheethead > h2 { min-width:0; }
+#sheetbody .sheethead > button { flex:none; }
+#sheet > #toast {
+  position:absolute; bottom:.75rem; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:calc(100% - 1.5rem); z-index:20;
+  pointer-events:none; overflow-wrap:anywhere; text-align:center;
+}
+#toast { pointer-events:none; }
+:root[data-short-viewport="true"] #sheetbody .meal-save,
+:root[data-short-viewport="true"] #sheetbody .athlete-livebar,
+:root[data-short-viewport="true"] #sheetbody .athlete-live-footer { position:static; }
+:root[data-short-viewport="true"] #sheetbody { scroll-padding-bottom:1rem; }
+:root[data-short-viewport="true"][data-editing="true"] #nav { visibility:hidden; }
+@media (max-width:680px) {
+  dialog.sheet { max-height:calc(var(--visual-height,100dvh) - .6rem); }
+  dialog.sheet .sheetinner { max-height:calc(var(--visual-height,100dvh) - 1rem); }
+}
+@media (max-width:365px) {
+  #sheetbody { padding-inline:.75rem; }
+  #sheetbody .food-quantity input { max-width:100%; }
+}

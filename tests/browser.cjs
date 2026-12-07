@@ -528,6 +528,43 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature Mobile: reduced viewport, visible inputs, modal feedback and focus",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.locator('.signature-quick [data-action="weight"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.action),"close");
+    await page.locator("#weightForm [name=kg]").fill("90.5");
+    await page.setViewportSize({width:390,height:390});
+    await page.waitForFunction(()=>document.documentElement.dataset.shortViewport==="true");
+    assert.equal(await page.locator("#weightForm [name=kg]").inputValue(),"90.5");
+    await page.evaluate(()=>notify("Проверка уведомления"));
+    assert.equal(await page.locator("#sheet > #toast").innerText(),"Проверка уведомления");
+    await click(page,"close");
+    await page.waitForFunction(()=>document.activeElement.dataset.action==="weight");
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>document.documentElement.dataset.shortViewport==="false");
+    await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+    await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+    await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+    await click(page,"cart-review");
+    await page.locator("#cartRows input[type=number]").fill("185");
+    await page.setViewportSize({width:390,height:390});
+    await page.waitForFunction(()=>document.documentElement.dataset.shortViewport==="true");
+    assert.equal(await page.locator(".meal-save").evaluate(e=>getComputedStyle(e).position),"static");
+    assert.equal(await page.locator("#cartRows input[type=number]").inputValue(),"185");
+    await screen(page,"signature-mobile-short");
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>document.documentElement.dataset.shortViewport==="false");
+    await formSubmit(page,"batchForm");
+    await stable(page);
+    assert.equal(await page.evaluate(()=>S.food[0].grams),185);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Signature Design: explicit themes override OS and essential contrast holds",async()=>{
     for(const [width,os,theme] of [[320,"dark","light"],[390,"light","dark"],[430,"light","system"]]){
       const context=await browser.newContext({viewport:{width,height:844},colorScheme:os,locale:"ru-RU",timezoneId:"Europe/Moscow"});
@@ -1554,8 +1591,13 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .locator("#foodList")
         .getByRole("button", { name: /^Рис с курицей — тестовый рецепт/ })
         .click();
+      assert.equal(await page.evaluate(()=>cart.length),1,"Recipe must be selected");
+      assert.equal(await page.locator("#batchForm").evaluate(f=>f.checkValidity()),true,"Recipe quantity must be valid");
       await formSubmit(page, "batchForm");
-      await stable(page);
+      try { await stable(page); } catch(error) {
+        const diagnostic=await page.evaluate(()=>({toast:document.getElementById("toast")?.textContent,cart:cart.map(x=>({id:x.product.id,grams:x.grams})),plan:cartPlan,invalid:[...document.querySelectorAll("#batchForm :invalid")].map(x=>({name:x.name,message:x.validationMessage}))}));
+        throw new Error("Recipe plan save did not close: "+JSON.stringify(diagnostic),{cause:error});
+      }
       await page
         .locator(`[data-action=schedule-training][data-date="${localDate}"]`)
         .click();

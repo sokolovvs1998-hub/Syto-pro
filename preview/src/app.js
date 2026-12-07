@@ -259,8 +259,10 @@ let page = "home",
   day = today(),
   timer;
 function notify(message) {
-  $("#toast").textContent = message;
-  $("#toast").classList.remove("hidden");
+  const toast=$("#toast"),sheet=$("#sheet");
+  (sheet.open?sheet:document.body).append(toast);
+  toast.textContent = message;
+  toast.classList.remove("hidden");
   clearTimeout(timer);
   timer = setTimeout(() => $("#toast").classList.add("hidden"), 4200);
 }
@@ -567,20 +569,34 @@ function render() {
       }[page] || home
     )();
 }
-let sheetTrigger;
+let sheetTrigger, sheetTriggerKey;
 function openSheet(title, html) {
   stopLiveScan();
-  if (!$("#sheet").open) sheetTrigger = document.activeElement;
+  if (!$("#sheet").open) {
+    sheetTrigger = document.activeElement;
+    const d=sheetTrigger?.dataset||{};
+    sheetTriggerKey={id:sheetTrigger?.id||"",action:d.action||"",page:d.page||"",meal:d.meal||"",key:d.id||""};
+  }
+  // Old messages must not cover the next form.
+  $("#toast").classList.add("hidden");
   $("#sheetbody").innerHTML =
     `<div class="row between sheethead"><h2 id="sheetTitle">${title}</h2><button autofocus class="iconbtn" data-action="close" aria-label="Закрыть">${icon("close")}</button></div>${html}`;
   if (!$("#sheet").open) $("#sheet").showModal();
+  $("#sheetbody").querySelector('[data-action="close"]').focus({preventScroll:true});
   $("#sheetbody").scrollTop = 0;
 }
 function closeSheet() {
   if ($("#sheet").open) $("#sheet").close();
 }
 $("#sheet").addEventListener("close", () => {
-  if (sheetTrigger?.isConnected) sheetTrigger.focus({ preventScroll: true });
+  const toast=$("#toast");
+  if(toast.parentElement!==document.body)document.body.append(toast);
+  if($("#sheet").open)return;
+  if (sheetTrigger?.isConnected) {sheetTrigger.focus({ preventScroll: true });return;}
+  const k=sheetTriggerKey;
+  if(!k)return;
+  const target=(k.id&&document.getElementById(k.id))||[...document.querySelectorAll("button[data-action]")].find(b=>k.action&&b.dataset.action===k.action&&(b.dataset.page||"")===k.page&&(b.dataset.meal||"")===k.meal&&(b.dataset.id||"")===k.key);
+  target?.focus({preventScroll:true});
 });
 function done(msg) {
   if ($("#batchForm,#recipeForm,#productForm,#scanForm")) clearScanDraft();

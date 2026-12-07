@@ -110,22 +110,39 @@
   const healthPermissions = (types) =>
     localAction(healthAdapter(), "requestPermission", { types });
   const healthRead = (range) => localAction(healthAdapter(), "read", range);
-  if (root.visualViewport) {
-    const viewport = root.visualViewport;
-    const update = () => {
-      document.documentElement.style.setProperty(
-        "--visual-height",
-        Math.round(viewport.height) + "px",
-      );
-      document.documentElement.style.setProperty(
-        "--keyboard-offset",
-        Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + "px",
-      );
-    };
-    viewport.addEventListener("resize", update, { passive: true });
-    viewport.addEventListener("scroll", update, { passive: true });
-    update();
+  // A reduced visual viewport is not always a keyboard: preserve pinch zoom.
+  const viewport=root.visualViewport;
+  let frame=0;
+  function refreshMobileLayout(){
+    const html=document.documentElement;
+    const field=document.activeElement;
+    const editing=Boolean(field?.matches('textarea,input:not([type=checkbox]):not([type=range]):not([type=file]):not([type=button]):not([type=hidden]):not([type=radio]):not([type=date]):not([type=time])'));
+    const m=root.SytoMobileLayout.metrics({height:viewport?.height,offsetTop:viewport?.offsetTop,layoutHeight:innerHeight,scale:viewport?.scale,editing});
+    html.style.setProperty("--visual-height",m.height+"px");
+    html.style.setProperty("--keyboard-offset",m.inset+"px");
+    html.dataset.shortViewport=String(m.compact);
+    html.dataset.editing=String(m.editing);
+    if(!m.editing||!m.compact||!field.closest("#sheet[open]"))return;
+    const sheet=document.getElementById("sheetbody");
+    const rect=sheet.getBoundingClientRect();
+    const header=sheet.querySelector(".sheethead");
+    const top=Math.max(rect.top,(viewport?.offsetTop||0),header?.getBoundingClientRect().bottom||rect.top);
+    const bottom=Math.min(rect.bottom,(viewport?.offsetTop||0)+m.height);
+    if(bottom-top<70)return;
+    const delta=root.SytoMobileLayout.scrollDelta(field.getBoundingClientRect(),{top,bottom});
+    if(delta)sheet.scrollTop+=delta;
   }
+  function queueMobileLayout(){
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{frame=0;refreshMobileLayout();});
+  }
+  viewport?.addEventListener("resize",queueMobileLayout,{passive:true});
+  viewport?.addEventListener("scroll",queueMobileLayout,{passive:true});
+  root.addEventListener("resize",queueMobileLayout,{passive:true});
+  document.addEventListener("focusin",queueMobileLayout);
+  document.addEventListener("focusout",queueMobileLayout);
+  document.addEventListener("visibilitychange",queueMobileLayout);
+  refreshMobileLayout();
   root.SytoPlatform = {
     openCamera,
     closeCameras,
