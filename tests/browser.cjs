@@ -528,6 +528,49 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature Nutrition: filter state, live portions and cleared draft",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+    await click(page,"favfilter");
+    assert.equal(await page.locator('[data-action="favfilter"]').getAttribute("aria-pressed"),"true");
+    await page.getByText("Нет совпадений",{exact:true}).waitFor();
+    await click(page,"resetfoodfilter");
+    assert.equal(await page.locator('[data-action="allfoodfilter"]').getAttribute("aria-pressed"),"true");
+    await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+    await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+    await page.getByText(/Выбрано: 1 ·/).waitFor();
+    await click(page,"cart-review");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"cartHeading");
+    const amount=page.locator("#cartRows input[type=number]").first();
+    await amount.fill("200");
+    const expected=await page.evaluate(()=>num(cart[0].product.k*2,1)+" ккал");
+    assert.equal(await page.locator("[data-cart-energy='0']").innerText(),expected);
+    await amount.fill("");
+    assert.equal(await page.locator("[data-cart-energy='0']").innerText(),"Проверьте количество");
+    await amount.fill("185");
+    await click(page,"cartdel");
+    assert.equal(await page.locator("#cartReview").isDisabled(),true);
+    assert.equal(await page.evaluate(()=>loadScanDraft()),null);
+    await click(page,"close");
+    await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+    await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+    await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+    await page.locator("#cartRows input[type=number]").fill("185");
+    await screen(page,"signature-nutrition-dark");
+    await formSubmit(page,"batchForm");
+    await stable(page);
+    const saved=await page.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return (await SytoStorage.read(db)).data.food;}finally{db.close();}});
+    assert.equal(saved.length,1);assert.equal(saved[0].grams,185);
+    assert.equal(saved[0].product.id,"sr28-20445");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Signature: home shortcuts, historical weight edit and analytics navigation",async()=>{
     for(const theme of ["light","dark"]){
       const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:theme,locale:"ru-RU",timezoneId:"Europe/Moscow"});

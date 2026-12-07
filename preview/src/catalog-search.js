@@ -106,6 +106,7 @@
     const result = [];
     hits.sort(
       (a, b) =>
+        (!q && options.mode==="recent" ? (recent.get(b.row.product.id)??recent.get(b.row.name)??0)-(recent.get(a.row.product.id)??recent.get(a.row.name)??0) : 0) ||
         b.score - a.score ||
         a.row.name.localeCompare(b.row.name, "ru") ||
         a.row.product.id.localeCompare(b.row.product.id),
@@ -130,5 +131,14 @@
     return result;
   }
 
-  root.SytoSearch = { index, search };
+  // Editing or importing an old entry must not make it the latest meal.
+  // Sort a bounded copy by calendar date, with stable array order for ties.
+  function recentEntries(entries, asOf, limit=100){
+    const rows=entries.map((entry,i)=>({entry,i})).filter(({entry})=>entry.date<=asOf);
+    rows.sort((a,b)=>a.entry.date.localeCompare(b.entry.date)||a.i-b.i);
+    const recent=new Map();
+    rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
+    return recent;
+  }
+  root.SytoSearch = { index, search, recentEntries };
 })(globalThis);

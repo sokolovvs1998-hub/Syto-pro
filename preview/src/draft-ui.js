@@ -36,8 +36,12 @@ function clearScanDraft() {
 function rememberScanDraft() {
   const form = $("#sheet[open] form");
   const mode = form?.id;
-  if (!draftForms.includes(mode) || (mode === "batchForm" && !cart.length))
+  if (!draftForms.includes(mode)) return;
+  if(mode==="batchForm"&&!cart.length&&!editedMeal&&!cartPlan?.slot){
+    const previous=loadScanDraft();
+    if(previous?.mode==="batchForm"&&previous.meal?.day===cartDay&&previous.meal?.meal===form.elements.meal.value&&!previous.meal?.editing&&!previous.meal?.plan?.slot)clearScanDraft();
     return;
+  }
   const fields = Object.fromEntries(
     [...new FormData(form)]
       .filter(
@@ -145,6 +149,8 @@ document.addEventListener("click", (event) => {
     [
       "cartadd",
       "cartdel",
+      "repeat-meal",
+      "copy-meal",
       "recipe-add",
       "recipe-remove",
       "scan-food",

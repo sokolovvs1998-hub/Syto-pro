@@ -775,3 +775,19 @@ dialog.sheet {
 @media (min-width: 760px) {
   .signature-index .signature-action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Signature nutrition composer: compact feedback without relocating the keyboard. */
+.signature-meal-date { margin:.25rem 0 .45rem; color:var(--muted); font-size:.82rem; font-weight:650; }
+.signature-cart-overview { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem; padding:.3rem .55rem; margin:.65rem 0; border-radius:.7rem; background:var(--soft); }
+.signature-cart-overview p { margin:0; font-size:.85rem; font-weight:680; overflow-wrap:anywhere; }
+.signature-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
+.signature-filters .btn { min-width:0; margin:0; border:1px solid var(--line); }
+.signature-filters [aria-pressed="true"] { color:var(--ink); background:var(--soft); border-color:var(--accent); font-weight:750; }
+.signature-search-status p { margin:.25rem 0; }
+.signature-search-status [hidden] { display:none !important; }
+.signature-cart-product { min-width:0; overflow-wrap:anywhere; }
+.signature-cart-product small { display:block; margin-top:.15rem; }
+.signature-save-summary { margin:0 0 .3rem; font-weight:650; }
+#cartHeading { scroll-margin-top:4.5rem; }
+@media (min-width:430px) { .signature-filters { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width:365px) { #batchForm .food-edit-row { grid-template-columns:minmax(0,1fr) 2.75rem; } #batchForm .food-edit-row .signature-cart-product { grid-column:1 / -1; } }

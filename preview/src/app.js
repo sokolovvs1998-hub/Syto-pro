@@ -1199,8 +1199,9 @@ document.addEventListener("click", async (ev) => {
         if (i < 0) s.favorites.push(b.dataset.id);
         else s.favorites.splice(i, 1);
       })
-    )
-      filterFood($("#foodSearch").value);
+    ) {
+      if ($("#foodSearch")) filterFood($("#foodSearch").value);
+    }
   } else if (["favfilter", "recentfilter", "frequentfilter"].includes(a)) {
     const m = {
       favfilter: "fav",
@@ -1239,6 +1240,10 @@ document.addEventListener("change", (ev) => {
   if (ev.target.id === "templatePick") {
     const t = S.templates.find((x) => x.id === ev.target.value);
     if (t) {
+      if(cart.length&&!confirm("Заменить выбранные продукты шаблоном?")){
+        ev.target.value="";
+        return;
+      }
       cart = JSON.parse(JSON.stringify(t.items));
       $("#batchForm [name=meal]").value = t.meal;
       renderCart();
