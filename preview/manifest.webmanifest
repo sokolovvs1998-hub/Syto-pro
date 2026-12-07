@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "СЫТО PRO",
+  "short_name": "СЫТО PRO",
+  "lang": "ru",
+  "description": "Дневник питания, тренировок и восстановления",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9eee7",
+  "theme_color": "#194334",
+  "icons": [
+    {"src":"icons/192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icons/512-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
