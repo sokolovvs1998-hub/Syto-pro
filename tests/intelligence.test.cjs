@@ -6,7 +6,7 @@ require("../preview/src/intelligence.js");
 const E=globalThis.SytoEngine, P=globalThis.SytoPersonal, I=globalThis.SytoIntelligence;
 const profile={...E.emptyProfile(),sex:"m",age:35,height:184,weight:115,pal:"light",goal:"lose",trainFreq:3};
 const targets=P.macros(profile);
-const days=Array.from({length:28},(_,i)=>({date:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),complete:true,k:targets.k,kg:115,goal:targets.k,actual:{k:targets.k,p:120},target:targets,sessions:[{type:"run",minutes:20}],minutes:20,planned:0,unmatched:0,sleep:7}));
+const days=Array.from({length:28},(_,i)=>({date:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),complete:true,k:targets.k,kg:115,baseGoal:targets.k,goal:targets.k,actual:{k:targets.k,p:120},target:targets,sessions:[{type:"run",minutes:20}],minutes:20,planned:0,unmatched:0,sleep:7}));
 const ctx={profile,days,targets,entry:{source:"estimated",basis:I.basis(profile)}};
 test("adaptation uses real calculation only with eligible source and four stable weeks",()=>{
   assert.equal(I.assess(ctx).code,"proposal");
@@ -39,4 +39,27 @@ test("profile sport alone cannot prefill a daily training addition",()=>{
   assert.equal(P.workoutCarbs({...profile,sports:"хоккей",sessionMinutes:90},[],targets),null);
   const session={energy:{type:"hockey",minutes:60}};
   assert.ok(P.workoutCarbs(profile,[session],targets)>0);
+});
+
+test("confirmed modest varying training-day goals are paired; stale and excessive plans are blocked",()=>{
+  const varying=days.map((d,i)=>i%7===1||i%7===4?{...d,goal:targets.k+160,k:targets.k+160,planValid:true}:d);
+  const a=I.assess({...ctx,days:varying});
+  assert.equal(a.code,"proposal");
+  assert.equal(a.proposal.meanActual,a.proposal.meanGoal);
+  assert.equal(I.assess({...ctx,days:varying.map((d,i)=>i===1?{...d,planValid:false}:d)}).code,"variable");
+  assert.equal(I.assess({...ctx,days:varying.map((d,i)=>i===1?{...d,goal:targets.k+400}:d)}).code,"variable");
+  assert.equal(I.assess({...ctx,days:varying.map((d,i)=>i===1?{...d,sessions:[]}:d)}).code,"variable");
+  assert.equal(I.assess({...ctx,days:varying.map((d,i)=>i%7===1||i%7===4?{...d,complete:false}:d)}).code,"variable");
+});
+test("weekly dietary deviations cannot cancel each other to trigger an adjustment",()=>{
+  const d=days.map((d,i)=>({...d,k:d.k+(i<7?400:i<14?-400:0)}));
+  assert.equal(I.assess({...ctx,days:d}).code,"stable");
+});
+test("strength comparison uses independent dates, identical reps and mode, excludes warmups",()=>{
+  const workout=(date,load,reps=8,mode="implement",id="bench")=>({date,athlete:{version:1},exercises:[{exerciseId:id,name:"Жим",unit:"reps",mode,sets:[{load,reps,kind:"work",done:true},{load:999,reps,kind:"warmup",done:true}]}]});
+  const data=[workout("2026-01-03",60),workout("2026-01-05",70),workout("2026-01-17",70),workout("2026-01-20",80),workout("2026-01-20",70),workout("2026-01-21",100,5),workout("2026-01-21",100,8,"added"),workout("2026-01-22",100,8,"implement","other")];
+  const result=I.strengthChanges(data,"2026-01-28");
+  assert.equal(result.length,1);
+  assert.deepEqual([result[0].previous,result[0].current,result[0].delta,result[0].previousDays,result[0].currentDays],[65,75,10,2,2]);
+  assert.deepEqual(I.strengthChanges(data.filter(w=>w.date!=="2026-01-17"),"2026-01-28"),[]);
 });

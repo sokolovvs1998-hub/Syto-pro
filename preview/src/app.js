@@ -519,8 +519,7 @@ function settings() {
 function effectiveDate() {
   return completeDay(today()) ? shift(today(), 1) : today();
 }
-function setTargets(s, t, source = "manual") {
-  const from = effectiveDate();
+function setTargets(s, t, source = "manual", from = effectiveDate()) {
   const targets = Object.fromEntries(targetKeys.map((k) => [k, t[k]]));
   if (s.person.targetWeight != null) targets.weight = s.person.targetWeight;
   s.profile = {
@@ -2307,12 +2306,15 @@ document.addEventListener("click", (event) => {
 function intelligenceRows(n, end) {
   const weights = new Map(S.weights.map(w => [w.date, w.kg]));
   return dates22(n, end).map(date => {
-    const actual = observed(date), target = goalsAt(date);
+    const actual = observed(date), target = goalsAt(date), base = baseGoalsAt(date);
+    const dayPlan = dayPlan23(date);
     const workouts = daySport(date);
     const scheduled = scheduledTraining(date);
     const completedSlots = new Set(workouts.map(w => w.athlete?.slot).filter(Boolean));
     const sessions = workouts.map(w => ({ type: w.energy?.type ?? null, minutes: w.minutes }));
     return { date, complete: completeDay(date), actual, target, k: actual?.k ?? null,
+      baseGoal: base.k,
+      planValid: dayPlan ? targetKeys.every(k=>dayPlan.base[k]===base[k]) : undefined,
       kg: weights.get(date), goal: target.k, minutes: sessions.reduce((s,w)=>s+w.minutes,0),
       sessions, planned: scheduled.length, unmatched: scheduled.filter(slot=>!completedSlots.has(slot.id)).length,
       sleep: recoveryDay(date).sleep };
@@ -2338,15 +2340,18 @@ const adaptationReasons = {
   recent: "Цель недавно менялась или уже запланирована новая. Сначала накопите четыре недели со стабильным ориентиром.",
   supplements: "Учёт креатина изменился. Вес может временно меняться независимо от энергетического баланса.",
   coverage: "В каждой из четырёх недель нужны минимум пять подтверждённых дней с калориями и три измерения веса.",
-  variable: "Дневные ориентиры различались. Пока модель не корректирует базовую цель при переменном рационе.",
+  variable: "Дневные ориентиры или тренировочные прибавки недостаточно сопоставимы. Нужен стабильный базовый ориентир, умеренные прибавки на записанных тренировках и подтверждённое питание в обоих типах дней.",
   planned: "Есть запланированные занятия без связанной записи о выполнении. Проверьте спортивный календарь.",
   load: "Записанная нагрузка по видам спорта несопоставима или часть занятий не классифицирована.",
   stable: "Условия для безопасной корректировки не подтверждены или изменение не требуется."
 };
+function adaptationDate() {
+  return dayPlan23(today()) ? shift(today(), 1) : effectiveDate();
+}
 function adaptationPanel() {
   const a = adaptationAssessment(), p = a.proposal;
   return p
-    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(effectiveDate())}. Прошлые дни не изменятся.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><button class="btn" data-action="adapt-target">Подтвердить изменение</button></section>`
+    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><button class="btn" data-action="adapt-target">Подтвердить изменение</button></section>`
     : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
 }
 function intelligenceWeekPanel() {
@@ -2356,6 +2361,8 @@ function intelligenceWeekPanel() {
   const previous = SytoIntelligence.weekly(intelligenceRows(7,shift(end,-7)));
   const k=w.nutrients.k, p=w.nutrients.p, c=w.nutrients.c;
   const paired=(n,unit)=>n.paired>=3 ? num(n.actual,1)+" / "+num(n.target,1)+" "+unit+" ("+n.paired+"/7)" : "Мало сопоставимых дней ("+n.paired+"/7)";
+  const strength = SytoIntelligence.strengthChanges(S.sport.filter(x=>x.date>=shift(end,-27)&&x.date<=end),end).slice(0,3);
+  const strengthHTML = strength.length ? '<h3>Силовые показатели за 28 дней</h3><p class="muted">Медиана лучших рабочих весов за день: последние 14 дней против предыдущих 14. Одинаковое упражнение, режим веса и число повторений.</p>'+strength.map(x=>`<div class="entry"><b>${esc(x.name)} · ${x.reps} повт.</b><div>${num(x.previous,1)} → ${num(x.current,1)} кг (${signed22(x.delta,1)} кг)</div><small class="muted">${x.mode==="added"?"Дополнительный вес":"Вес снаряда"} · ${x.previousDays} и ${x.currentDays} дней</small></div>`).join("") : '<p class="muted">Для сравнения силы нужны минимум два дня с одинаковыми рабочими повторениями в каждом из двух 14-дневных периодов.</p>';
   const weightText=w.weight.mean!==null ? num(w.weight.mean,1)+" кг"+(previous?.weight.mean!=null?" · изменение "+signed22(w.weight.mean-previous.weight.mean,1)+" кг":"") : "Мало измерений";
   return `<details class="card"><summary>Персональный отчёт за 7 дней</summary><p class="muted">${dateLabel(shift(end,-6))} — ${dateLabel(end)}. Последние завершившиеся календарные дни.</p>
     <p>Подтверждённое питание: <b>${w.complete}/7</b> · дни с записями: ${w.logged}/7.</p>
@@ -2366,7 +2373,7 @@ function intelligenceWeekPanel() {
     <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
     <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
     <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/7)</b></div>
-    <p class="notice">Пропуски не считаются нулями. Тренировки, сон и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
+    ${strengthHTML}<p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
 document.addEventListener("click", async (event) => {
   if (event.target.closest("button")?.dataset.action !== "adapt-target") return;
@@ -2374,7 +2381,7 @@ document.addEventListener("click", async (event) => {
   if (
     proposal &&
     (await change((s) =>
-      setTargets(s, { ...baseGoalsAt(today()), ...proposal.targets }, "adaptive"),
+      setTargets(s, { ...baseGoalsAt(today()), ...proposal.targets }, "adaptive", adaptationDate()),
     ))
   ) {
     render();

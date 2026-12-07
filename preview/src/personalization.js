@@ -98,6 +98,7 @@
     targets,
     recentAdjustment,
     supplementsChanged,
+    allowDailyGoals = false,
   }) {
     const base = estimate(profile);
     if (
@@ -123,12 +124,17 @@
       mean(week.filter((day) => E.n(day.kg, 25, 400)).map((day) => day.kg)),
     );
     const food = days.filter((day) => day.complete && E.n(day.k, 500, 10000));
-    if (food.some((day) => day.goal !== targets.k)) return null;
-    if (
-      Math.abs(mean(food.map((day) => day.k)) - targets.k) >
-      Math.max(120, targets.k * 0.07)
-    )
-      return null;
+    if (food.some((day) =>
+      !E.n(day.goal, 1000, 10000) || (!allowDailyGoals && day.goal !== targets.k)
+    )) return null;
+    // Paired residuals: compare each complete day's actual intake to its own
+    // recorded target. No subtraction of estimated exercise calories.
+    const adherent = (rows) => {
+      const known = rows.filter(day => day.complete && E.n(day.k, 500, 10000));
+      return Math.abs(mean(known.map(day => day.k - day.goal))) <=
+        Math.max(120, mean(known.map(day => day.goal)) * 0.07);
+    };
+    if (!adherent(days) || weeks.some(week => !adherent(week))) return null;
     const minutes = weeks.map((week) =>
       week.reduce((total, day) => total + day.minutes, 0),
     );
@@ -160,10 +166,14 @@
         ? Math.max(Math.ceil(floor), targets.k + delta)
         : Math.min(ceiling, targets.k + delta);
     if ((proposed - targets.k) * delta <= 0) return null;
+    const next = macros(profile, proposed);
+    if (!next) return null;
     return {
-      targets: macros(profile, proposed),
+      targets: next,
       weeklyChange,
       observedDays: food.length,
+      meanActual: Math.round(mean(food.map(day => day.k))),
+      meanGoal: Math.round(mean(food.map(day => day.goal))),
     };
   }
 

@@ -7,3 +7,11 @@ Implemented: evidence gate, per-sport comparability, explicit unmatched planned-
 Checks: 13 isolated logic assertions ran in the editing environment using a stub for the existing personalization calculation. Node integration tests added using the actual engine; full CI, physical devices, APK signing/update policy, OCR field testing, richer meal planning, sports performance comparisons, and remaining 0.7 work are outstanding. No production publication.
 
 Next: validate with CI and actual profiles; improve variable-day model, recommendation history and comparable strength results; keep mobile field tests and fixed signing key on backlog.
+
+## Checkpoint 2 — paired day goals and comparable strength results
+
+Checkpoint 1 GitHub Actions verify and Android jobs passed (run 47846149014). Checkpoint 2 permits moderate, explicitly recorded variable training-day goals only with unchanged daily base, recorded activity, coverage of both day types and comparable weekly patterns. Adherence is checked against paired daily goals both across the full period and in each week; high and low weeks cannot cancel. The 240 kcal/day maximum and weekly stability thresholds are conservative product gates, not clinical thresholds. The existing adjustment heuristic remains unchanged; no physiological TDEE estimate is claimed. Applying an adaptive target with a separate day plan starts tomorrow, preserving that day's plan.
+
+The weekly report now compares median daily best working weights in two 14-day windows for the same stable exercise ID, load mode and repetitions, requiring two separate training dates per window. It excludes warm-up, assisted and bodyweight-only sets, and does not infer a cause.
+
+Added 3 engine tests and a mobile browser integration scenario. CI is required to validate this checkpoint. The remaining 0.7 work (robust adaptive energy model, recommendation history and meal planner) and physical device checks remain open. No release or signing-key change.

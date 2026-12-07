@@ -441,6 +441,24 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Intelligence: weekly report and safe adaptation status on mobile", async () => {
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage();
+    const errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await page.getByText("Персональный отчёт за 7 дней",{exact:true}).click();
+    await page.getByText(/Для сравнения силы нужны минимум два дня/).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await click(page,"settings");
+    await page.getByText("Адаптация ориентиров",{exact:true}).waitFor();
+    await page.getByText(/Автоматическая корректировка недоступна/).waitFor();
+    assert.equal(await page.locator('[data-action="adapt-target"]').count(),0);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test(
     "fresh profile, complete meal, immutable history, workout, analytics and offline reload",
     async () => {
