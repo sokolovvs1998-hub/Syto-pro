@@ -367,7 +367,7 @@ const baseGoalsAt = (d) =>
   Object.fromEntries(targetKeys.map((k) => [k, 0]));
 const goalsAt = (d) => {
   const b = baseGoalsAt(d),
-    x = (S.dayPlans || []).find((x) => x.date === d);
+    x = dayPlan23(d);
   return x ? { ...b, ...x.targets } : b;
 };
 const fmt = (x, d = 0) => (x == null ? "—" : num(x, d));
@@ -1795,7 +1795,7 @@ function validAnalytics(s) {
   );
 }
 function completeDay(d) {
-  return (S.completedDays || []).some((x) => x.date === d);
+  return byDate("completedDays",d).length>0;
 }
 function observed(d) {
   return recorded(d) ? totals(d) : null;
@@ -2175,7 +2175,7 @@ function workoutStamp23(d) {
   );
 }
 function dayPlan23(d) {
-  return (S.dayPlans || []).find((x) => x.date === d);
+  return byDate("dayPlans",d)[0];
 }
 function trainingPlan23() {
   const d = day,
@@ -2318,7 +2318,7 @@ function intelligenceRows(n, end) {
     const sessions = workouts.map(w => ({ type: w.energy?.type ?? null, minutes: w.minutes, net:w.energy?.net ?? null }));
     return { date, complete: completeDay(date), actual, target, k: actual?.k ?? null,
       baseGoal: base.k,
-      planValid: dayPlan ? targetKeys.every(k=>dayPlan.base[k]===base[k]) : undefined,
+      planValid: dayPlan ? dayPlan.workouts===workoutStamp23(date)&&targetKeys.every(k=>dayPlan.base[k]===base[k]) : undefined,
       kg: weights.get(date), goal: target.k, minutes: sessions.reduce((s,w)=>s+w.minutes,0),
       sessions, planned: scheduled.length, unmatched: scheduled.filter(slot=>!completedSlots.has(slot.id)).length,
       trainingMarked:Boolean(planState().training?.includes(date)),

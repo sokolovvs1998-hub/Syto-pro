@@ -37,7 +37,7 @@
   }
   function append(history,record){
     const records=history||[];
-    if(!valid(records)||records.length>=limit||!validRecord(record)||records.some(r=>r.id===record.id))return null;
+    if(!valid(records)||records.length>=limit||!validRecord(record)||records.some(r=>r.id===record.id||(r.date===record.date&&r.basis===record.basis&&same(r.before,record.before)&&same(r.after,record.after))))return null;
     return [...records,record];
   }
   function outcome(record,history,rows,asOf){
