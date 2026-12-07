@@ -17,3 +17,10 @@
 Статическая PWA с JavaScript без обязательных серверов. Разделяем исходник по областям и используем отдельную IndexedDB. Исходные ключи остаются доступны старым версиям. При наличии обеих баз 0.2.3 открывается как основная, а 0.1 доступна для отдельного экспорта: при автоматическом слиянии нельзя отличить удалённую запись от записи, сделанной позднее в старой версии.
 
 Порядок правок: совместимость и регрессии, расчёты и профиль, питание и каталог, тренировки, аналитика, интерфейс, сканирование и PWA.
+
+## Сценарии приложений
+
+- MacroFactor сопоставляет динамику массы с журналом питания и учитывает неполные записи. Здесь пользователь отдельно подтверждает день. Изменение целей требует четырёх недель пригодных данных и явного согласия. [Food Logging](https://help.macrofactorapp.com/en/collections/22-food-logging)
+- YAZIO, FatSecret и MyFitnessPal сокращают повторный ввод копированием дневника. Здесь приём пищи можно загрузить с даты, отредактировать и сохранить одним действием. [YAZIO](https://help.yazio.com/hc/en-us/articles/360002401437-How-do-I-copy-Diary-entries-to-another-day) · [FatSecret](https://www.fatsecret.com/fatsecret-app-help/copy-food/copy-food-entries-to-another-date) · [MyFitnessPal](https://support.myfitnesspal.com/hc/en-us/articles/360032622131-How-do-I-copy-a-meal-from-one-day-to-another)
+- Hevy хранит значения прошлых подходов. Strong позволяет повторять тренировки по шаблону. В СЫТО сохраняются шаблоны, полные журналы подходов и история упражнения. [Hevy](https://help.hevyapp.com/hc/en-us/articles/36011896355479-How-to-Use-Previous-Workout-Values-to-Improve-Performance-in-Hevy) · [Strong](https://help.strongapp.io/article/105-about-templates)
+- Cronometer использует вес блюда после приготовления для пересчёта порций. Lifesum собирает повторяющиеся продукты и блюда в избранном. Здесь сохранены фактический вес готового блюда и быстрые фильтры для избранного, недавнего и частого. [Cronometer](https://support.cronometer.com/hc/en-us/articles/4406291608724-Set-Cooked-Recipe-Weight) · [Lifesum](https://help.lifesum.com/en/article/simplify-tracking-with-favorites-save-create-and-manage-items-android-kdd4m2/)

@@ -1,38 +1,59 @@
 <!doctype html>
 <html lang="ru" data-theme="system">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e9eee7">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="description" content="Личный дневник питания, тренировок и восстановления.">
-  <title>СЫТО PRO 0.3</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/192.png">
-  <link rel="apple-touch-icon" href="icons/192.png">
-  <link rel="stylesheet" href="src/base.css">
-  <link rel="stylesheet" href="src/design.css">
-</head>
-<body>
-  <header><div class="brand">СЫТО<span>PRO</span></div><button class="iconbtn" data-action="settings" aria-label="Настройки и профиль" id="settingsIcon"></button></header>
-  <main id="main"><p class="empty" role="status">Открываем дневник…</p><noscript>Для работы дневника включите JavaScript.</noscript></main>
-  <nav class="tabs" id="nav" aria-label="Разделы"></nav>
-  <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"><div class="sheetinner" id="sheetbody"></div></dialog>
-  <div id="toast" class="toast hidden" role="status"></div>
-  <input type="file" id="importFile" accept="application/json,.json" hidden>
-  <script defer src="src/nutrition.js"></script>
-  <script defer src="src/personalization.js"></script>
-  <script defer src="src/storage.js"></script>
-  <script defer src="src/catalog-data.js"></script>
-  <script defer src="src/catalog.js"></script>
-  <script defer src="src/coach.js"></script>
-  <script defer src="src/sport.js"></script>
-  <script defer src="src/analytics.js"></script>
-  <script defer src="src/scan.js"></script>
-  <script defer src="src/app.js"></script>
-  <script defer src="src/dashboard.js"></script>
-  <script defer src="src/analytics-ui.js"></script>
-  <script defer src="src/scan-ui.js"></script>
-  <script defer src="src/pwa.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#e9eee7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="description"
+      content="Личный дневник питания, тренировок и восстановления."
+    />
+    <title>СЫТО PRO 0.3</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/192.png" />
+    <link rel="apple-touch-icon" href="icons/192.png" />
+    <link rel="stylesheet" href="src/base.css" />
+    <link rel="stylesheet" href="src/design.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">СЫТО<span>PRO</span></div>
+      <button
+        class="iconbtn"
+        data-action="settings"
+        aria-label="Настройки и профиль"
+        id="settingsIcon"
+      ></button>
+    </header>
+    <main id="main">
+      <p class="empty" role="status">Открываем дневник…</p>
+      <noscript>Для работы дневника включите JavaScript.</noscript>
+    </main>
+    <nav class="tabs" id="nav" aria-label="Разделы"></nav>
+    <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+      <div class="sheetinner" id="sheetbody"></div>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+    <script defer src="src/nutrition.js"></script>
+    <script defer src="src/personalization.js"></script>
+    <script defer src="src/storage.js"></script>
+    <script defer src="src/catalog-data.js"></script>
+    <script defer src="src/catalog.js"></script>
+    <script defer src="src/catalog-reference.js"></script>
+    <script defer src="src/coach.js"></script>
+    <script defer src="src/sport.js"></script>
+    <script defer src="src/analytics.js"></script>
+    <script defer src="src/scan.js"></script>
+    <script defer src="src/app.js"></script>
+    <script defer src="src/dashboard.js"></script>
+    <script defer src="src/analytics-ui.js"></script>
+    <script defer src="src/scan-ui.js"></script>
+    <script defer src="src/onboarding.js"></script>
+    <script defer src="src/pwa.js"></script>
+  </body>
 </html>
