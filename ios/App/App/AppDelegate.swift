@@ -51,6 +51,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SytoBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SytoFilesPlugin())
+        bridge?.registerPluginInstance(SytoAppleHealthPlugin())
     }
 }
 
