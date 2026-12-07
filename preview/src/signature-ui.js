@@ -67,3 +67,11 @@ function signatureSettingsIndex(){
   ];
   return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="signature-action-grid">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
 }
+
+
+function syncSignatureTheme(){
+  const color=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if(/^#[0-9a-f]{6}$/i.test(color))document.querySelector('meta[name="theme-color"]')?.setAttribute("content",color);
+}
+const signatureThemeMedia=matchMedia("(prefers-color-scheme: dark)");
+signatureThemeMedia.addEventListener?.("change",syncSignatureTheme);

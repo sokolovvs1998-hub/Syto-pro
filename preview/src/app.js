@@ -538,6 +538,7 @@ function setTargets(s, t, source = "manual", from = effectiveDate(), recommendat
 function render() {
   document.documentElement.dataset.theme = S.view?.theme || "system";
   document.documentElement.dataset.dense = String(Boolean(S.view?.dense));
+  syncSignatureTheme();
   const nav = [
     ["home", "Главная", "home"],
     ["food", "Питание", "food"],

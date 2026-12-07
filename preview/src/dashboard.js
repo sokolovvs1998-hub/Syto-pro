@@ -65,7 +65,7 @@ function home() {
           const entries = actual?.[key] ?? null;
           const goal = goals[key];
           return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>${goal ? " / " + num(goal) : ""} г</small></strong>
-          <div class="hero-track"><i style="width:${goal && entries !== null ? Math.min((entries / goal) * 100, 100) : 0}%"></i></div></div>`;
+          <div class="hero-track" aria-hidden="true"><i style="width:${goal && entries !== null ? Math.min((entries / goal) * 100, 100) : 0}%"></i></div></div>`;
         })
         .join("")}</div>
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>

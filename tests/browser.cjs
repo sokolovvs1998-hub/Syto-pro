@@ -528,6 +528,45 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Signature Design: explicit themes override OS and essential contrast holds",async()=>{
+    for(const [width,os,theme] of [[320,"dark","light"],[390,"light","dark"],[430,"light","system"]]){
+      const context=await browser.newContext({viewport:{width,height:844},colorScheme:os,locale:"ru-RU",timezoneId:"Europe/Moscow"});
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await click(page,"settings");
+      await page.locator("#viewForm [name=theme]").selectOption(theme);
+      await formSubmit(page,"viewForm");
+      await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
+      const expected=theme==="system"?os:theme;
+      const palette=await page.evaluate(()=>{
+        const style=getComputedStyle(document.documentElement);
+        const c=k=>style.getPropertyValue("--"+k).trim();
+        const lum=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+        const contrast=(a,b)=>{const x=lum(c(a)),y=lum(c(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+        const pairs=[["ink","card"],["muted","card"],["muted","bg"],["accent","soft"],["accent","card"],["on-primary","primary"],["danger-ink","danger-bg"],["hero-text","hero"],["hero-muted","hero"],["hero-action-ink","hero-action"],["muted","nav"]];
+        return {scheme:style.colorScheme,bg:c("bg"),meta:document.querySelector('meta[name="theme-color"]').content,min:Math.min(...pairs.map(([a,b])=>contrast(a,b))),control:contrast("control","card"),focus:contrast("focus","card"),font:parseFloat(getComputedStyle(document.querySelector("#personForm input[name=name]")).fontSize)};
+      });
+      assert.equal(palette.scheme,expected);assert.equal(palette.bg,palette.meta);
+      assert.ok(palette.min>=4.5,JSON.stringify(palette));
+      assert.ok(palette.control>=3&&palette.focus>=3,JSON.stringify(palette));
+      assert.ok(palette.font>=16);
+      for(const route of ["home","food","sport","progress"]){
+        await page.locator('#nav [data-page="'+route+'"]').click();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,route+" at "+width);
+        assert.equal(await page.locator('#nav [aria-current="page"]').count(),1);
+      }
+      await page.locator('#nav [data-page="home"]').click();
+      await screen(page,"signature-design-"+width+"-"+expected);
+      await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await screen(page,"signature-design-composer-"+width+"-"+expected);
+      assert.deepEqual(errors,[]);
+      await context.close();
+    }
+  });
+
+
   await t.test("Signature Health: settings navigation, all imported records and backup preview",async()=>{
     const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];
