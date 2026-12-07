@@ -519,7 +519,7 @@ function settings() {
 function effectiveDate() {
   return completeDay(today()) ? shift(today(), 1) : today();
 }
-function setTargets(s, t) {
+function setTargets(s, t, source = "manual") {
   const from = effectiveDate();
   const targets = Object.fromEntries(targetKeys.map((k) => [k, t[k]]));
   if (s.person.targetWeight != null) targets.weight = s.person.targetWeight;
@@ -528,7 +528,7 @@ function setTargets(s, t) {
     ...Object.fromEntries(targetKeys.map((k) => [k, targets[k]])),
   };
   s.goalHistory = s.goalHistory.filter((x) => x.from !== from);
-  s.goalHistory.push({ from, targets });
+  s.goalHistory.push({ from, targets, source, basis: SytoIntelligence.basis(s.person) });
 }
 function render() {
   document.documentElement.dataset.theme = S.view?.theme || "system";
@@ -1218,7 +1218,7 @@ document.addEventListener("click", async (ev) => {
     const r = P.macros(S.person);
     if (
       r &&
-      (await change((s) => setTargets(s, { ...baseGoalsAt(today()), ...r })))
+      (await change((s) => setTargets(s, { ...baseGoalsAt(today()), ...r }, "estimated")))
     ) {
       render();
       notify("Ориентир применён");
@@ -2304,37 +2304,69 @@ document.addEventListener("click", (event) => {
   if (button?.dataset.action === "exercise-history")
     showExerciseHistory(button.dataset.exercise);
 });
-function adaptationProposal() {
-  const end = shift(today(), -1);
-  const recent = dates22(28, end);
-  const target = baseGoalsAt(today());
-  const weights = new Map(S.weights.map((entry) => [entry.date, entry.kg]));
-  const loggedCreatine = recent.map((d) =>
-    daySupp(d).some((entry) => entry.category === "creatine"),
-  );
-  return P.adaptation({
-    profile: S.person,
-    targets: target,
-    days: recent.map((d) => ({
-      complete: completeDay(d),
-      k: recorded(d) ? totals(d).k : null,
-      kg: weights.get(d),
-      goal: goalsAt(d).k,
-      minutes: daySport(d).reduce((total, entry) => total + entry.minutes, 0),
-    })),
-    recentAdjustment: S.goalHistory.some(
-      (entry) => entry.from >= shift(today(), -14),
-    ),
-    supplementsChanged:
-      loggedCreatine.slice(0, 14).some(Boolean) !==
-      loggedCreatine.slice(14).some(Boolean),
+function intelligenceRows(n, end) {
+  const weights = new Map(S.weights.map(w => [w.date, w.kg]));
+  return dates22(n, end).map(date => {
+    const actual = observed(date), target = goalsAt(date);
+    const workouts = daySport(date);
+    const scheduled = scheduledTraining(date);
+    const completedSlots = new Set(workouts.map(w => w.athlete?.slot).filter(Boolean));
+    const sessions = workouts.map(w => ({ type: w.energy?.type ?? null, minutes: w.minutes }));
+    return { date, complete: completeDay(date), actual, target, k: actual?.k ?? null,
+      kg: weights.get(date), goal: target.k, minutes: sessions.reduce((s,w)=>s+w.minutes,0),
+      sessions, planned: scheduled.length, unmatched: scheduled.filter(slot=>!completedSlots.has(slot.id)).length,
+      sleep: recoveryDay(date).sleep };
   });
 }
+function adaptationAssessment() {
+  const recent = dates22(28, shift(today(), -1));
+  const target = baseGoalsAt(today());
+  const entry = S.goalHistory.filter(x=>x.from<=today()).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
+  const loggedCreatine = recent.map(d=>daySupp(d).some(e=>e.category==="creatine"));
+  return SytoIntelligence.assess({
+    profile: S.person, targets: target, entry, days: intelligenceRows(28, recent.at(-1)),
+    recentAdjustment: S.goalHistory.some(e=>e.from>=recent[0]),
+    supplementsChanged: loggedCreatine.slice(0,14).some(Boolean)!==loggedCreatine.slice(14).some(Boolean)
+  });
+}
+function adaptationProposal() { return adaptationAssessment().proposal; }
+const adaptationReasons = {
+  profile: "Автоматическая корректировка недоступна для этого профиля. Ручные ориентиры сохраняются.",
+  goal: "Для этой цели автоматическая корректировка пока не предусмотрена.",
+  manual: "Ручной, прежний или изменившийся профиль не используется для автоматической корректировки. Если хотите использовать расчётную модель, примените стартовый расчёт в профиле.",
+  history: "Нужны четыре последовательные недели наблюдений.",
+  recent: "Цель недавно менялась или уже запланирована новая. Сначала накопите четыре недели со стабильным ориентиром.",
+  supplements: "Учёт креатина изменился. Вес может временно меняться независимо от энергетического баланса.",
+  coverage: "В каждой из четырёх недель нужны минимум пять подтверждённых дней с калориями и три измерения веса.",
+  variable: "Дневные ориентиры различались. Пока модель не корректирует базовую цель при переменном рационе.",
+  planned: "Есть запланированные занятия без связанной записи о выполнении. Проверьте спортивный календарь.",
+  load: "Записанная нагрузка по видам спорта несопоставима или часть занятий не классифицирована.",
+  stable: "Условия для безопасной корректировки не подтверждены или изменение не требуется."
+};
 function adaptationPanel() {
-  const p = adaptationProposal();
+  const a = adaptationAssessment(), p = a.proposal;
   return p
-    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Предложение — ${num(p.targets.k)} ккал в день с ${dateLabel(effectiveDate())}.</p><button class="btn" data-action="adapt-target">Применить</button></section>`
-    : "";
+    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(effectiveDate())}. Прошлые дни не изменятся.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><button class="btn" data-action="adapt-target">Подтвердить изменение</button></section>`
+    : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
+}
+function intelligenceWeekPanel() {
+  const end = day >= today() ? shift(today(),-1) : day;
+  const w = SytoIntelligence.weekly(intelligenceRows(7,end));
+  if(!w) return "";
+  const previous = SytoIntelligence.weekly(intelligenceRows(7,shift(end,-7)));
+  const k=w.nutrients.k, p=w.nutrients.p, c=w.nutrients.c;
+  const paired=(n,unit)=>n.paired>=3 ? num(n.actual,1)+" / "+num(n.target,1)+" "+unit+" ("+n.paired+"/7)" : "Мало сопоставимых дней ("+n.paired+"/7)";
+  const weightText=w.weight.mean!==null ? num(w.weight.mean,1)+" кг"+(previous?.weight.mean!=null?" · изменение "+signed22(w.weight.mean-previous.weight.mean,1)+" кг":"") : "Мало измерений";
+  return `<details class="card"><summary>Персональный отчёт за 7 дней</summary><p class="muted">${dateLabel(shift(end,-6))} — ${dateLabel(end)}. Последние завершившиеся календарные дни.</p>
+    <p>Подтверждённое питание: <b>${w.complete}/7</b> · дни с записями: ${w.logged}/7.</p>
+    <div class="row between"><span>Калории: факт / цель</span><b>${paired(k,"ккал")}</b></div>
+    <div class="row between"><span>Белок: факт / цель</span><b>${paired(p,"г")}</b></div>
+    <div class="row between"><span>Углеводы: факт / цель</span><b>${paired(c,"г")}</b></div>
+    <div class="row between"><span>Средний вес</span><b>${weightText}</b></div>
+    <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
+    <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
+    <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/7)</b></div>
+    <p class="notice">Пропуски не считаются нулями. Тренировки, сон и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
 document.addEventListener("click", async (event) => {
   if (event.target.closest("button")?.dataset.action !== "adapt-target") return;
@@ -2342,7 +2374,7 @@ document.addEventListener("click", async (event) => {
   if (
     proposal &&
     (await change((s) =>
-      setTargets(s, { ...baseGoalsAt(today()), ...proposal.targets }),
+      setTargets(s, { ...baseGoalsAt(today()), ...proposal.targets }, "adaptive"),
     ))
   ) {
     render();

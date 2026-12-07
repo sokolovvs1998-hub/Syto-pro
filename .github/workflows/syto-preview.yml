@@ -2,7 +2,7 @@ name: SYTO PRO 0.6 Athlete Edition
 
 on:
   push:
-    branches: [develop/v03]
+    branches: [develop/v03, develop/v07-intelligence]
   workflow_dispatch:
 
 permissions:

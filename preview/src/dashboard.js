@@ -88,6 +88,7 @@ function home() {
         : ""
     }
     ${completion22()}
+    ${intelligenceWeekPanel()}
     ${showWidget("recovery") ? `<section class="card compact row between"><h2>Самочувствие</h2><button class="btn secondary" data-action="checkin22">Записать</button></section>` : ""}
     ${showWidget("coach") ? `<details class="card coach-panel"><summary>Подбор еды</summary>${coach22()}</details>` : ""}
     </div>`;

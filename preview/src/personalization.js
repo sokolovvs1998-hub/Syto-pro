@@ -185,12 +185,8 @@
       (sum, session) => sum + session.energy.minutes,
       0,
     );
-    const plannedMinutes = /хоккей|бег|велосипед|плавание|футбол|лыжи/i.test(
-      profile.sports,
-    )
-      ? profile.sessionMinutes || 0
-      : 0;
-    const effectiveMinutes = minutes || plannedMinutes;
+    // A profile describes habits, not an actual or scheduled session today.
+    const effectiveMinutes = minutes;
     if (effectiveMinutes < 45) return null;
     return Math.min(60, Math.round(effectiveMinutes / 15) * 5);
   }
