@@ -528,6 +528,41 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Product Quality: stale meal plan draft cannot overwrite newer plan",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await start(page,url);
+    await click(page,"open-planner");
+    await page.locator('[data-action="plan-meal"][data-date="'+localDate+'"][data-meal="Обед"]').click();
+    await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+    await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+    const result=await page.evaluate(async()=>{
+      rememberScanDraft();
+      const saved=loadScanDraft(),item=storedFoodItem(cart[0]),date=cartDay;
+      closeSheet();
+      const newer={...item,grams:250};
+      const ok=await change(s=>{
+        writablePlan(s).slots.push({id:Plan.slotId(date,"Обед"),date,meal:"Обед",logged:false,items:[newer]});
+      });
+      render();
+      resumeScanDraft();
+      const original=planState().slots.find(s=>s.id===Plan.slotId(date,"Обед"));
+      return {ok,hasDraft:!!saved,grams:original.items[0].grams,diary:S.food.length,open:document.querySelector("#sheet").open,message:document.querySelector("#toast").textContent};
+    });
+    assert.equal(result.ok,true);assert.equal(result.hasDraft,true);
+    assert.equal(result.grams,250);assert.equal(result.diary,0);assert.equal(result.open,false);
+    assert.match(result.message,/План изменился/);
+    await page.locator('[data-action="plan-meal"][data-date="'+localDate+'"][data-meal="Обед"]').click();
+    await page.locator("#cartRows input[type=number]").fill("275");
+    await formSubmit(page,"batchForm");await stable(page);
+    assert.equal(await page.evaluate(()=>planState().slots.find(s=>s.id===Plan.slotId(today(),"Обед")).items[0].grams),275);
+    assert.equal(await page.evaluate(()=>S.food.length),0);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
+
   await t.test("Signature Mobile: reduced viewport, visible inputs, modal feedback and focus",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage(),errors=[];
@@ -673,7 +708,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     await first.getByLabel("Повторы",{exact:true}).fill("8");
     await first.getByLabel("Кг",{exact:true}).fill("60");
     await first.locator('[data-action="athlete-check"]').click();
-    assert.equal(await page.locator("#athlete-progress").innerText(),"1 / 1 подходов");
+    assert.equal(await page.locator("#athlete-progress").innerText(),"Подходы: 1 / 1");
     const deadline=await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil);
     await click(page,"athlete-rest-more");
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")).restUntil),deadline+30000);

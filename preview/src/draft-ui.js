@@ -107,6 +107,14 @@ function restoreSavedForm(form, fields) {
 function resumeScanDraft() {
   const draft = loadScanDraft();
   if (!draft) return;
+  if(draft.meal?.plan){
+    const p=draft.meal.plan;
+    const existing=planState().slots.find(s=>s.id===Plan.slotId(p.date,p.meal));
+    if(!Plan.sameSlot(p.slot,existing)){
+      notify("План изменился после сохранения черновика. Откройте актуальный приём пищи.");
+      return;
+    }
+  }
   const sourceEdit =
     draft.fields?.recordId ||
     draft.meal?.editing ||

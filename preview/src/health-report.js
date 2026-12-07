@@ -2,7 +2,7 @@
 
 const reportSections = {
   nutrition: "Питание и нутриенты",
-  body: "Масса тела, состав и замеры",
+  body: "Масса и состав тела, замеры",
   sport: "Спорт и силовые показатели",
   recovery: "Сон и восстановление",
   imported: "Импортированные измерения",
@@ -62,7 +62,7 @@ function reportData(dates, withHealth) {
           source.origin,
           methodNames[source.method] || source.method,
         ].join(" · ")
-      : "Ручной дневник";
+      : m.imported ? "Импортированные данные · источник не выбран" : "Ручной дневник";
     const stat = { key, label: m.label, unit: m.unit, summary: s, origin };
     sections[area].push(stat);
     descriptors.set(key, stat);

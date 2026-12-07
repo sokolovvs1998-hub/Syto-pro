@@ -111,7 +111,7 @@ function refreshLiveClock() {
     liveWorkout.paused === null ? "Пауза" : "Продолжить";
   $("#athlete-rest-actions").hidden=rest===null;
   const p=Athlete.progress(liveWorkout);
-  $("#athlete-progress").textContent=p.done+" / "+p.total+" подходов";
+  $("#athlete-progress").textContent="Подходы: "+p.done+" / "+p.total;
   $('[data-action="athlete-next"]').disabled=p.next===null;
 }
 setInterval(refreshLiveClock, 1000);

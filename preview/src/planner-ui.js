@@ -120,6 +120,10 @@ async function savePlannedMeal(context, meal, items) {
   const original = Plan.slotId(context.date, context.meal);
   const next = Plan.slotId(context.date, meal);
   const existing = planState().slots.find((slot) => slot.id === original);
+  if(!Plan.sameSlot(context.slot,existing)){
+    notify("План изменился после открытия формы. Откройте актуальный приём пищи.");
+    return;
+  }
   if (existing?.logged && next !== original) {
     notify("Смените приём пищи в дневнике. Этот план уже был внесён.");
     return;

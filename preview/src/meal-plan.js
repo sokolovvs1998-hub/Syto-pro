@@ -91,5 +91,10 @@
       a.name.localeCompare(b.name, "ru"),
     );
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList };
+  // Match the exact slot used to open the editor, including an empty slot.
+  function sameSlot(expected,current){
+    if(expected==null||current==null)return expected==null&&current==null;
+    return JSON.stringify(expected)===JSON.stringify(current);
+  }
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot };
 })(globalThis);

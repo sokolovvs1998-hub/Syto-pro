@@ -342,7 +342,7 @@ async function change(fn) {
 }
 function nutritionByDate(state) {
   const values = new Map();
-  for (const entry of [...state.food, ...state.supps]) {
+  for (const entries of [state.food,state.supps]) for(const entry of entries) {
     if (!values.has(entry.date)) values.set(entry.date, []);
     values.get(entry.date).push(entry);
   }
@@ -1471,26 +1471,27 @@ function validRecipe(r) {
     nutrient(recipeCalc(r).product)
   );
 }
+function validRecipeProducts(s){
+  if(s.recipes===undefined)return true;
+  if(!Array.isArray(s.recipes)||s.recipes.length>1000)return false;
+  const products=new Map(s.custom.map(p=>[p.id,p]));
+  const seen=new Set();
+  for(const r of s.recipes){
+    if(!validRecipe(r)||seen.has(r.id))return false;
+    seen.add(r.id);
+    const p=products.get(r.id);
+    if(!p)return false;
+    const calculated=recipeCalc(r).product;
+    if(!["name","k","p","f","c","fib"].every(k=>p[k]===calculated[k]))return false;
+  }
+  return true;
+}
 function validExtras(s) {
   return (
     s.sport.every(
       (w) => w.exercises === undefined || validExercises(w.exercises),
     ) &&
-    (s.recipes === undefined ||
-      (Array.isArray(s.recipes) &&
-        s.recipes.length <= 1000 &&
-        s.recipes.every(
-          (r) =>
-            validRecipe(r) &&
-            s.custom.some(
-              (p) =>
-                p.id === r.id &&
-                ["name", "k", "p", "f", "c", "fib"].every(
-                  (k) => p[k] === recipeCalc(r).product[k],
-                ),
-            ),
-        ) &&
-        new Set(s.recipes.map((r) => r.id)).size === s.recipes.length)) &&
+    validRecipeProducts(s) &&
     (s.workoutTemplates === undefined ||
       (Array.isArray(s.workoutTemplates) &&
         s.workoutTemplates.length <= 1000 &&
