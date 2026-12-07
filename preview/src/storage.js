@@ -119,6 +119,7 @@
       "favorites",
       "recipes",
       "workoutTemplates",
+      "athlete",
       "wellbeing",
       "measurements",
       "completedDays",

@@ -1108,8 +1108,8 @@ function sportPreview() {
     : "Расход не рассчитан: уточните вид, массу и возраст (19–59 лет).";
 }
 function sportEnergy(d) {
-  return S.person.age >= 19 && S.person.age <= 59
-    ? E.energy(d.type, Number(d.kg), Number(d.minutes), Number(d.intensity))
+  return !S.person.restricted && S.person.age >= 19 && S.person.age <= 59
+    ? E.athleteEnergy(d.type, Number(d.kg), Number(d.minutes), Number(d.intensity))
     : null;
 }
 const SUP = {
@@ -1507,9 +1507,7 @@ function sessionForm(old, template) {
           .sort((a, b) => a.date.localeCompare(b.date))
           .at(-1)?.kg ?? (sessionDate === today() ? S.person.weight : null))
       : null);
-  const intensity = old?.energy
-    ? Math.round(((old.energy.met - 3.5) / 2.5) * 2)
-    : 1;
+  const intensity = old?.energy?.intensity ?? (old?.energy ? Math.round(((old.energy.met - 3.5) / 2.5) * 2) : 1);
   openSheet(
     old ? "Редактировать силовую тренировку" : "Силовая тренировка",
     `<form id="sessionForm"><label>Название занятия<input name="title" maxlength="120" required value="${esc(old?.name || template?.title || "Силовая тренировка")}"></label><div class="grid"><label>Продолжительность, мин<input name="minutes" type="number" min="1" max="1440" required value="${old?.minutes || template?.minutes || 60}"></label><label>Масса тела, кг<input name="kg" type="number" min="25" max="400" step="0.1" value="${kg ?? ""}"></label></div><label>Интенсивность<select name="intensity">${["Лёгкая", "Умеренная", "Высокая"].map((x, i) => `<option value="${i}" ${intensity === i ? "selected" : ""}>${x}</option>`).join("")}</select></label><div id="sessionRows"></div><button class="btn secondary full" type="button" data-action="ex-add">+ Упражнение</button><p class="advice" id="sessionTotal"></p><details><summary>Сохранить шаблон</summary><label>Название шаблона (необязательно)<input name="template" maxlength="120"></label></details><button class="btn full">Сохранить тренировку</button>${old ? '<button class="btn danger full" style="margin-top:8px" type="button" data-action="session-delete">Удалить тренировку</button>' : ""}</form>`,
@@ -1563,7 +1561,7 @@ function sessionEnergy(d) {
     old.type === "strength" &&
     old.kg === Number(d.kg) &&
     old.minutes === Number(d.minutes) &&
-    Math.abs(old.met - (3.5 + (2.5 * Number(d.intensity)) / 2)) < 1e-8
+    (old.intensity ?? Math.round(((old.met - 3.5) / 2.5) * 2)) === Number(d.intensity)
   )
     return old;
   return sportEnergy({ ...d, type: "strength" });

@@ -108,7 +108,7 @@ document.addEventListener("input", (event) => measureEvent(event, false));
 document.addEventListener("change", (event) => measureEvent(event, true));
 
 function extraFields(extras, multiplier = 1, omitted = []) {
-  return `<details class="food-details"><summary>Дополнительные вещества</summary><div class="grid">${Object.entries(
+  return `<details class="food-details"><summary>Сахар, натрий, витамины и минералы</summary><div class="grid">${Object.entries(
     Food.fields,
   )
     .filter(([key]) => !omitted.includes(key))
