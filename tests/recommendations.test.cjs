@@ -1,0 +1,52 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {IDBFactory}=require("fake-indexeddb");
+require("../preview/src/recommendation-history.js");
+require("../preview/src/storage.js");
+const M=SytoRecommendation, Store=SytoStorage;
+const before={k:2600,p:120,f:87,c:334,fib:36,water:2000},after={...before,k:2500,c:309};
+const date="2026-03-01",from=date,basis="test",proposal={observedDays:28,weeklyChange:0,meanActual:2600,meanGoal:2600};
+const record=M.create({id:"r1",date,from,basis,before,after,proposal,days:Array.from({length:28},()=>({kg:100})),decision:"accepted"});
+const history=[{from,targets:after,source:"adaptive",recommendationId:"r1"}],rows=Array.from({length:28},(_,i)=>({date:new Date(Date.UTC(2026,2,i+1)).toISOString().slice(0,10),complete:true,k:2500,goal:2500,baseGoal:2500,kg:98}));
+test("decisions are validated, snapshotted and deduplicated",()=>{
+  assert.equal(M.valid(undefined),true);
+  assert.equal(M.valid([record]),true);
+  assert.equal(M.valid([{...record,after:{...after,k:2000}}]),false);
+  assert.equal(M.valid([{...record,from:"2026-02-28"}]),false);
+  assert.equal(M.append([record],record),null);
+  assert.equal(M.append([],record).length,1);
+  assert.equal(M.create({id:"r2",date,from,basis,before,after,proposal,days:[],decision:"accepted"}),null);
+});
+test("decline suppression is scoped to the same basis, baseline and direction for fourteen days",()=>{
+  const h=[{...record,decision:"declined"}];
+  const ctx={date:"2026-03-14",basis,before,after};
+  assert.equal(M.suppressed(h,ctx),true);
+  assert.equal(M.suppressed(h,{...ctx,date:"2026-03-15"}),false);
+  assert.equal(M.suppressed(h,{...ctx,basis:"changed"}),false);
+  assert.equal(M.suppressed(h,{...ctx,after:{...after,k:2700}}),false);
+  assert.equal(M.suppressed([record],ctx),false);
+});
+test("outcomes require 28 finished days and weekly evidence, and detect superseded targets",()=>{
+  assert.equal(M.outcome(record,history,rows,"2026-03-28").code,"waiting");
+  const o=M.outcome(record,history,rows,"2026-03-29");
+  assert.equal(o.code,"observed");
+  assert.equal(o.delta,-2);
+  assert.equal(M.outcome(record,history,rows.map((d,i)=>i<3?{...d,complete:false}:d),"2026-03-29").code,"insufficient");
+  assert.equal(M.outcome(record,[...history,{from:"2026-03-15",targets:after} ],rows,"2026-03-29").code,"superseded");
+  assert.equal(M.outcome(record,[{...history[0],recommendationId:undefined}],rows,"2026-03-29").code,"superseded");
+  assert.equal(M.outcome({...record,decision:"declined"},history,rows,"2026-03-29").code,"declined");
+});
+test("history survives IndexedDB reopen and backup, invalid extensions do not silently migrate",async()=>{
+  const factory=new IDBFactory(),db=await Store.open(factory);
+  const state={recommendations:[record],goalHistory:history};
+  await Store.initialize(db,()=>({}));
+  await Store.put(db,1,state);
+  db.close();
+  const reopened=await Store.open(factory);
+  assert.deepEqual((await Store.read(reopened)).data,state);
+  const text=await Store.encode(state);
+  assert.deepEqual(await Store.decode(text,x=>M.valid(x.recommendations),()=>({})),state);
+  const bad=await Store.encode({recommendations:[{...record,date:"bad"}]});
+  await assert.rejects(Store.decode(bad,x=>M.valid(x.recommendations),()=>({})),/Invalid backup/);
+  reopened.close();
+});

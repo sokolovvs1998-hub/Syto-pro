@@ -441,6 +441,48 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
 
   if (process.env.SYTO_ATHLETE_ONLY === "1") return;
 
+  await t.test("Intelligence: decline and accept decisions persist atomically with the target",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const page=await context.newPage();
+    await start(page,url);
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{
+        const old=await SytoStorage.read(db),s=old.data;
+        s.person={...SytoEngine.emptyProfile(),sex:"m",age:35,height:184,weight:115,pal:"light",goal:"lose",trainFreq:0};
+        const t={...SytoPersonal.macros(s.person),water:2000};
+        const dates=dates22(28,shift(today(),-1));
+        s.goalHistory=[{from:shift(dates[0],-1),targets:t,source:"estimated",basis:SytoIntelligence.basis(s.person)}];
+        s.completedDays=dates.map(date=>({date}));
+        s.weights=dates.map(date=>({date,kg:115}));
+        s.food=dates.map(date=>({id:"history-"+date,date,meal:"Обед",grams:t.k/2.5,product:{name:"Тестовые данные",k:250,p:10,f:10,c:30,fib:2}}));
+        await SytoStorage.put(db,old.revision,s);
+      }finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+    await click(page,"settings");
+    await page.getByRole("button",{name:"Оставить текущую цель"}).click();
+    await page.getByText("Текущая цель сохранена",{exact:true}).waitFor();
+    await page.getByText("История рекомендаций (1)",{exact:true}).click();
+    await page.getByText("Отклонено. Цель не изменена.",{exact:true}).waitFor();
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();await click(page,"settings");
+    await page.getByText(/Помощник не повторяет его 14 дней/).waitFor();
+    await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{const old=await SytoStorage.read(db);old.data.recommendations[0].date=shift(today(),-14);old.data.recommendations[0].from=shift(today(),-14);await SytoStorage.put(db,old.revision,old.data);}finally{db.close();}
+    });
+    await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();await click(page,"settings");
+    await page.getByRole("button",{name:"Подтвердить изменение"}).click();
+    await page.getByText("Ориентир обновлён",{exact:true}).waitFor();
+    const result=await page.evaluate(async()=>{
+      const db=await SytoStorage.open(indexedDB);
+      try{const s=(await SytoStorage.read(db)).data;const r=s.recommendations.at(-1);return {count:s.recommendations.length,decision:r.decision,linked:s.goalHistory.some(g=>g.recommendationId===r.id&&g.targets.k===r.after.k),past:s.goalHistory.length,food:s.food.length};}finally{db.close();}
+    });
+    assert.deepEqual(result,{count:2,decision:"accepted",linked:true,past:2,food:28});
+    await context.close();
+  });
+
+
   await t.test("Intelligence: menu preview writes only a confirmed empty-day plan",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     const page=await context.newPage();

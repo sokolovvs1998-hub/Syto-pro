@@ -152,6 +152,9 @@ function valid(s) {
         x &&
         validDate(x.from) &&
         x.targets &&
+        (x.source === undefined || ["manual","estimated","adaptive"].includes(x.source)) &&
+        (x.basis === undefined || str(x.basis,300)) &&
+        (x.recommendationId === undefined || (x.source==="adaptive" && str(x.recommendationId))) &&
         (x.targets.weight === undefined || finite(x.targets.weight, 25, 400)) &&
         targetKeys.every((k) =>
           finite(
@@ -215,6 +218,7 @@ function valid(s) {
     validExtras(s) &&
     validAnalytics(s) &&
     valid23(s) &&
+    SytoRecommendation.valid(s.recommendations) &&
     validFoodPhotos(s.foodPhotos) &&
     Plan.validPlan(s.nutritionPlan, validDate, MEALS, nutrient) &&
     (s.view === undefined ||
@@ -499,7 +503,7 @@ function settings() {
       "Мой профиль",
       "Настройте цели и активность. Дополнительные поля можно заполнить позже.",
     ) +
-    `<section class="card"><h2>Карточка человека</h2><form id="personForm"><label>Имя<input name="name" maxlength="80" value="${esc(S.profile.name)}"></label><label>Пол для расчёта<select name="sex">${options({ m: ["Мужской"], f: ["Женский"] }, p.sex)}</select></label><div class="grid">${field("age", "Возраст, лет", 13, 100)}${field("height", "Рост, см", 100, 250)}${field("weight", "Вес, кг", 25, 400, 0.1)}</div><label>Цель<select name="goal">${options(E.G, p.goal)}</select></label><label>Бытовая активность (без тренировок)<select name="pal">${options(E.PAL, p.pal)}</select></label><details><summary>Тренировки, замеры и предпочтения</summary><div class="grid">${field("targetWeight", "Желаемый вес, кг", 25, 400, 0.1)}${field("bodyFat", "Доля жира, %", 3, 70, 0.1)}${field("steps", "Обычное число шагов за день", 0, 100000)}${field("sessionMinutes", "Обычная длительность занятия, мин", 5, 720)}${field("trainFreq", "Тренировок в неделю", 0, 14)}</div><label>Опыт тренировок<select name="experience">${options({ new: ["Начинаю"], regular: ["Тренируюсь регулярно"], advanced: ["Опытный спортсмен"] }, p.experience)}</select></label><label>Рацион<select name="preference">${options({ any: ["Без ограничений"], vegetarian: ["Вегетарианский"], vegan: ["Растительный"] }, p.preference)}</select></label><label>Виды спорта<input name="sports" maxlength="200" value="${esc(p.sports)}"></label><label>Предпочтения<input name="prefs" maxlength="200" value="${esc(p.prefs)}"></label><label>Аллергии и ограничения питания<input name="allergies" maxlength="200" value="${esc(p.allergies)}"></label></details><label class="row"><input style="width:auto" type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Особые состояния / ограничения: отключить автоматические ориентиры</label><p class="notice">Автоматические оценки только для здоровых взрослых 19–78 лет. При беременности, кормлении, медицинских ограничениях или восстановлении включите режим наблюдения.</p><button class="btn full">Сохранить профиль</button></form></section><section class="card"><h2>Расчёт энергии</h2>${calc ? `<div class="grid"><div><p class="muted">Обмен в покое</p><div class="big">${num(calc.bmr)}</div></div><div><p class="muted">Расход без спорта</p><div class="big">${num(calc.base)}</div></div></div><p class="notice">Расчёт Миффлина — Сан Жеора и выбранный уровень бытовой активности. Шаги отдельно не прибавляются. Тренировки считаются отдельно.${p.steps ? ` Обычная активность — ${num(p.steps)} шагов в день.` : ""}</p>${calc.target !== null ? `<p>Стартовый ориентир: <b>${num(calc.target)} ккал</b> без тренировок.</p>${macro ? `<p>Б ${macro.p} · Ж ${macro.f} · У ${macro.c} г; клетчатка ${macro.fib} г.</p><p class="muted">Справочный ориентир общей воды — ${num(macro.totalWater / 1000, 1)} л в сутки вместе с пищей и напитками. Цель для питьевой воды задаётся отдельно.</p><p class="notice">Стартовая оценка: белок ${macro.rate} г/кг расчётной массы ${macro.ref} кг, жиры ${macro.fatShare * 100}% калорий, остальное — углеводы. Это не индивидуальное медицинское назначение.</p>` : ""}<button class="btn secondary full" data-action="applyestimate">Применить с ${dateLabel(effectiveDate())}</button>` : "<p>Калорийная цель не назначается.</p>"}` : '<p class="notice">Заполните профиль или используйте режим наблюдения.</p>'}</section>${adaptationPanel()}<section class="card"><h2>Ручные ориентиры</h2><form id="profileForm"><input type="hidden" name="name" value="${esc(S.profile.name)}"><p class="notice">Ноль — нет цели. Дата начала — ${dateLabel(effectiveDate())}.</p><div class="grid">${[
+    `<section class="card"><h2>Карточка человека</h2><form id="personForm"><label>Имя<input name="name" maxlength="80" value="${esc(S.profile.name)}"></label><label>Пол для расчёта<select name="sex">${options({ m: ["Мужской"], f: ["Женский"] }, p.sex)}</select></label><div class="grid">${field("age", "Возраст, лет", 13, 100)}${field("height", "Рост, см", 100, 250)}${field("weight", "Вес, кг", 25, 400, 0.1)}</div><label>Цель<select name="goal">${options(E.G, p.goal)}</select></label><label>Бытовая активность (без тренировок)<select name="pal">${options(E.PAL, p.pal)}</select></label><details><summary>Тренировки, замеры и предпочтения</summary><div class="grid">${field("targetWeight", "Желаемый вес, кг", 25, 400, 0.1)}${field("bodyFat", "Доля жира, %", 3, 70, 0.1)}${field("steps", "Обычное число шагов за день", 0, 100000)}${field("sessionMinutes", "Обычная длительность занятия, мин", 5, 720)}${field("trainFreq", "Тренировок в неделю", 0, 14)}</div><label>Опыт тренировок<select name="experience">${options({ new: ["Начинаю"], regular: ["Тренируюсь регулярно"], advanced: ["Опытный спортсмен"] }, p.experience)}</select></label><label>Рацион<select name="preference">${options({ any: ["Без ограничений"], vegetarian: ["Вегетарианский"], vegan: ["Растительный"] }, p.preference)}</select></label><label>Виды спорта<input name="sports" maxlength="200" value="${esc(p.sports)}"></label><label>Предпочтения<input name="prefs" maxlength="200" value="${esc(p.prefs)}"></label><label>Аллергии и ограничения питания<input name="allergies" maxlength="200" value="${esc(p.allergies)}"></label></details><label class="row"><input style="width:auto" type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Особые состояния / ограничения: отключить автоматические ориентиры</label><p class="notice">Автоматические оценки только для здоровых взрослых 19–78 лет. При беременности, кормлении, медицинских ограничениях или восстановлении включите режим наблюдения.</p><button class="btn full">Сохранить профиль</button></form></section><section class="card"><h2>Расчёт энергии</h2>${calc ? `<div class="grid"><div><p class="muted">Обмен в покое</p><div class="big">${num(calc.bmr)}</div></div><div><p class="muted">Расход без спорта</p><div class="big">${num(calc.base)}</div></div></div><p class="notice">Расчёт Миффлина — Сан Жеора и выбранный уровень бытовой активности. Шаги отдельно не прибавляются. Тренировки считаются отдельно.${p.steps ? ` Обычная активность — ${num(p.steps)} шагов в день.` : ""}</p>${calc.target !== null ? `<p>Стартовый ориентир: <b>${num(calc.target)} ккал</b> без тренировок.</p>${macro ? `<p>Б ${macro.p} · Ж ${macro.f} · У ${macro.c} г; клетчатка ${macro.fib} г.</p><p class="muted">Справочный ориентир общей воды — ${num(macro.totalWater / 1000, 1)} л в сутки вместе с пищей и напитками. Цель для питьевой воды задаётся отдельно.</p><p class="notice">Стартовая оценка: белок ${macro.rate} г/кг расчётной массы ${macro.ref} кг, жиры ${macro.fatShare * 100}% калорий, остальное — углеводы. Это не индивидуальное медицинское назначение.</p>` : ""}<button class="btn secondary full" data-action="applyestimate">Применить с ${dateLabel(effectiveDate())}</button>` : "<p>Калорийная цель не назначается.</p>"}` : '<p class="notice">Заполните профиль или используйте режим наблюдения.</p>'}</section>${adaptationPanel()}${recommendationHistoryPanel()}<section class="card"><h2>Ручные ориентиры</h2><form id="profileForm"><input type="hidden" name="name" value="${esc(S.profile.name)}"><p class="notice">Ноль — нет цели. Дата начала — ${dateLabel(effectiveDate())}.</p><div class="grid">${[
       ["k", "Калории, ккал", 10000],
       ["p", "Белки, г", 1000],
       ["f", "Жиры, г", 1000],
@@ -519,7 +523,7 @@ function settings() {
 function effectiveDate() {
   return completeDay(today()) ? shift(today(), 1) : today();
 }
-function setTargets(s, t, source = "manual", from = effectiveDate()) {
+function setTargets(s, t, source = "manual", from = effectiveDate(), recommendationId) {
   const targets = Object.fromEntries(targetKeys.map((k) => [k, t[k]]));
   if (s.person.targetWeight != null) targets.weight = s.person.targetWeight;
   s.profile = {
@@ -527,7 +531,7 @@ function setTargets(s, t, source = "manual", from = effectiveDate()) {
     ...Object.fromEntries(targetKeys.map((k) => [k, targets[k]])),
   };
   s.goalHistory = s.goalHistory.filter((x) => x.from !== from);
-  s.goalHistory.push({ from, targets, source, basis: SytoIntelligence.basis(s.person) });
+  s.goalHistory.push({ from, targets, source, basis: SytoIntelligence.basis(s.person), ...(recommendationId ? {recommendationId} : {}) });
 }
 function render() {
   document.documentElement.dataset.theme = S.view?.theme || "system";
@@ -2325,13 +2329,23 @@ function adaptationAssessment() {
   const target = baseGoalsAt(today());
   const entry = S.goalHistory.filter(x=>x.from<=today()).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
   const loggedCreatine = recent.map(d=>daySupp(d).some(e=>e.category==="creatine"));
-  return SytoIntelligence.assess({
-    profile: S.person, targets: target, entry, days: intelligenceRows(28, recent.at(-1)),
+  const rows=intelligenceRows(28,recent.at(-1));
+  const assessment=SytoIntelligence.assess({
+    profile: S.person, targets: target, entry, days: rows,
     recentAdjustment: S.goalHistory.some(e=>e.from>=recent[0]),
     supplementsChanged: loggedCreatine.slice(0,14).some(Boolean)!==loggedCreatine.slice(14).some(Boolean)
   });
+  if(!assessment.proposal)return assessment;
+  const before=target,after={...before,...assessment.proposal.targets},basis=SytoIntelligence.basis(S.person);
+  if((S.recommendations||[]).length>=SytoRecommendation.limit)return {code:"historyFull",proposal:null};
+  if(SytoRecommendation.suppressed(S.recommendations,{date:today(),basis,before,after}))return {code:"declined",proposal:null};
+  return {...assessment,rows,before,after,basis};
 }
 function adaptationProposal() { return adaptationAssessment().proposal; }
+let visibleAdaptation=null;
+function adaptationStamp(a){
+  return a.proposal?JSON.stringify([today(),adaptationDate(),a.before,a.after,a.basis,a.proposal,a.rows]):null;
+}
 const adaptationReasons = {
   profile: "Автоматическая корректировка недоступна для этого профиля. Ручные ориентиры сохраняются.",
   goal: "Для этой цели автоматическая корректировка пока не предусмотрена.",
@@ -2343,15 +2357,18 @@ const adaptationReasons = {
   variable: "Дневные ориентиры или тренировочные прибавки недостаточно сопоставимы. Нужен стабильный базовый ориентир, умеренные прибавки на записанных тренировках и подтверждённое питание в обоих типах дней.",
   planned: "Есть запланированные занятия без связанной записи о выполнении. Проверьте спортивный календарь.",
   load: "Записанная нагрузка по видам спорта несопоставима или часть занятий не классифицирована.",
-  stable: "Условия для безопасной корректировки не подтверждены или изменение не требуется."
+  stable: "Условия для безопасной корректировки не подтверждены или изменение не требуется.",
+  declined: "Вы отклонили похожее изменение. Помощник не повторяет его 14 дней; цель остаётся прежней.",
+  historyFull: "Журнал решений достиг предельного размера. Ручные ориентиры доступны."
 };
 function adaptationDate() {
   return dayPlan23(today()) ? shift(today(), 1) : effectiveDate();
 }
 function adaptationPanel() {
   const a = adaptationAssessment(), p = a.proposal;
+  visibleAdaptation=adaptationStamp(a);
   return p
-    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><button class="btn" data-action="adapt-target">Подтвердить изменение</button></section>`
+    ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><div class="row wrap"><button class="btn" data-action="adapt-target">Подтвердить изменение</button><button class="btn secondary" data-action="decline-target">Оставить текущую цель</button></div></section>`
     : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
 }
 function intelligenceWeekPanel() {
@@ -2375,16 +2392,38 @@ function intelligenceWeekPanel() {
     <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/7)</b></div>
     ${strengthHTML}<p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
-document.addEventListener("click", async (event) => {
-  if (event.target.closest("button")?.dataset.action !== "adapt-target") return;
-  const proposal = adaptationProposal();
-  if (
-    proposal &&
-    (await change((s) =>
-      setTargets(s, { ...baseGoalsAt(today()), ...proposal.targets }, "adaptive", adaptationDate()),
-    ))
-  ) {
+function recommendationHistoryPanel(){
+  const records=S.recommendations||[];
+  const items=records.slice().reverse().slice(0,20).map(r=>{
+    const end=shift(r.from,27);
+    const rows=r.decision==="accepted"&&today()>end?intelligenceRows(28,end):[];
+    const o=SytoRecommendation.outcome(r,S.goalHistory,rows,today());
+    const reasons={declined:"Отклонено. Цель не изменена.",superseded:"Ориентир заменён до окончания периода наблюдений.",waiting:"Наблюдения ещё накапливаются.",insufficient:"Недостаточно подтверждённых наблюдений за первые 28 дней."};
+    const result=o.code==="observed"?
+      "Наблюдения за первые 28 дней: "+o.days+"/28 дней питания; средний вес последней недели "+num(o.weight,1)+" кг ("+signed22(o.delta,1)+" кг относительно недели перед решением). Факт / цель: "+num(o.meanActual)+" / "+num(o.meanGoal)+" ккал.":
+      reasons[o.code];
+    return '<div class="entry"><b>'+dateLabel(r.date)+' · '+(r.decision==="accepted"?"Принято":"Отклонено")+'</b><p>'+num(r.before.k)+' → '+num(r.after.k)+' ккал'+(r.decision==="accepted"?" · с "+dateLabel(r.from):"")+'</p><p class="muted">На момент решения: '+r.evidence.days+'/28 подтверждённых дней, средний вес последней недели '+num(r.evidence.weight,1)+' кг.</p><p>'+esc(result)+'</p></div>';
+  }).join("");
+  return '<details class="card"><summary>История рекомендаций ('+records.length+')</summary><p class="muted">Сохраняются только ваши решения. История входит в резервную копию. Последние 20 решений показаны здесь.</p>'+(items||'<p class="empty">Пока нет сохранённых решений.</p>')+'<p class="notice">Последующие показатели описывают наблюдения из дневника и могут меняться при его редактировании. Они не доказывают влияние рекомендации.</p></details>';
+}
+document.addEventListener("click",async event=>{
+  const action=event.target.closest("button")?.dataset.action;
+  if(!["adapt-target","decline-target"].includes(action))return;
+  const a=adaptationAssessment();
+  if(!a.proposal||visibleAdaptation!==adaptationStamp(a)){
+    render();notify("Данные изменились. Проверьте предложение заново.");return;
+  }
+  const decision=action==="adapt-target"?"accepted":"declined";
+  const record=SytoRecommendation.create({id:id(),date:today(),from:adaptationDate(),basis:a.basis,before:a.before,after:a.after,proposal:a.proposal,days:a.rows,decision});
+  if(!record){notify("Не удалось сохранить решение.");return;}
+  const next=SytoRecommendation.append(S.recommendations,record);
+  if(!next){notify("Не удалось сохранить решение.");return;}
+  if(await change(s=>{
+    s.recommendations=next;
+    if(decision==="accepted")setTargets(s,a.after,"adaptive",record.from,record.id);
+  })){
+    visibleAdaptation=null;
     render();
-    notify("Ориентир обновлён");
+    notify(decision==="accepted"?"Ориентир обновлён":"Текущая цель сохранена");
   }
 });

@@ -124,6 +124,7 @@
       "measurements",
       "completedDays",
       "dayPlans",
+      "recommendations",
     ];
     if (
       !candidate ||
