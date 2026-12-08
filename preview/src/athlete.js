@@ -422,6 +422,59 @@
           : null,
     };
   }
+  // Historical primary muscle is the recorded label. Secondary involvement is
+  // a catalog estimate, never counted as extra direct sets or training tonnage.
+  function muscleAnalytics(sport,{end,days=7,custom=[],recovery=[]}={}){
+    const iso=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
+    if(!iso(end)||![7,14,28].includes(days))return null;
+    const offset=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+    const start=offset(end,1-days),priorStart=offset(start,-days);
+    const catalog=new Map(root.SytoExercises.search("",{custom}).map(e=>[e.id,e]));
+    const labels=new Set(Object.values(root.SytoExercises.muscles));
+    const fresh=()=>({sets:0,light:0,timedSets:0,seconds:0,reps:0,tonnage:0,weightedSets:0,secondary:0,dates:new Set(),secondaryDates:new Set(),effortSets:0,hardSets:0,unknown:0});
+    const current=new Map(),previous=new Map(),daily=new Map();
+    const get=(map,key)=>{if(!map.has(key))map.set(key,fresh());return map.get(key);};
+    const totals=fresh(),priorTotals=fresh();
+    let sessions=0,priorSessions=0,skipped=0;
+    for(const w of sport||[]){
+      if(!iso(w.date)||w.date<priorStart||w.date>end||!Array.isArray(w.exercises))continue;
+      const inPeriod=w.date>=start;
+      const target=inPeriod?current:previous,all=inPeriod?totals:priorTotals;
+      let included=false;
+      for(const e of w.exercises){
+        if(!Array.isArray(e.sets))continue;
+        const entry=catalog.get(e.exerciseId);
+        const label=labels.has(e.muscle)?e.muscle:"Не классифицировано";
+        const secondary=entry&&root.SytoExercises.muscles[entry.primary]===label?[...new Set(entry.secondary.map(m=>root.SytoExercises.muscles[m]).filter(m=>m&&m!==label))]:[];
+        for(const s of e.sets){
+          if(s?.kind==="warmup")continue;
+          if(s?.done!==true||!Number.isInteger(s.reps)||s.reps<1||s.reps>1000||!["reps","seconds"].includes(e.unit)||!Object.hasOwn(loadModes,e.mode)){if(inPeriod)skipped++;continue;}
+          included=true;
+          const muscle=get(target,label),day=inPeriod?get(daily,w.date):null;
+          const isTimed=e.unit==="seconds",isLight=s.kind==="light";
+          for(const rec of [muscle,all,...(day?[day]:[])]){
+            if(isTimed){rec.timedSets++;rec.seconds+=s.reps;}
+            else {
+              rec.sets++;rec.reps+=s.reps;if(isLight)rec.light++;
+              if(["implement","added"].includes(e.mode)&&Number.isFinite(s.load)&&s.load>0&&s.load<=1000){rec.tonnage+=s.load*s.reps;rec.weightedSets++;}
+              if(s.kind==="work"&&(Number.isFinite(s.rir)||Number.isFinite(s.rpe))){
+                rec.effortSets++;if((Number.isFinite(s.rir)&&s.rir<=1)||(Number.isFinite(s.rpe)&&s.rpe>=9))rec.hardSets++;
+              }
+            }
+            rec.dates.add(w.date);
+            if(label==="Не классифицировано")rec.unknown++;
+          }
+          if(!isTimed)for(const name of secondary){const rec=get(target,name);rec.secondary++;rec.secondaryDates.add(w.date);}
+        }
+      }
+      if(included){if(inPeriod)sessions++;else priorSessions++;}
+    }
+    const serialize=({dates,secondaryDates,...rec})=>({...rec,tonnage:Math.round(rec.tonnage*10)/10,frequency:dates.size,secondaryFrequency:secondaryDates.size});
+    const groups=[...new Set([...current.keys(),...previous.keys()])].map(name=>({name,...serialize(current.get(name)||fresh()),previous:serialize(previous.get(name)||fresh())})).sort((a,b)=>b.sets-a.sets||b.timedSets-a.timedSets||b.secondary-a.secondary||a.name.localeCompare(b.name,"ru"));
+    const observed=new Map(recovery.filter(r=>iso(r.date)&&r.date>=start&&r.date<=end).map(r=>[r.date,r]));
+    const timeline=Array.from({length:days},(_,i)=>{const date=offset(start,i),r=observed.get(date);return {date,...serialize(daily.get(date)||fresh()),sleep:Number.isFinite(r?.sleep)?r.sleep:null,readiness:Number.isFinite(r?.readiness)?r.readiness:null,fatigue:Number.isFinite(r?.fatigue)?r.fatigue:null};});
+    return {start,end,priorStart,priorEnd:offset(start,-1),days,groups,totals:serialize(totals),previous:serialize(priorTotals),sessions,priorSessions,skipped,timeline};
+  }
   // Read-only double-progression heuristic. No calculated weights are applied.
   // Only completed normal working sets, same exercise/mode/unit, distinct dates.
   function progression(sessions,{mode="implement",unit="reps",asOf,recovery=[],min=8,max=12}={}){
@@ -532,6 +585,7 @@
     completed,
     history,
     progression,
+    muscleAnalytics,
     validRepRange,
     repRange,
     validCycle,
