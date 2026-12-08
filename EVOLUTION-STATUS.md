@@ -59,4 +59,6 @@ Previous CI 48073558533 succeeded. Added separate local FNDDS pack, official dat
 
 ## Dual library — imported checkpoint
 
-CI 48076262764 succeeded: FNDDS source downloaded, 5432 source rows, 5413 accepted, 19 rejected (16 name, 1 missing macros, 2 invalid nutrient), four Node tests passed and PWA build completed. Generated pack actually committed at c9377ab (1,387,760 bytes). Combined USDA source IDs: 14,203; not guaranteed unique real-world dishes. Additional 45 exercise cards (321 total); prior IDs preserved, checked unique names/IDs and taxonomy. New integration CI pending. Full Russian translation, Russian brand pack, physical tests and independent technique review not completed.
+CI 48076262764 succeeded: FNDDS source downloaded, 5432 source rows, 5413 accepted, 19 rejected (16 name, 1 missing macros, 2 invalid nutrient), four Node tests passed and PWA build completed. Generated pack actually committed at c9377ab (1,387,760 bytes). Combined USDA source IDs: 14,203; not guaranteed unique real-world dishes. Additional 45 exercise cards (320 total); prior IDs preserved, checked unique names/IDs and taxonomy. New integration CI pending. Full Russian translation, Russian brand pack, physical tests and independent technique review not completed.
+
+Count correction: broad static regex matched a load-mode lookup array; exact row-only count is 68 original + 252 added = 320. Added integration browser test for real FNDDS food code, portion, source snapshot and persistent diary reload. CI pending.

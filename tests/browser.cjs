@@ -416,6 +416,35 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     }finally{await context.close();}
   });
 
+  await t.test("Evolution: imported FNDDS food lookup and diary snapshot",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try{
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+      await click(page,"load-archive");
+      await page.waitForFunction(()=>SytoArchive.current().length===8620&&SytoFoodPacks.ready());
+      const info=await page.evaluate(()=>{
+        const pack=SytoFoodPacks.current();
+        if(pack.length!==5413)throw Error("Expected real imported FNDDS pack");
+        const p=pack.find(x=>/chicken/i.test(x.name)&&/soup/i.test(x.name))||pack[0];
+        return {id:p.id,name:p.name,source:p.source,k:p.k,p:p.p,f:p.f,c:p.c,fib:p.fib};
+      });
+      await page.locator("#foodSearch").fill(info.id);
+      await page.locator('[data-action="cartadd"][data-id="'+info.id+'"]').click();
+      await page.locator("#cartRows input[type=number]").fill("175");
+      await formSubmit(page,"batchForm");await stable(page);
+      const stored=await page.evaluate(()=>({product:S.food[0].product,grams:S.food[0].grams}));
+      assert.equal(stored.grams,175);
+      for(const key of ["id","name","source","k","p","f","c","fib"])assert.equal(stored.product[key],info[key]);
+      await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>S.food[0].product.id),info.id);
+      assert.equal(await page.evaluate(()=>S.food[0].grams),175);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+  });
+
   if (process.env.SYTO_EVOLUTION_ONLY === "1") return;
 
   await t.test("Health import: permission, preview, correction, export and deletion at 320px", async () => {
