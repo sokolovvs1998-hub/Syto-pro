@@ -77,14 +77,39 @@ document.addEventListener("input",event=>{
 
 function bodyCompositionPanel(dates){
   const A=SytoHealthAnalytics,B=SytoBodySport,source=healthSource();
-  const data=dates.map(date=>{const m=source.measure(date)||{},weight=source.weight(date);return {date,values:{weight,fat:m.bodyFat,waist:m.waist,hips:m.hips,chest:m.chest,arm:m.arm,...B.composition(weight,m.bodyFat)}};});
-  const fields=["weight","fat","waist","hips","chest","arm","fatMass","leanMass"];
-  const rows=fields.map(k=>{
-    const m=A.metrics[k],v=B.change(data,k);
-    if(!v.count)return '<div class="entry row between"><span>'+esc(m.label)+'</span><b>—</b></div>';
-    return '<div class="entry"><div class="row between"><b>'+esc(m.label)+'</b><b>'+num(v.last.value,1)+' '+m.unit+'</b></div><p class="muted">'+(v.delta===null?"Одна запись: "+dateLabel(v.last.date):dateLabel(v.first.date)+' — '+dateLabel(v.last.date)+' · изменение '+signed22(v.delta,1)+' '+(k==="fat"?"п. п.":m.unit))+' · '+v.count+' изм.</p></div>';
+  const end=dates.at(-1),days=dates.length;
+  const all=Array.from({length:Math.max(14,days*2+6)},(_,i)=>shift(end,i-Math.max(14,days*2+6)+1));
+  const data=all.map(date=>{const m=source.measure(date)||{};return {date,values:{weight:source.weight(date),fat:m.bodyFat,waist:m.waist,hips:m.hips,chest:m.chest,arm:m.arm}};});
+  const r=B.bodyTrend(data,{end,days,target:source.goal(end)?.weight});
+  if(!r)return "";
+  const fmt=(v,u)=>v===null?"—":num(v,1)+" "+u;
+  const w=r.weekly;
+  const rows=Object.entries(r.metrics).map(([k,v])=>{
+    const m=A.metrics[k],unit=k==="fat"?"п. п.":m.unit;
+    return `<div class="entry"><div class="row between"><b>${esc(m.label)}</b><b>${v.current.last?fmt(v.current.last.value,m.unit):"—"}</b></div>
+      <p class="muted">Последнее измерение: ${v.current.last?dateLabel(v.current.last.date):"—"} · записей: ${v.current.count}</p>
+      <p>Медиана: ${fmt(v.current.median,m.unit)} · ранее: ${fmt(v.previous.median,m.unit)} (${v.previous.count} изм.)${v.delta===null?"":" · "+signed22(v.delta,1)+" "+unit}</p>
+      ${v.measured.delta===null?"":`<p class="muted">От первой до последней записи: ${signed22(v.measured.delta,1)} ${unit}</p>`}</div>`;
   }).join("");
-  return '<details class="card health-analytics-card"><summary>Состав тела и замеры</summary>'+rows+'<p class="notice">Жировая и безжировая масса рассчитаны только из веса и доли жира, записанных в один день. Это приближения: безжировая масса включает воду, кости и органы и не равна мышечной массе. Изменения от первой к последней записи, без подстановки пропусков.</p></details>';
+  const values=r.timeline.flatMap(t=>[t.weight,t.median]).filter(Number.isFinite);
+  let graph='<p class="empty">Нет измерений веса в выбранном периоде.</p>';
+  if(values.length){
+    const lo=Math.min(...values)-.5,hi=Math.max(...values)+.5;
+    const x=i=>44+296*i/Math.max(1,days-1),y=v=>14+80*(hi-v)/(hi-lo);
+    const points=r.timeline.map((t,i)=>t.weight===null?"":`<circle cx="${x(i)}" cy="${y(t.weight)}" r="2" fill="var(--muted)"/>`).join("");
+    const trend=r.timeline.map((t,i)=>t.median===null?"":`${i>0&&r.timeline[i-1].median!==null?`<line x1="${x(i-1)}" y1="${y(r.timeline[i-1].median)}" x2="${x(i)}" y2="${y(t.median)}" stroke="var(--accent)" stroke-width="2"/>`:""}<circle cx="${x(i)}" cy="${y(t.median)}" r="2" fill="var(--accent)"/>`).join("");
+    graph=`<figure class="trend"><svg viewBox="0 0 360 112" role="img" aria-label="Измерения веса и скользящая медиана">${[lo,hi].map(v=>`<line x1="44" x2="340" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="39" y="${y(v)+4}" text-anchor="end">${num(v,1)}</text>`).join("")}${points}${trend}<text x="44" y="109">${dateLabel(r.start)}</text><text x="340" y="109" text-anchor="end">${dateLabel(r.end)}</text></svg><figcaption class="muted">Точки — измерения; акцентная линия — медиана за последние 7 дней.</figcaption></figure>`;
+  }
+  const strength=SytoIntelligence.strengthChanges(S.sport,end).slice(0,8);
+  const strengthRows=strength.map(s=>`<div class="entry"><b>${esc(s.name)} · ${s.reps} повт.</b><p>${num(s.previous,1)} → ${num(s.current,1)} кг · ${signed22(s.delta,1)} кг</p><small class="muted">${esc(Athlete.loadModes[s.mode])} · ${s.previousDays} и ${s.currentDays} дней</small></div>`).join("");
+  return `<section class="card health-analytics-card"><h2>Состав тела и динамика</h2>
+    <p class="muted">${dateLabel(r.start)} — ${dateLabel(r.end)} · сравнение с ${dateLabel(r.priorStart)} — ${dateLabel(r.priorEnd)}</p>
+    <div class="grid"><div class="entry"><small>Тренд веса за 7 дней</small><h3>${fmt(w.current.median,"кг")}</h3><small class="muted">${w.current.count}/7 измерений</small></div><div class="entry"><small>К предыдущим 7 дням</small><h3>${w.delta===null?"—":signed22(w.delta,1)+" кг"}</h3><small class="muted">${w.previous.count}/7 измерений ранее</small></div></div>
+    ${graph}
+    ${r.target.weight!==null?`<div class="entry"><b>Сохранённая цель: ${fmt(r.target.weight,"кг")}</b><p>${r.target.gap===null?"Пока мало измерений для сравнения.":"Разница тренда и цели: "+signed22(r.target.gap,1)+" кг"}</p><small class="muted">Цель на дату окончания периода. Не прогноз срока достижения.</small></div>`:""}
+    <details><summary>Замеры и сравнение периодов</summary>${rows}</details>
+    <details><summary>Силовые результаты за 28 дней</summary><p class="muted">Отдельный период до ${dateLabel(end)}: две половины по 14 дней. Одинаковые упражнение, режим веса и число повторений.</p>${strengthRows||'<p class="empty">Нужно минимум два сопоставимых дня в каждой половине периода.</p>'}<p class="notice">Изменения силы и состава тела не доказывают изменение мышечной массы.</p></details>
+    <p class="notice">Медианы рассчитываются минимум по трём измерениям. Пропуски не заполняются. Жировая и безжировая масса — оценки по весу и доле жира за один день; безжировая масса не равна мышечной. Дневные колебания жидкости и разные методы замера могут влиять на результаты.</p></section>`;
 }
 let selectedStrengthKey="";
 function sportAnalyticsPanel(sessions){
