@@ -1228,9 +1228,11 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     });
     await page.reload();await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
     await page.locator('#nav [data-page="progress"]').click();
-    await page.getByText("Состав тела и замеры",{exact:true}).click();
-    await page.getByText("Безжировая масса (оценка)",{exact:true}).last().waitFor();
-    await page.getByText("72 кг",{exact:true}).waitFor();
+    const body = page.locator("#progress-body");
+    await body.getByRole("heading",{name:"Состав тела и динамика",exact:true}).waitFor();
+    await body.getByText("Замеры и сравнение периодов",{exact:true}).click();
+    const lean = body.locator(".entry").filter({has:page.getByText("Безжировая масса (оценка)",{exact:true})});
+    await lean.getByText("72 кг",{exact:true}).waitFor();
     await page.getByRole("heading",{name:"Спортивная аналитика"}).waitFor();
     await page.locator("#healthMetricB").selectOption("fatMass");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);

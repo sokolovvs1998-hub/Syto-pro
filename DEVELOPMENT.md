@@ -1,6 +1,6 @@
 # Состояние разработки
 
-Текущая работа ведётся на `develop/product-evolution`. Начните с [состояния итерации](EVOLUTION-STATUS.md), [плана продуктового развития](EVOLUTION-ROADMAP.md) и [бэклога](PRODUCT-BACKLOG.md). Ниже сохранена история предыдущих технических этапов.
+Текущая работа ведётся на `develop/nutrition-intelligence` от `bf02bf5`. [Состояние питания](NUTRITION-INTELLIGENCE-STATUS.md). Начните с [состояния итерации](EVOLUTION-STATUS.md), [плана продуктового развития](EVOLUTION-ROADMAP.md) и [бэклога](PRODUCT-BACKLOG.md). Ниже сохранена история предыдущих технических этапов.
 
 **Текущий результат** — 0.9.0 Signature Edition, тестовый кандидат в `develop/v09-signature`. Базовая полностью зелёная точка: `47299696`, [CI 47909214740](https://github.com/sokolovvs1998-hub/Syto-pro/actions/runs/47909214740). Product Quality `655d6522`: [CI 47913253667](https://github.com/sokolovvs1998-hub/Syto-pro/actions/runs/47913253667) подтвердил ядро, Chromium, WebKit и Android, задача iOS отменена. Новый кандидат ожидает собственного CI.
 
