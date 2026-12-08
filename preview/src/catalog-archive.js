@@ -213,5 +213,5 @@
     });
     return request;
   }
-  root.SytoArchive = { load, current: () => products, displayName, localizedEntries: () => [...localized].map(([code,[source,name]])=>({code,source,name})) };
+  root.SytoArchive = { load, current: () => products, searchAliases: name=>terms.filter(([pattern])=>pattern.test(name)).map(([,word])=>word).join(" "), displayName, localizedEntries: () => [...localized].map(([code,[source,name]])=>({code,source,name})) };
 })(globalThis);

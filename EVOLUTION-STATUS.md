@@ -52,3 +52,7 @@ Added 69 distinct exercise variants with stable IDs, original Russian technique 
 ## Athlete catalog — checkpoint 5
 
 Expanded library by 138 curated distinct rows (275 total), added 11 equipment types and 3 primary muscle groups, explicit added/assist/body/implement modes for selected new exercises, functional mobility classification. No history or storage-schema change. Existing 137 exercise IDs retained. Prior CI 48072012779: archive integrity and 15 of 16 unit tests passed; the replacement test incorrectly assumed makeDraft retained completed marks (it intentionally resets them). Fixed fixture by marking a set after draft creation, without weakening replacement assertions. New tests cover specialized equipment and load modes. Targeted CI pending. Technique descriptions are original, not independently expert-reviewed. No native build.
+
+## Food library expansion — checkpoint 6
+
+Previous CI 48073558533 succeeded. Added separate local FNDDS pack, official dated USDA generator, source-code search, auto-loading archive for substantive queries and history filters, unit checks, unknown handling and source SHA-256. Local source download unavailable; checked-in pack starts empty. Dedicated CI downloads and validates the official archive then commits only the generated data to develop/product-evolution by nonforce push. Count only imported rows. Brand pack and complete Russian localization remain open. No native build.

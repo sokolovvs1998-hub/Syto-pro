@@ -5,15 +5,16 @@ const Search = window.SytoSearch;
 let searchState;
 
 function foodSearchState() {
-  const archive = SytoArchive.current();
+  const archive = SytoArchive.current(), packs=SytoFoodPacks.current();
   const asOf=today();
-  if (searchState?.state === S && searchState.archive === archive && searchState.asOf===asOf)
+  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.asOf===asOf)
     return searchState;
-  const catalog = Search.index([...S.custom, ...FOODS, ...archive], category23);
+  const catalog = Search.index([...S.custom, ...FOODS, ...archive,...packs], category23);
   const recent = Search.recentEntries(S.food,asOf);
   searchState = {
     state: S,
     archive,
+    packs,
     asOf,
     catalog,
     recent,
@@ -296,7 +297,7 @@ function filterFood(q) {
           `<div class="entry evo-food-result"><div class="row"><button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]} · ${esc(f.source || "Мой продукт")}</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details></div>`,
       )
       .join("") || '<p class="empty">Нет подходящих продуктов. Попробуйте другое название, сбросьте фильтры или откройте расширенный каталог.</p>';
-  if(!a.length&&foodMode==="all"&&q.trim().length>=3)loadArchiveForForm($("#batchForm"),false);
+  if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
 }
 function renderCart() {
   const r = $("#cartRows");
@@ -362,7 +363,7 @@ function recipeSearch(q) {
           `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span></button>`,
       )
       .join("") || '<p class="empty">Ничего не найдено</p>';
-  if(!matches.length&&q.trim().length>=3)loadArchiveForForm($("#recipeForm"),false);
+  if(q.trim().length>=3)loadArchiveForForm($("#recipeForm"),false);
 }
 function drawRecipe() {
   if (!$("#recipeRows")) return;
@@ -405,20 +406,20 @@ function recipesPanel() {
 const archiveAttempts=new WeakSet();
 function updateArchiveButton(){
   const button=document.querySelector('#batchForm [data-action="load-archive"],#recipeForm [data-action="load-archive"]');
-  if(button&&SytoArchive.current().length){
+  if(button&&SytoArchive.current().length&&SytoFoodPacks.ready()){
     button.disabled=true;
     button.textContent="Расширенный каталог подключён";
-    button.title="Доступно "+num(SytoArchive.current().length)+" архивных позиций. Данные USDA, не российские этикетки.";
+    button.title="Доступно "+num(SytoArchive.current().length+SytoFoodPacks.current().length)+" архивных позиций. Данные USDA, не российские этикетки.";
   }
 }
 async function loadArchiveForForm(form,manual){
-  if(!form||SytoArchive.current().length||(!manual&&archiveAttempts.has(form)))return;
+  if(!form||(SytoArchive.current().length&&SytoFoodPacks.ready())||(!manual&&archiveAttempts.has(form)))return;
   const button=form.querySelector('[data-action="load-archive"]');
   if(!button||button.disabled)return;
   archiveAttempts.add(form);
   button.disabled=true;button.textContent="Загружаем локальный каталог…";
   try{
-    await SytoArchive.load();
+    await Promise.all([SytoArchive.load(),SytoFoodPacks.load()]);
     if(!form.isConnected)return;
     updateArchiveButton();
     if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);

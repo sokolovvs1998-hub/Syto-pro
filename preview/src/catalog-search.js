@@ -54,6 +54,7 @@
   function ranked(catalog, input, options, allowTypo = false) {
     const q = C.normalize(input).slice(0, 120);
     const codeMatch=/^(?:sr28 )?(\d{5})$/.exec(q);
+    const fnddsMatch=/^(?:fndds )?(\d{8})$/.exec(q);
     const tokens = q ? q.split(" ") : [];
     const expanded = tokens.map(variants);
     const favorite = options.favorite || new Set();
@@ -81,7 +82,7 @@
       let score = 0,
         matched = true,
         typoUsed = false;
-      if(codeMatch&&product.sourceId===codeMatch[1]&&product.id==="sr28-"+codeMatch[1])score+=300;
+      if((codeMatch&&product.sourceId===codeMatch[1]&&product.id==="sr28-"+codeMatch[1])||(fnddsMatch&&product.sourceId===fnddsMatch[1]&&product.id==="fndds-"+fnddsMatch[1]))score+=300;
       else for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i],
           words = expanded[i];

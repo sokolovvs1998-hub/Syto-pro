@@ -1,0 +1,42 @@
+name: SYTO official food pack import
+on:
+  push:
+    branches: [develop/product-evolution]
+    paths:
+      - 'scripts/generate-fndds.py'
+      - '.github/workflows/syto-catalog-import.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import-fndds:
+    if: github.ref == 'refs/heads/develop/product-evolution'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate generator
+        run: python3 tests/fndds_generator_test.py
+      - name: Download official dated USDA archive
+        run: |
+          curl --fail --location --retry 3 --max-time 180 --output "$RUNNER_TEMP/fndds.zip" 'https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_json_2024-10-31.zip'
+          python3 scripts/generate-fndds.py "$RUNNER_TEMP/fndds.zip" preview/catalog/fndds.json
+      - name: Validate generated data
+        run: node --test tests/food-packs.test.cjs tests/archive-localization.test.cjs
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-fndds-2021-2023
+          path: preview/catalog/fndds.json
+      - name: Commit only validated generated data to development branch
+        run: |
+          git config user.name "syto-catalog[bot]"
+          git config user.email "syto-catalog[bot]@users.noreply.github.com"
+          git add -- preview/catalog/fndds.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Data: validated USDA FNDDS 2021-2023 offline food pack"
+          git push origin HEAD:refs/heads/develop/product-evolution
