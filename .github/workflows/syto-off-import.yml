@@ -1,7 +1,7 @@
-name: SYTO Russia and CIS regional bulk expansion
+name: SYTO CIS catalog depth import
 on:
   push:
-    branches: [develop/massive-library-expansion]
+    branches: [develop/cis-catalog-depth]
     paths:
       - 'scripts/generate-off-ru.py'
       - '.github/workflows/syto-off-import.yml'
@@ -10,7 +10,7 @@ permissions:
   contents: write
 jobs:
   import-off:
-    if: github.ref == 'refs/heads/develop/massive-library-expansion'
+    if: github.ref == 'refs/heads/develop/cis-catalog-depth'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -35,6 +35,15 @@ jobs:
       - name: Remove bulk source after extraction
         if: always()
         run: rm -f "$RUNNER_TEMP/off-food.parquet"
+      - name: Report actual regional coverage
+        run: |
+          python3 - <<'PY'
+          import json
+          p=json.load(open('preview/catalog/off-ru.json',encoding='utf-8'))
+          print(json.dumps(p['expansion'],ensure_ascii=False,indent=2))
+          assert p['expansion']['added']>0
+          assert len(p['foods'])==p['expansion']['baseline']+p['expansion']['added']
+          PY
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -51,4 +60,4 @@ jobs:
           git add -- preview/catalog/off-ru.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Data: append validated Russia and CIS labels (ODbL)"
-          git push origin HEAD:refs/heads/develop/massive-library-expansion
+          git push origin HEAD:refs/heads/develop/cis-catalog-depth
