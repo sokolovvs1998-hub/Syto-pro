@@ -157,6 +157,8 @@
         (fav ? 8 : 0) +
         Math.min(7, used) +
         (last ? 3 : 0);
+      // Favor known regional sales markets for similarly matching text, never override exact GTIN.
+      if(q&&!barcode&&product.source==="Open Food Facts · ODbL"&&Array.isArray(product.market)&&product.market.length)score+=product.market.includes("en:russia")?16:12;
       if (!q || options.mode === "recent") score += Math.min(30, last / 2);
       if (options.mode === "frequent") score += Math.min(500, used) * 2;
       hits.push({ row, score });
