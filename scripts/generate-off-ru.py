@@ -28,8 +28,10 @@ def convert(p,expanded=False):
  names={x.get("lang"):x.get("text") for x in p.get("product_name") or [] if isinstance(x,dict) and isinstance(x.get("text"),str) and x["text"].strip()}
  localized=any(lang in LOCAL_LANGUAGES for lang in names) or p.get("lang") in LOCAL_LANGUAGES
  # Language is a discovery signal, never evidence of a market. Explicit foreign-only markets are excluded from new expansion.
- if not (countries & regions or (not countries and localized) if expanded else countries & regions or p.get("lang")=="ru"):return None,"region"
- name=names.get("ru") or names.get("main") or names.get(p.get("lang")) or next((names[k] for k in sorted(LOCAL_LANGUAGES) if k in names),None) or names.get("en")
+ eligible=(bool(countries & regions) or (not countries and localized)) if expanded else (bool(countries & regions) or p.get("lang")=="ru")
+ if not eligible:return None,"region"
+ local_name=names.get(p.get("lang")) if p.get("lang") in LOCAL_LANGUAGES else None
+ name=names.get("ru") or local_name or (next((names[k] for k in sorted(LOCAL_LANGUAGES) if k in names),None) if expanded else None) or names.get("main") or names.get(p.get("lang")) or names.get("en")
  if not name or len(name.strip())>105:return None,"name"
  name=name.strip()
  if name.casefold() in PLACEHOLDERS:return None,"name"
