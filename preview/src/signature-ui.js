@@ -1,18 +1,5 @@
 "use strict";
 
-function signatureQuickActions(){
-  const weight = day <= today() ? byDate("weights",day)[0] : null;
-  const r = day <= today() ? recoveryDay(day) : {};
-  const actions=[
-    {label:"План питания",detail:"Меню и покупки",action:"open-planner"},
-    {label:"Штрихкод",detail:"Найти продукт",action:"scan-direct"}
-  ];
-  if(day<=today()){
-    actions.push({label:"Вес",detail:weight?num(weight.kg,1)+" кг":"Нет записи",action:"weight"});
-    if(showWidget("recovery"))actions.push({label:"Восстановление",detail:r.sleep==null?"Сон и состояние":num(r.sleep,1)+" ч сна",action:"athlete-recovery"});
-  }
-  return '<section class="card signature-quick"><h2>Быстрые действия</h2><div class="signature-action-grid">'+actions.map(x=>'<button class="signature-action" data-action="'+x.action+'"><b>'+esc(x.label)+'</b><span>'+esc(x.detail)+'</span></button>').join("")+'</div></section>';
-}
 function signatureProgressIndex(p){
   const sections=[
     ["progress-comparison","Графики","Сопоставить показатели"],

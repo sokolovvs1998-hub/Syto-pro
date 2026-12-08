@@ -35,67 +35,66 @@ function home() {
   const goals = goalsAt(day);
   const calories = actual?.k ?? null;
   const target = goals.k;
-  const water = S.water[day] || 0;
-  const training = daySport(day);
-  const minutes = training.reduce((sum, w) => sum + w.minutes, 0);
   const visibleDate = new Date(day + "T12:00:00").toLocaleDateString("ru-RU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
+    weekday: "long", day: "numeric", month: "long",
   });
+  const grouped = new Map(MEALS.map((meal) => [meal, []]));
+  for (const item of dayFood(day)) grouped.get(item.meal).push(item);
   const statuses = MEALS.map((meal) => {
-    const food = dayFood(day).filter((x) => x.meal === meal);
+    const food = grouped.get(meal) || [];
     const energy = food.length ? E.sum(food).k : null;
     return `<div class="meal-line"><button class="meal-open" data-action="${food.length ? "edit-meal" : "addfood"}" data-meal="${meal}">${meal}</button>
       <span class="muted">${food.length ? (energy === null ? "Калории не указаны" : num(energy) + " ккал") : "Пока пусто"}</span>
       <button class="iconbtn" data-action="addfood" data-meal="${meal}" aria-label="Добавить продукты, ${meal}">${icon("plus")}</button></div>`;
   }).join("");
-  return `<div class="day-heading"><div><p class="eyebrow">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : "Дневник"}</h1></div>${datebar()}</div>
-    <div class="day-grid"><section class="energy-hero">
-      <div class="row between"><h2>Питание</h2><button class="hero-link" data-action="nav" data-page="food">Дневник ${icon("right")}</button></div>
-      <div class="hero-kcal"><strong>${fmt(calories)}</strong><span>ккал записано</span></div>
-      <p class="hero-target">${target ? `Ориентир ${num(target)} ккал${calories === null ? "" : calories <= target ? " · осталось " + num(target - calories) : " · выше на " + num(calories - target)}` : "Ориентир можно настроить в профиле"}</p>
-      ${actual && calories === null ? '<p class="hero-target">Не у всех записей известна калорийность.</p>' : ""}
-      <div class="hero-macros">${[
-        ["p", "Белки"],
-        ["f", "Жиры"],
-        ["c", "Углеводы"],
-      ]
-        .map(([key, label]) => {
-          const entries = actual?.[key] ?? null;
-          const goal = goals[key];
-          return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>${goal ? " / " + num(goal) : ""} г</small></strong>
-          <div class="hero-track" aria-hidden="true"><i style="width:${goal && entries !== null ? Math.min((entries / goal) * 100, 100) : 0}%"></i></div></div>`;
-        })
-        .join("")}</div>
+  const macros = [["p", "Белки"], ["f", "Жиры"], ["c", "Углеводы"]].map(([key, label]) => {
+    const entries = actual?.[key] ?? null;
+    const goal = goals[key];
+    return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>г</small></strong>
+      ${goal ? `<small>Ориентир ${num(goal)} г</small>` : ""}</div>`;
+  }).join("");
+  const energyHint = target && calories !== null
+    ? (calories <= target ? "Осталось " + num(target - calories) : "Выше на " + num(calories - target)) + " ккал"
+    : actual && calories === null ? "Часть калорий не указана" : target ? "Нет записей за день" : "";
+  const progress = target && calories !== null
+    ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, calories)}" aria-label="Доля дневного ориентира калорий"></meter>`
+    : "";
+  return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : "Дневник"}</h1></div>${datebar()}</div>
+    <div class="evo-day-layout">
+    <section class="evo-energy" aria-label="Питание за день">
+      <div class="evo-energy-head"><h2>Питание за день</h2><button class="hero-link" data-action="scan-direct">Штрихкод ${icon("right")}</button></div>
+      <div class="evo-energy-reading"><strong>${fmt(calories)}</strong><span>ккал записано</span></div>
+      <div class="evo-energy-context">
+        ${target ? `<span>Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
+        ${energyHint ? `<span>${energyHint}</span>` : ""}
+      </div>
+      ${progress}
+      <div class="evo-macros">${macros}</div>
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
     </section>
-    ${signatureQuickActions()}
-    <section class="card meal-overview"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
-    ${!S.person.goal ? `<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>` : ""}
-    ${
-      showWidget("water") || showWidget("sport")
-        ? `<div class="day-widgets">
-      ${
-        showWidget("water")
-          ? `<section class="card"><div class="row between"><h2>Вода</h2>${icon("water")}</div><div class="widget-value">${num(water)} <small>мл</small></div>
-        <div class="row"><button class="btn secondary grow" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div></section>`
-          : ""
-      }
-      ${
-        showWidget("sport")
-          ? `<section class="card"><div class="row between"><h2>Тренировки</h2>${icon("sport")}</div><div class="widget-value">${training.length ? num(minutes) : "—"} <small>мин</small></div>
-        <button class="btn secondary full" data-action="addsport">Добавить</button></section>`
-          : ""
-      }
-      </div>`
-        : ""
-    }
+    <section class="card meal-overview evo-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
+    ${dayWorkspace(day)}
+    </div>`;
+}
+
+function dayWorkspace(date) {
+  const training = daySport(date);
+  const weight = date <= today() ? byDate("weights", date)[0] : null;
+  const r = date <= today() ? recoveryDay(date) : {};
+  const minutes = training.reduce((sum, w) => sum + w.minutes, 0);
+  return `<section class="card signature-quick evo-day-tasks"><h2>План и состояние</h2>
+      <div class="evo-task-list">
+        <button class="evo-task" data-action="open-planner"><span>План питания</span><small>Меню и покупки</small>${icon("right")}</button>
+        ${showWidget("sport") ? `<button class="evo-task" data-action="nav" data-page="sport"><span>Тренировки</span><small>${training.length ? num(minutes) + " мин" : "Открыть журнал"}</small>${icon("right")}</button>` : ""}
+        ${date <= today() ? `<button class="evo-task" data-action="weight"><span>Вес</span><small>${weight ? num(weight.kg, 1) + " кг" : "Записать"}</small>${icon("right")}</button>` : ""}
+        ${showWidget("recovery") && date <= today() ? `<button class="evo-task" data-action="athlete-recovery"><span>Восстановление</span><small>${r.sleep == null ? "Сон и состояние" : num(r.sleep, 1) + " ч сна"}</small>${icon("right")}</button>` : ""}
+      </div>
+    </section>
+    ${showWidget("water") ? `<section class="card evo-water"><div><h2>Вода</h2><p class="muted">${num(S.water[date] || 0)} мл</p></div><div class="row"><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div></section>` : ""}
+    ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     ${intelligenceWeekPanel()}
-    ${showWidget("recovery") ? `<section class="card compact row between"><h2>Самочувствие</h2><button class="btn secondary" data-action="checkin22">Записать</button></section>` : ""}
-    ${showWidget("coach") ? `<details class="card coach-panel"><summary>Подбор еды</summary>${coach22()}</details>` : ""}
-    </div>`;
+    ${showWidget("coach") ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
 }
 
 document.addEventListener("submit", async (event) => {
