@@ -289,6 +289,35 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     } finally {await context.close();}
   });
 
+  await t.test("Nutrition Intelligence: new regional OFF label is searchable and loggable offline", async () => {
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try {
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      const barcode="4600338010984";
+      if(platform==="chromium"){
+        await page.waitForFunction(()=>navigator.serviceWorker.controller);
+        await context.setOffline(true);
+      }
+      await click(page,"scan-direct");
+      await page.locator("#scanForm [name=code]").fill(barcode);
+      await page.locator("#scanForm button[type=submit]").click();
+      await page.getByText(/Найден в офлайн-библиотеке Open Food Facts/).waitFor();
+      await click(page,"close");
+      await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+      await page.locator("#foodSearch").fill("пюре из груш фруто няня");
+      const product=page.locator('[data-action="cartadd"][data-id="off-'+barcode.padStart(14,"0")+'"]');
+      await product.click();
+      await formSubmit(page,"batchForm");await stable(page);
+      const saved=await page.evaluate(()=>S.food[0].product);
+      assert.equal(saved.barcode,barcode);
+      assert.equal(saved.source,"Open Food Facts · ODbL");
+      assert.equal(saved.fib,null);
+      assert.deepEqual(errors,[]);
+    } finally {await context.close();}
+  });
+
   await t.test("Nutrition Intelligence: recipe starter, scaling, plan and recurring meal",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     try {
@@ -366,9 +395,11 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       assert.equal(await page.locator("#cartRows input[type=number]").inputValue(), "135");
       assert.equal(await page.evaluate(() => S.food.length), 1);
       await page.locator("#foodSearch").fill("авоокадо");
+      await page.waitForFunction(()=>SytoBrands.usdaReady());
       await page.getByText(/^Возможные совпадения:/).waitFor();
-      await page.locator("#foodList summary").first().click();
-      await page.getByText(/Тире означает/).first().waitFor();
+      const firstResult=page.locator("#foodList details").first();
+      await firstResult.locator("summary").click();
+      await firstResult.getByText(/Тире означает/).waitFor();
       await page.locator("#foodSearch").fill("авокадо");
       await page.getByText(/^Показано продуктов:/).waitFor();
       await formSubmit(page, "batchForm");
