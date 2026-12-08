@@ -219,6 +219,62 @@
   function writable(s) {
     return (s.athlete ??= state(s));
   }
+  // Starter programs are reusable definitions, never automatic prescriptions.
+  // Each import creates independent templates, program and calendar slots.
+  const programPresets=[
+    {id:"full-3",name:"Всё тело · 3 дня",kind:"full",level:"Начальный",equipment:"Тренажёрный зал",weeks:4,days:[0,null,1,null,0,null,null],sessions:[
+      {name:"Всё тело A",rows:[["leg-press",2,10,120],["db-bench",2,10,120],["seated-row",2,10,120],["leg-curl-seated",2,12,90],["plank",2,20,60]]},
+      {name:"Всё тело B",rows:[["db-goblet",2,10,120],["lat-pulldown",2,10,120],["machine-chest",2,10,120],["db-rdl",2,10,120],["dead-bug",2,8,60]]}]},
+    {id:"upper-lower-4",name:"Верх / низ · 4 дня",kind:"upper",level:"Средний",equipment:"Тренажёрный зал",weeks:6,days:[0,1,null,2,3,null,null],sessions:[
+      {name:"Верх A",rows:[["bench-press",3,8,150],["seated-row",3,10,120],["lat-pulldown",2,10,120],["lateral-raise",2,12,90],["pushdown",2,12,90]]},
+      {name:"Низ A",rows:[["back-squat",3,8,150],["rdl",3,8,150],["leg-extension",2,12,90],["calf-standing",2,12,90],["plank",2,30,60]]},
+      {name:"Верх B",rows:[["db-incline",3,10,120],["machine-row",3,10,120],["db-seated-press",2,10,120],["face-pull",2,12,90],["db-curl",2,12,90]]},
+      {name:"Низ B",rows:[["leg-press",3,10,150],["hip-thrust",3,10,120],["leg-curl-seated",2,12,90],["calf-seated",2,12,90],["dead-bug",2,10,60]]}]},
+    {id:"ppl-3",name:"Жим / тяга / ноги · 3 дня",kind:"ppl",level:"Средний",equipment:"Тренажёрный зал",weeks:6,days:[0,null,1,null,2,null,null],sessions:[
+      {name:"Жим",rows:[["bench-press",3,8,150],["db-incline",3,10,120],["db-overhead",2,10,120],["lateral-raise",2,12,90],["pushdown",2,12,90]]},
+      {name:"Тяга",rows:[["lat-pulldown",3,10,120],["barbell-row",3,8,150],["face-pull",2,12,90],["db-curl",2,12,90],["hammer-curl",2,12,90]]},
+      {name:"Ноги",rows:[["back-squat",3,8,150],["rdl",3,8,150],["leg-press",2,10,120],["leg-curl-seated",2,12,90],["calf-standing",2,12,90]]}]},
+    {id:"home-db-3",name:"Дома с гантелями · 3 дня",kind:"home",level:"Начальный / средний",equipment:"Гантели, коврик",weeks:4,days:[0,null,1,null,0,null,null],sessions:[
+      {name:"Дом A",rows:[["db-goblet",2,10,120],["db-floor-press",2,10,120],["db-row",2,10,120],["db-rdl",2,10,120],["dead-bug",2,8,60]]},
+      {name:"Дом B",rows:[["db-reverse-lunge",2,8,120],["db-overhead",2,10,120],["db-row",2,10,120],["glute-bridge",2,12,90],["side-plank",2,20,60]]}]},
+    {id:"home-body-2",name:"Дома без отягощений · 2 дня",kind:"home",level:"Начальный",equipment:"Коврик, устойчивая опора",weeks:4,days:[0,null,null,1,null,null,null],sessions:[
+      {name:"Дом без веса A",rows:[["air-squat",2,10,90],["push-up-knee",2,6,90],["glute-bridge",2,10,90],["bird-dog",2,8,60]]},
+      {name:"Дом без веса B",rows:[["sit-to-stand",2,10,90],["push-up-incline",2,8,90],["body-calf-raise",2,12,90],["dead-bug",2,8,60]]}]},
+    {id:"machines-2",name:"Тренажёры · 2 дня",kind:"full",level:"Начальный",equipment:"Тренажёрный зал",weeks:4,days:[0,null,null,1,null,null,null],sessions:[
+      {name:"Тренажёры A",rows:[["leg-press",2,10,120],["machine-chest",2,10,120],["machine-row",2,10,120],["leg-curl-seated",2,12,90]]},
+      {name:"Тренажёры B",rows:[["leg-press",2,10,120],["lat-pulldown",2,10,120],["machine-overhead",2,10,120],["leg-curl-lying",2,12,90],["calf-seated",2,12,90]]}]}
+  ];
+  function presetPreview(key){
+    const p=programPresets.find(x=>x.id===key);
+    return p?structuredClone(p):null;
+  }
+  function instantiatePreset(key,{start,weeks,makeId,shiftDate}){
+    const p=presetPreview(key);
+    if(!p||typeof makeId!=="function"||typeof shiftDate!=="function"||
+       typeof start!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(start)||
+       !Number.isInteger(weeks)||weeks<1||weeks>52)return null;
+    const catalog=new Map(root.SytoExercises.exercises.map(e=>[e.id,e]));
+    const templates=p.sessions.map(t=>({
+      id:makeId(),name:t.name,exercises:t.rows.map(([key,count,reps,rest])=>{
+        const e=catalog.get(key);
+        if(!e)throw Error("Unknown preset exercise: "+key);
+        const row=exerciseRow(e);
+        row.sets=Array.from({length:count},()=>({...blankSet(),reps,rest}));
+        return row;
+      })
+    }));
+    const program={id:makeId(),name:p.name,kind:p.kind,start,weeks,days:p.days.map(i=>i===null?null:templates[i].id)};
+    const schedule=Array.from({length:weeks*7},(_,offset)=>({id:makeId(),date:shiftDate(start,offset),program:program.id,template:program.days[offset%7],time:""}));
+    return {program,templates,schedule};
+  }
+  function addPreset(data,plan,validDate){
+    if(!plan||!plan.program||!Array.isArray(plan.templates)||!Array.isArray(plan.schedule))return false;
+    const a=state(data);
+    const next={...a,templates:[...a.templates,...plan.templates],programs:[...a.programs,plan.program],schedule:[...a.schedule,...plan.schedule]};
+    if(!validState({athlete:next},validDate))return false;
+    data.athlete=next;return true;
+  }
+
   function rowFromLegacy(e) {
     return {
       ...e,
@@ -380,6 +436,10 @@
     setKinds,
     loadModes,
     planKinds,
+    programPresets:()=>programPresets.map(p=>structuredClone(p)),
+    presetPreview,
+    instantiatePreset,
+    addPreset,
     blankSet,
     exerciseRow,
     validSet,
