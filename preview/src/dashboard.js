@@ -46,7 +46,7 @@ document.addEventListener("click",e=>{
     homeStyleDraft.preset=preset.dataset.homePreset;patchHomeStyle();
   }
   if(color){homeStyleDraft.accent=color.dataset.homeColor;patchHomeStyle();}
-  if(e.target.closest("[data-home-reset]")){homeStyleDraft=homeStyleDefaults();patchHomeStyle();}
+  if(e.target.closest("[data-home-reset]")){Object.assign(homeStyleDraft,homeStyleDefaults());patchHomeStyle();}
 });
 document.addEventListener("input",e=>{
   if(!e.target.closest("#homeStyleForm")||e.target.type!=="range"||!homeStyleDraft)return;
@@ -141,7 +141,7 @@ function adaptiveMetrics(date) {
   const minutes=workouts.reduce((sum,x)=>sum+(Number.isFinite(x.minutes)?x.minutes:0),0);
   const tiles=[];
   if(showWidget("sport")) tiles.push(adaptiveMetric("Тренировки",workouts.length?num(minutes)+" мин":"—",workouts.length?num(workouts.length)+" зан.":"Нет записей","nav",'data-page="sport"'));
-  if(showWidget("water")) tiles.push(adaptiveMetric("Вода",num(S.water[date]||0)+" мл","Отметить воду +250 мл","water",'data-delta="250"'));
+  if(showWidget("water")) tiles.push('<div class="adaptive-water"><div><small>Вода</small><strong>'+num(S.water[date]||0)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div>');
   if(past&&showWidget("recovery"))tiles.push(adaptiveMetric("Сон",r.sleep==null?"—":num(r.sleep,1)+" ч","Записать состояние","athlete-recovery"));
   if(past)tiles.push(adaptiveMetric("Вес",w?num(w.kg,1)+" кг":"—","Записать измерение","weight"));
   return tiles.length?'<div class="adaptive-metric-grid">'+tiles.join("")+'</div>':"";
@@ -157,7 +157,7 @@ function adaptiveFocusPanel(date) {
   const description=train?(training.length?num(training.length)+" записанных занятий":"Тренировки за день не записаны"):(past?(r.sleep==null?"Нет записи сна":"Сон по вашей записи"):"За будущую дату нет наблюдений");
   const detail=train?"Откройте журнал тренировок, чтобы записать занятие или посмотреть историю.":(past?(r.readiness==null?"Готовность не отмечена.":"Самооценка готовности: "+num(r.readiness,1)+"/5."):"Восстановление можно записать за текущую или прошедшую дату.");
   const action=train?'<button class="hero-button full" data-action="nav" data-page="sport">Открыть тренировки</button>':(past?'<button class="hero-button full" data-action="athlete-recovery">Записать самочувствие</button>':"");
-  return '<section class="evo-energy adaptive-summary home-main-hero" aria-label="'+title+'">'+adaptiveBackdrop()+'<div class="evo-energy-head"><h2>'+title+'</h2></div><div class="evo-energy-reading"><strong>'+value+'</strong><span>'+unit+'</span></div><p class="evo-energy-context">'+description+'</p><p class="adaptive-detail">'+detail+'</p>'+action+'</section>';
+  return '<section class="evo-energy adaptive-summary home-main-hero" aria-label="'+title+'">'+adaptiveBackdrop()+'<div class="evo-energy-head"><h2>'+title+'</h2><button class="hero-link" data-home-style aria-label="Настроить фон карточки">'+icon("gear")+'</button></div><div class="evo-energy-reading"><strong>'+value+'</strong><span>'+unit+'</span></div><p class="evo-energy-context">'+description+'</p><p class="adaptive-detail">'+detail+'</p>'+action+'</section>';
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-adaptive-focus]");
@@ -201,7 +201,7 @@ function home() {
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
     ${adaptiveFocus==="fuel"?`<section class="evo-energy home-main-hero" aria-label="Питание за день" style="--adaptive-fill:${target > 0 && calories !== null ? Math.max(0,Math.min(100,calories/target*100)) : 0}%">
-      ${adaptiveBackdrop()}<div class="evo-energy-head"><h2>Питание за день</h2><button class="hero-link" data-home-style aria-label="Настроить фон карточки">${icon("gear")}</button></div>
+      ${adaptiveBackdrop()}<div class="evo-energy-head"><h2>Питание за день</h2><div class="home-hero-actions"><button class="hero-link" data-action="scan-direct">Штрихкод</button><button class="hero-link" data-home-style aria-label="Настроить фон карточки">${icon("gear")}</button></div></div>
       <div class="evo-energy-reading"><strong>${target > 0 && calories !== null ? num(Math.abs(target-calories)) : fmt(calories)}</strong><span>${target > 0 && calories !== null ? (calories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
       <div class="evo-energy-context">
         ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
@@ -230,7 +230,7 @@ function dayWorkspace(date) {
         ${showWidget("recovery") && date <= today() ? `<button class="evo-task" data-action="athlete-recovery"><span>Восстановление</span><small>${r.sleep == null ? "Сон и состояние" : num(r.sleep, 1) + " ч сна"}</small>${icon("right")}</button>` : ""}
       </div>
     </section>
-    ${showWidget("water") ? `<section class="card evo-water"><div><h2>Вода</h2><p class="muted">${num(S.water[date] || 0)} мл</p></div><div class="row"><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div></section>` : ""}
+
     ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     ${intelligenceWeekPanel()}
