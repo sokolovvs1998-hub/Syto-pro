@@ -2,6 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 require("../preview/src/exercise-catalog.js");
 require("../preview/src/athlete.js");
+require("../preview/src/body-sport-analytics.js");
 const C=SytoExercises,A=SytoAthlete;
 test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
  assert.equal(C.exercises.length,320);
@@ -210,4 +211,39 @@ test("recovery intelligence preserves missing values, dated nutrition goals and 
  assert.equal(good.status,"observed");assert.equal(good.signals.length,0);
  assert.equal(A.recoveryAnalytics([],{end:"2026-02-30"}),null);
  assert.equal(A.recoveryAnalytics([],{end:"2026-12-08",days:3}),null);
+});
+
+test("body trends use real measurements, robust weekly median and same-day composition",()=>{
+ const B=SytoBodySport;
+ const rows=[
+  {date:"2026-12-02",values:{weight:80,fat:20,waist:90}},
+  {date:"2026-12-04",values:{weight:79,fat:19,waist:89}},
+  {date:"2026-12-06",values:{weight:95}},
+  {date:"2026-12-08",values:{weight:78,fat:18,waist:88}},
+  {date:"2026-12-07",values:{fat:21}},
+  {date:"2026-11-26",values:{weight:82,fat:22,waist:92}},
+  {date:"2026-11-28",values:{weight:81,fat:21,waist:91}},
+  {date:"2026-12-01",values:{weight:83,fat:20,waist:90}},
+  {date:"2026-12-09",values:{weight:1}},
+  {date:"2026-12-03",values:{weight:0,fat:90,waist:0}}
+ ];
+ const before=JSON.stringify(rows);
+ const r=B.bodyTrend(rows,{end:"2026-12-08",days:7,target:75});
+ assert.equal(r.weekly.current.median,79.5);assert.equal(r.weekly.current.count,4);
+ assert.equal(r.weekly.previous.median,82);assert.equal(r.weekly.delta,-2.5);
+ assert.equal(r.target.gap,4.5);assert.equal(r.metrics.weight.delta,-2.5);
+ assert.equal(r.metrics.fat.current.count,4);assert.equal(r.metrics.fatMass.current.count,3);
+ assert.equal(r.metrics.leanMass.current.count,3);assert.equal(r.metrics.fatMass.current.last.value,14.04);
+ assert.equal(r.metrics.waist.current.median,89);assert.equal(r.metrics.waist.delta,-2);
+ assert.equal(r.timeline.find(t=>t.date==="2026-12-07").weight,null);
+ assert.equal(r.timeline.find(t=>t.date==="2026-12-03").weight,null);
+ assert.equal(JSON.stringify(rows),before);
+ const short=B.bodyTrend(rows,{end:"2026-12-08",days:1});
+ assert.equal(short.weekly.previous.median,82);assert.equal(short.weekly.current.median,79.5);
+ assert.equal(short.metrics.weight.current.median,null);assert.equal(short.target.gap,null);
+ const empty=B.bodyTrend([],{end:"2026-12-08",days:365});
+ assert.equal(empty.timeline.length,365);assert.equal(empty.weekly.current.median,null);
+ assert.equal(empty.metrics.leanMass.current.count,0);
+ assert.equal(B.bodyTrend(rows,{end:"2026-02-30"}),null);
+ assert.equal(B.bodyTrend(rows,{end:"2026-12-08",days:367}),null);
 });
