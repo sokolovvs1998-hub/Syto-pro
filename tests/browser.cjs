@@ -995,6 +995,31 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   });
 
 
+  await t.test("Adaptive Performance: real context, theme and mobile layout",async()=>{
+    for(const width of [320,390,430]){
+      const context=await browser.newContext({viewport:{width,height:844},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+      const p=await context.newPage(),errors=[];
+      p.on("pageerror",e=>errors.push(String(e)));
+      await start(p,url);
+      assert.equal(await p.locator('[data-adaptive-focus="fuel"]').getAttribute("aria-pressed"),"true");
+      assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim().toUpperCase()),"#0F1B20");
+      for(const [focus,title] of [["train","Нагрузка за день"],["recover","Восстановление"]]){
+        await p.locator('[data-adaptive-focus="'+focus+'"]').click();
+        assert.equal(await p.locator('[data-adaptive-focus="'+focus+'"]').getAttribute("aria-pressed"),"true");
+        await p.locator('.adaptive-summary').getByRole("heading",{name:title,exact:true}).waitFor();
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      }
+      await p.locator('[data-adaptive-focus="fuel"]').click();
+      assert.equal(await p.locator('.adaptive-summary').count(),0);
+      assert.equal(await p.locator('.adaptive-metric-grid').count(),1);
+      await screen(p,"adaptive-home-"+width);
+      await p.getByRole("button",{name:"Записать еду",exact:true}).click();
+      await p.locator("#batchForm").waitFor();
+      assert.deepEqual(errors,[]);
+      await context.close();
+    }
+  });
+
   await t.test("Signature Design: explicit themes override OS and essential contrast holds",async()=>{
     for(const [width,os,theme] of [[320,"dark","light"],[390,"light","dark"],[430,"light","system"]]){
       const context=await browser.newContext({viewport:{width,height:844},colorScheme:os,locale:"ru-RU",timezoneId:"Europe/Moscow"});
