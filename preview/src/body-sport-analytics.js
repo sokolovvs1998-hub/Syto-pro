@@ -21,9 +21,10 @@
     const offset=(d,k)=>new Date(Date.parse(d+"T00:00:00Z")+k*86400000).toISOString().slice(0,10);
     const start=offset(end,1-days),priorStart=offset(start,-days),priorEnd=offset(start,-1);
     const fields={weight:[15,500],fat:[3,70],waist:[10,300],hips:[10,300],chest:[10,300],arm:[10,300]};
+    const earliest=[offset(priorStart,-6),offset(end,-13)].sort()[0];
     const map=new Map();
     for(const row of rows||[]){
-      if(!validDate(row?.date)||row.date>end||row.date<offset(priorStart,-6))continue;
+      if(!validDate(row?.date)||row.date>end||row.date<earliest)continue;
       const values=Object.fromEntries(Object.entries(fields).map(([k,[lo,hi]])=>[k,n(row.values?.[k],lo,hi)?row.values[k]:null]));
       Object.assign(values,composition(values.weight,values.fat));
       map.set(row.date,{date:row.date,values});
