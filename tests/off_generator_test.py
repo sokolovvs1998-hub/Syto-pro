@@ -25,5 +25,15 @@ class TestOFF(unittest.TestCase):
   row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[3],"");self.assertEqual(row[2],"Йогурт")
   f["categories_tags"]=[];self.assertEqual(off.convert(f,True)[1],"brand")
   f["categories_tags"]=["en:yogurts"];f["countries_tags"]=[];f["lang"]="ru";self.assertEqual(off.convert(f,True)[1],"brand")
-  f["countries_tags"]=["en:russia"];f["product_name"]=[{"lang":"ru","text":"продукт"}];self.assertEqual(off.convert(f,True)[1],"brand")
+  f["countries_tags"]=["en:russia"];f["product_name"]=[{"lang":"ru","text":"продукт"}];self.assertEqual(off.convert(f,True)[1],"name")
+ def test_regional_discovery_without_market_claim(self):
+  f=self.fixture();f["countries_tags"]=[];f["lang"]="en";f["product_name"]=[{"lang":"kk","text":"Айран"},{"lang":"en","text":"Ayran"}]
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[7],[])
+  f["countries_tags"]=["en:france"];self.assertEqual(off.convert(f,True)[1],"region")
+  f["countries_tags"]=[];f["brands"]="";self.assertEqual(off.convert(f,True)[1],"brand")
+ def test_descriptive_brandless_explicit_market(self):
+  f=self.fixture();f["brands"]="";f["product_name"]=[{"lang":"ru","text":"Творог мягкий"}]
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[3],"");self.assertEqual(row[7],["en:russia"])
+  f["product_name"]=[{"lang":"ru","text":"без названия"}];self.assertEqual(off.convert(f,True)[1],"name")
+  f["product_name"]=[{"lang":"ru","text":"Творог мягкий"}];f["nutrition_data_per"]="serving";self.assertEqual(off.convert(f,True)[1],"basis")
 if __name__=="__main__":unittest.main()
