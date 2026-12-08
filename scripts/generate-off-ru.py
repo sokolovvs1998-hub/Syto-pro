@@ -37,11 +37,29 @@ def convert(p,expanded=False):
  basis=p.get("nutrition_data_per")
  volume=str(p.get("product_quantity_unit") or "").lower() in {"ml","cl","dl","l","fl oz"}
  categories=p.get("categories_tags") or []
- if basis not in {"100g","100ml"} or (basis=="100g" and (volume or "en:beverages" in categories)):return None,"basis"
- fields={n["name"]:n.get("100g") for n in p.get("nutriments") or [] if isinstance(n,dict) and isinstance(n.get("name"),str)}
+ # For a serving label require an explicitly mass-denominated serving and
+ # check the source's normalized per-100g values against the serving values.
+ # No density assumption, no missing macro imputation, no volume conversion.
+ serving_mass=None
+ if expanded and basis=="serving" and countries & regions and not volume and "en:beverages" not in categories:
+  match=re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:g|г|грамм(?:а|ов)?)\s*",str(p.get("serving_size") or ""),re.I)
+  try: declared=float(p.get("serving_quantity"))
+  except (TypeError,ValueError):declared=0
+  if match:
+   mass=float(match.group(1).replace(",","."))
+   if 1<=mass<=1000 and math.isfinite(declared) and abs(mass-declared)<=0.001:serving_mass=mass
+ if (basis not in {"100g","100ml"} and serving_mass is None) or (basis=="100g" and (volume or "en:beverages" in categories)):return None,"basis"
+ fields={n["name"]:n for n in p.get("nutriments") or [] if isinstance(n,dict) and isinstance(n.get("name"),str)}
  def value(key,maxval):
-  v=fields.get(key)
-  return v if type(v) in (float,int) and math.isfinite(v) and 0<=v<=maxval else None
+  field=fields.get(key,{})
+  v=field.get("100g")
+  if type(v) not in (float,int) or not math.isfinite(v) or not 0<=v<=maxval:return None
+  if serving_mass is not None:
+   s=field.get("serving")
+   if type(s) not in (float,int) or not math.isfinite(s) or s<0:return None
+   expected=s*100/serving_mass
+   if abs(expected-v)>max(0.05,abs(v)*0.02):return None
+  return v
  k=value("energy-kcal",1000); proteins=value("proteins",100); fat=value("fat",100); carbs=value("carbohydrates",100)
  if None in [k,proteins,fat,carbs]:return None,"macros"
  if proteins+fat+carbs>105:return None,"mass-balance"
@@ -69,7 +87,7 @@ def generate(output,local=None,expanded=False,revision=REVISION):
  src=str(local) if local else source
  # Project only needed columns and filter before bringing rows into Python.
  query="""SELECT code, product_name, brands, categories_tags, countries_tags, lang,
-  nutrition_data_per, product_quantity_unit, nutriments, obsolete, no_nutrition_data,
+  nutrition_data_per, product_quantity_unit, serving_size, serving_quantity, nutriments, obsolete, no_nutrition_data,
   data_quality_errors_tags, last_modified_t, popularity_key
   FROM read_parquet(?)
   WHERE (list_has_any(countries_tags, ?) OR lang='ru')
