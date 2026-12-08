@@ -396,6 +396,55 @@
           : null,
     };
   }
+  // Read-only double-progression heuristic. No calculated weights are applied.
+  // Only completed normal working sets, same exercise/mode/unit, distinct dates.
+  function progression(sessions,{mode="implement",unit="reps",asOf,recovery=[],min=8,max=12}={}){
+    const answer=(status,title,reason,extra={})=>({status,title,reason,...extra});
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf||"")||!Number.isFinite(Date.parse(asOf))||
+       !Object.hasOwn(loadModes,mode)||!["reps","seconds"].includes(unit)||
+       !Number.isInteger(min)||!Number.isInteger(max)||min<1||max<min||max>1000)
+      return answer("insufficient","Недостаточно данных","Не задан корректный период или диапазон повторений.");
+    const days=new Map();
+    for(const row of sessions){
+      if(!row.date||row.date>asOf||!Array.isArray(row.sets))continue;
+      const sets=row.sets.filter(s=>s.done===true&&s.kind==="work"&&validSet(s));
+      if(!sets.length)continue;
+      if(!days.has(row.date))days.set(row.date,[]);
+      days.get(row.date).push(...sets);
+    }
+    const dates=[...days.keys()].sort().reverse();
+    const result=(status,title,reason,extra={})=>answer(status,title,reason,{dates:dates.length,lastDate:dates[0]||null,min,max,...extra});
+    if(!dates.length)return result("insufficient","Нет рабочих подходов","Отметьте выполненные рабочие подходы. Разминка, отказные и дроп-сеты не участвуют в расчёте.");
+    const age=(d)=>(Date.parse(asOf)-Date.parse(d))/86400000;
+    const latest=days.get(dates[0]);
+    const recentRecovery=recovery.filter(r=>r.date<=asOf&&age(r.date)>=0&&age(r.date)<=2).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    const hard=s=>(s.rir!=null&&s.rir<=1)||(s.rpe!=null&&s.rpe>=9);
+    const easy=s=>(s.rir!=null||s.rpe!=null)&&(s.rir==null||s.rir>=2)&&(s.rpe==null||s.rpe<=8);
+    if(recentRecovery&&((recentRecovery.readiness!=null&&recentRecovery.readiness<=2)||(recentRecovery.fatigue!=null&&recentRecovery.fatigue>=4)||(recentRecovery.soreness!=null&&recentRecovery.soreness>=4)||(recentRecovery.sleep!=null&&recentRecovery.sleep<6)))
+      return result("recovery","Сначала восстановление","Свежая запись о сне, усталости, болезненности или готовности указывает на осторожность. Не повышайте нагрузку по этому расчёту.");
+    if(age(dates[0])>21)return result("stale","Возвращайтесь постепенно","Последняя сопоставимая тренировка была более 21 дня назад. Проверьте актуальную нагрузку.");
+    if(latest.some(hard))return result("hold","Не повышать нагрузку","В последней тренировке отмечены RIR 0–1 или RPE 9–10. Сохраните или уменьшите нагрузку по самочувствию.");
+    if(dates.length<2)return result("insufficient","Нужна ещё тренировка","Для рекомендации нужны рабочие подходы как минимум за две разные даты.");
+    const previous=days.get(dates[1]);
+    const sameLoad=sets=>mode==="body"||sets.every(s=>s.load===latest[0].load);
+    const comparable=sets=>sets.length===latest.length&&sameLoad(sets);
+    if(!comparable(latest)||!comparable(previous)||age(dates[1])>21)
+      return result("hold","Сравнение пока ограничено","Число подходов, вес или давность отличаются. Не увеличивайте нагрузку автоматически.");
+    if(![...latest,...previous].every(easy))
+      return result("effort","Уточните усилие","Запишите RIR или RPE в каждом рабочем подходе двух сопоставимых тренировок. Без этого повышение не предлагается.");
+    const total=sets=>sets.reduce((n,s)=>n+s.reps,0);
+    const lastFour=dates.slice(0,4).map(d=>days.get(d));
+    const stalled=lastFour.length===4&&age(dates[3])<=42&&lastFour.every(comparable)&&lastFour.every(s=>total(s)===total(latest));
+    if(unit==="seconds"||mode==="assist")
+      return result(stalled?"review":"hold",stalled?"Проверьте прогресс":"Сохраните текущую нагрузку","Для удержаний по времени и тренажёров с противовесом автоматическая рекомендация по весу не рассчитывается.");
+    if(total(latest)<total(previous))return result("hold","Результат снизился","При одинаковом числе подходов и весе выполнено меньше повторений. Проверьте отдых и технику.");
+    if(latest.every(s=>s.reps>=max)&&previous.every(s=>s.reps>=max)&&mode!=="body"&&latest[0].load>0)
+      return result("load","Можно рассмотреть малый шаг веса","Две тренировки достигли верхней границы повторений с запасом. Если техника стабильна и самочувствие хорошее, рассмотрите минимальный доступный шаг (не более 5%); иначе оставьте вес.",{load:latest[0].load,sets:latest.length});
+    if(stalled)return result("review","Четыре одинаковых результата","При одинаковом весе и числе подходов сумма повторений не изменилась за четыре даты. Это не диагноз застоя: проверьте технику, восстановление и цель цикла.");
+    if(latest.every(s=>s.reps>=min)&&latest.some(s=>s.reps<max))
+      return result("reps","Можно добавить одно повторение","При сохранении техники и запаса попробуйте добавить одно повторение к одному рабочему подходу, не меняя вес.",{load:mode==="body"?null:latest[0].load,sets:latest.length});
+    return result("hold","Сохраните текущий вариант","Продолжайте посильную нагрузку. Диапазон повторений является ориентиром, не обязательной нормой.");
+  }
   // Controls deliberately leave workout pause state and elapsed time untouched.
   function adjustRest(draft, seconds, now) {
     if (!n(now,0,8.64e15) || !Number.isInteger(seconds) || seconds<0 || seconds>3600 || draft.restUntil===null) return false;
@@ -456,6 +505,7 @@
     toggleSet,
     completed,
     history,
+    progression,
     stats,
   };
 })(globalThis);
