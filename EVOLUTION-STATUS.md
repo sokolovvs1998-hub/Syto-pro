@@ -66,3 +66,7 @@ Count correction: broad static regex matched a load-mode lookup array; exact row
 ## Large exercise reference pack
 
 CI 48076915102 passed previous integration. Imported actual 880 source records from pinned Free Exercise DB 1932bd844ae839ec2d9bcdc95be43f49636ee0d4, copied license, separate selectable source filter, English originals and Russian search aliases, 614 classified strength/rep records eligible for workout selection, other rows reference-only. 320 curated cards remain unchanged. No claim of cross-source unique exercises. New tests pending. No images or expert review.
+
+## Large branded food library
+
+Added separate licensed OFF regional pack parser, exact barcode lookup before existing remote fallback, integration into food/recipe search, pinned official Parquet extraction workflow, quality/GTIN/macro/unit validation and provenance. Limit 100k rows; actual count unknown until CI completes. OFF pack initially empty. No claim of Russian retail availability or independent label review. Dataset import CI and combined targeted CI pending; no mobile builds.

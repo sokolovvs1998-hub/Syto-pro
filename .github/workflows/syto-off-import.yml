@@ -1,0 +1,44 @@
+name: SYTO Open Food Facts regional bulk import
+on:
+  push:
+    branches: [develop/product-evolution]
+    paths:
+      - 'scripts/generate-off-ru.py'
+      - '.github/workflows/syto-off-import.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import-off:
+    if: github.ref == 'refs/heads/develop/product-evolution'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install duckdb==1.4.3
+      - run: python3 tests/off_generator_test.py
+      - name: Extract regional products from pinned official bulk dataset
+        run: python3 scripts/generate-off-ru.py preview/catalog/off-ru.json
+      - run: node --test tests/brand-pack.test.cjs
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-off-regional-odbl
+          path: |
+            preview/catalog/off-ru.json
+            preview/catalog/OPEN-FOOD-FACTS-LICENSE.md
+      - name: Commit only validated database file
+        run: |
+          git config user.name "syto-catalog[bot]"
+          git config user.email "syto-catalog[bot]@users.noreply.github.com"
+          git add -- preview/catalog/off-ru.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Data: validated Open Food Facts regional offline pack (ODbL)"
+          git push origin HEAD:refs/heads/develop/product-evolution
