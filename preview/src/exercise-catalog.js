@@ -21,6 +21,8 @@
     battlerope: "Тренировочный канат",
     sled: "Тренировочные сани",
     sandbag: "Мешок с наполнителем",
+    foamroll: "Массажный ролик",
+    other: "Другое оборудование",
   };
   const muscles = {
     chest: "Грудь",
@@ -36,6 +38,8 @@
     forearms: "Предплечья",
     adductors: "Приводящие мышцы бедра",
     shin: "Передняя поверхность голени",
+    neck: "Шея",
+    other: "Не классифицировано",
   };
   // Stable IDs and original Russian descriptions. The movement key links possible substitutes.
   const rows = [
@@ -1011,6 +1015,7 @@
             : "implement"),
     }),
   );
+  const reference=globalThis.SytoExerciseReferenceRows||[];
   function related(exercise,{gear="",custom=[]}={}) {
     if(!exercise||!exercise.movement||exercise.movement==="custom")return [];
     return [...exercises,...custom].filter(other=>
@@ -1026,7 +1031,7 @@
   }
   function search(
     query,
-    { gear = "", primary = "", custom = [], favorites = null } = {},
+    { gear = "", primary = "", custom = [], favorites = null, source = "all" } = {},
   ) {
     const words = query
       .toLowerCase()
@@ -1034,7 +1039,8 @@
       .trim()
       .split(/\s+/)
       .filter(Boolean);
-    return [...exercises, ...custom].filter((e) => {
+    const pool=source==="reference"?reference:source==="curated"?[...exercises,...custom]:[...exercises,...custom,...reference.filter(e=>e.eligible)];
+    return pool.filter((e) => {
       if (
         (gear && e.gear !== gear) ||
         (primary && e.primary !== primary) ||
@@ -1048,5 +1054,5 @@
       return words.every((word) => name.includes(word));
     });
   }
-  root.SytoExercises = { exercises, equipment, muscles, related, search };
+  root.SytoExercises = { exercises, reference, equipment, muscles, related, search };
 })(globalThis);

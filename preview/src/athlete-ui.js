@@ -187,6 +187,8 @@ function showExerciseBrowser(context = "browse", index = -1) {
     index >= 0 ? "Замена упражнения" : "Библиотека упражнений",
     `
     <label>Поиск упражнения<input id="athlete-search" type="search" placeholder="Например, жим лёжа"></label>
+    <label>Библиотека<select id="athlete-source"><option value="curated">СЫТО PRO · русские описания</option><option value="reference">Free Exercise DB · английский справочник</option></select></label>
+    <p class="muted">Внешний справочник содержит варианты, которые могут совпадать с основной базой. Часть карточек доступна только для просмотра.</p>
     <div class="grid"><label>Оборудование<select id="athlete-gear">${athleteOptions({ "": "Всё", ...Exercises.equipment }, "")}</select></label>
     <label>Основные мышцы<select id="athlete-muscle">${athleteOptions({ "": "Все", ...Exercises.muscles }, "")}</select></label></div>
     <div class="row wrap"><label class="row"><input type="checkbox" id="athlete-favorites" style="width:auto">Избранное</label>${index >= 0 ? '<label class="row"><input type="checkbox" id="athlete-related" style="width:auto" checked>Похожие движения</label>' : ""}<button class="btn plain" data-action="athlete-custom">Своё упражнение</button></div>
@@ -202,6 +204,7 @@ function drawExerciseBrowser() {
     all = Exercises.search("", { custom: a.custom });
   let hits = Exercises.search($("#athlete-search").value, {
     custom: a.custom,
+    source: $("#athlete-source").value,
     gear: $("#athlete-gear").value,
     primary: $("#athlete-muscle").value,
     favorites: $("#athlete-favorites").checked ? a.favorites : null,
@@ -224,13 +227,13 @@ function drawExerciseBrowser() {
         const uses=useCounts.get(e.id)||0;
         return `<div class="entry"><div class="row between"><b>${esc(e.name)}</b><button class="iconbtn" data-action="athlete-star" data-id="${esc(e.id)}" aria-label="Избранное: ${esc(e.name)}" aria-pressed="${a.favorites.includes(e.id)}">${a.favorites.includes(e.id) ? "★" : "☆"}</button></div>
     <p class="muted">${Exercises.muscles[e.primary]} · ${Exercises.equipment[e.gear]} · ${e.unit==="seconds"?"Секунды":"Повторы"}${uses ? " · занятий: " + uses : ""}</p>${old&&e.loadMode!==old.loadMode?'<p class="notice">Другой способ учёта нагрузки. Вес нужно задать заново.</p>':""}
-    <details><summary>Техника и варианты</summary><p>${esc(e.technique || "Своё упражнение")}</p><p class="muted">${Exercises.related(
+    ${e.reference?`<p class="muted">${esc(e.source)} · ${esc(e.level||"")} · оригинал на английском</p>`:""}<details><summary>Техника и варианты</summary><p>${esc(e.technique || "Своё упражнение")}</p><p class="muted">${Exercises.related(
       e,
     )
       .slice(0, 4)
       .map((x) => esc(x.name))
       .join(" · ")}</p></details>
-    <button class="btn secondary" data-action="${liveReturn === "workout" ? "athlete-pick" : "athlete-ex-history"}" data-id="${esc(e.id)}">${liveReturn === "workout" ? "Выбрать" : "История упражнения"}</button></div>`;
+    ${e.reference&&!e.eligible?'<p class="notice">Справочная карточка: способ учёта нагрузки пока не определён.</p>':`<button class="btn secondary" data-action="${liveReturn === "workout" ? "athlete-pick" : "athlete-ex-history"}" data-id="${esc(e.id)}">${liveReturn === "workout" ? "Выбрать" : "История упражнения"}</button>`}</div>`;
       })
       .join("") || '<p class="empty">Упражнения не найдены.</p>';
   if (hits.length > exerciseOffset + 25)
@@ -638,3 +641,5 @@ function athletePerformanceText(w) {
   if (d.rpe != null) parts.push("RPE " + d.rpe);
   return parts.length ? " · " + parts.join(" · ") : "";
 }
+
+document.addEventListener("change",e=>{if(e.target.id==="athlete-source"){exerciseOffset=0;if($("#athlete-related"))$("#athlete-related").checked=false;drawExerciseBrowser();}});

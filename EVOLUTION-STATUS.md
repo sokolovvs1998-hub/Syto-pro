@@ -62,3 +62,7 @@ Previous CI 48073558533 succeeded. Added separate local FNDDS pack, official dat
 CI 48076262764 succeeded: FNDDS source downloaded, 5432 source rows, 5413 accepted, 19 rejected (16 name, 1 missing macros, 2 invalid nutrient), four Node tests passed and PWA build completed. Generated pack actually committed at c9377ab (1,387,760 bytes). Combined USDA source IDs: 14,203; not guaranteed unique real-world dishes. Additional 45 exercise cards (320 total); prior IDs preserved, checked unique names/IDs and taxonomy. New integration CI pending. Full Russian translation, Russian brand pack, physical tests and independent technique review not completed.
 
 Count correction: broad static regex matched a load-mode lookup array; exact row-only count is 68 original + 252 added = 320. Added integration browser test for real FNDDS food code, portion, source snapshot and persistent diary reload. CI pending.
+
+## Large exercise reference pack
+
+CI 48076915102 passed previous integration. Imported actual 880 source records from pinned Free Exercise DB 1932bd844ae839ec2d9bcdc95be43f49636ee0d4, copied license, separate selectable source filter, English originals and Russian search aliases, 614 classified strength/rep records eligible for workout selection, other rows reference-only. 320 curated cards remain unchanged. No claim of cross-source unique exercises. New tests pending. No images or expert review.
