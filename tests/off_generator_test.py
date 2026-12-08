@@ -36,4 +36,13 @@ class TestOFF(unittest.TestCase):
   row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[3],"");self.assertEqual(row[7],["en:russia"])
   f["product_name"]=[{"lang":"ru","text":"без названия"}];self.assertEqual(off.convert(f,True)[1],"name")
   f["product_name"]=[{"lang":"ru","text":"Творог мягкий"}];f["nutrition_data_per"]="serving";self.assertEqual(off.convert(f,True)[1],"basis")
+ def test_recover_weight_based_normalized_data(self):
+  f=self.fixture();f["nutrition_data_per"]=None
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[4],"g")
+  f["product_quantity_unit"]="ml";self.assertEqual(off.convert(f,True)[1],"basis")
+  f["product_quantity_unit"]="g";f["nutrition_data_per"]="serving";f["serving_size"]="50 g";f["serving_quantity"]="50"
+  for n in f["nutriments"]:n["serving"]=n["100g"]/2
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[5],[80,4,2,11,None])
+  f["nutriments"][0]["serving"]=999;self.assertEqual(off.convert(f,True)[1],"basis")
+  f["serving_size"]="50 ml";self.assertEqual(off.convert(f,True)[1],"basis")
 if __name__=="__main__":unittest.main()
