@@ -145,3 +145,16 @@ test("international extension adds distinct GTINs without rewriting base labels"
  assert.equal(expansionCount,extra.count);
  assert.equal(keys.size,pack.foods.length+base.count+extra.count);
 });
+
+test("regional brand aliases reach actual local catalog labels without altering nutrients",()=>{
+ const rows=SytoBrands.parse(pack),index=SytoSearch.index(rows,p=>p.category23);
+ for(const [query,brand] of [["samokat","самокат"],["savushkin","савушкин"],["bombbar","bombbar"],["makfa","makfa"],["magnit","магнит"],["azbuka vkusa","азбука вкуса"],["perekrestok","перекресток"]]){
+   const result=SytoSearch.search(index,query,{limit:200});
+   assert.ok(result.some(p=>SytoCatalog.normalize(p.brand)===brand),query);
+ }
+ assert.ok(SytoBrands.brandAliases("Зелёная Линия").includes("zelenaya liniya"));
+ assert.ok(!SytoBrands.brandAliases("Лавка").includes("yandex"));
+ assert.ok(!SytoBrands.brandAliases("ВВ").includes("vkusvill"));
+ const original=new Map(pack.foods.map(row=>[row[0],row]));
+ for(const p of rows){const row=original.get(p.id.slice(4));assert.deepEqual([p.k,p.p,p.f,p.c,p.fib],row[5]);assert.equal(p.brand,row[3]);}
+});
