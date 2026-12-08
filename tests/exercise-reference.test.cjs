@@ -3,7 +3,7 @@ require("../preview/src/exercise-reference-data.js");require("../preview/src/exe
 test("reference catalog is separate and only classified rows selectable",()=>{
  const E=SytoExercises;
  assert.equal(E.exercises.length,437);assert.equal(E.reference.length,880);
- assert.equal(new Set([...E.exercises,...E.reference].map(x=>x.id)).size,1293);
+ assert.equal(new Set([...E.exercises,...E.reference].map(x=>x.id)).size,1317);
  assert.equal(E.search("",{source:"curated"}).length,437);
  assert.equal(E.search("",{source:"reference"}).length,880);
  assert.ok(E.search("жим",{source:"reference"}).length>0);
