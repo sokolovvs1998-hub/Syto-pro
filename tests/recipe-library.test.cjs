@@ -4,11 +4,11 @@ require("../preview/src/catalog-archive.js");
 const source=fs.readFileSync(require.resolve("../preview/src/food-ui.js"),"utf8");
 const start=source.indexOf("const recipeStarters=["),end=source.indexOf("function recipeStarterGroups(",start);
 const starters=vm.runInNewContext(source.slice(start,end)+"\nrecipeStarters");
-test("all 185 recipe starters use available ingredients with Russian labels",()=>{
+test("all 206 recipe starters use available ingredients with Russian labels",()=>{
  const archive=JSON.parse(require("node:zlib").gunzipSync(fs.readFileSync("preview/catalog/sr28.json.gz")));
  const catalog=new Map(archive.foods.map(([id,name])=>[id,SytoArchive.displayName(id,name)]));
  for(const [id,name] of SytoCatalogRows)catalog.set(id,name);
- assert.equal(starters.length,185);
+ assert.equal(starters.length,206);
  assert.equal(new Set(starters.map(r=>r.name)).size,starters.length);
  assert.equal(new Set(starters.map(r=>r.group)).size,8);
  for(const r of starters){
