@@ -13,4 +13,8 @@ class TestOFF(unittest.TestCase):
   f=self.fixture();f["product_quantity_unit"]="ml";self.assertEqual(off.convert(f)[1],"basis")
   f=self.fixture();f["nutriments"].pop(0);self.assertEqual(off.convert(f)[1],"macros")
   f=self.fixture();f["data_quality_errors_tags"]=["invalid"];self.assertEqual(off.convert(f)[1],"source-quality")
+ def test_source_category_tags(self):
+  f=self.fixture();f["categories_tags"]=["en:yogurts","en:dairies","en:yogurts",None,"x"*201]
+  row,reason=off.convert(f);self.assertIsNone(reason)
+  self.assertEqual(row[8],["en:dairies","en:yogurts"])
 if __name__=="__main__":unittest.main()
