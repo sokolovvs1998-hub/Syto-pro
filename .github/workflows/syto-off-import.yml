@@ -1,7 +1,7 @@
-name: SYTO Open Food Facts regional bulk import
+name: SYTO Russia and CIS regional bulk expansion
 on:
   push:
-    branches: [develop/product-evolution]
+    branches: [develop/regional-expansion]
     paths:
       - 'scripts/generate-off-ru.py'
       - '.github/workflows/syto-off-import.yml'
@@ -10,7 +10,7 @@ permissions:
   contents: write
 jobs:
   import-off:
-    if: github.ref == 'refs/heads/develop/product-evolution'
+    if: github.ref == 'refs/heads/develop/regional-expansion'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -31,11 +31,11 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 3600 --output "$RUNNER_TEMP/off-food.parquet" "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/${OFF_REVISION}/food.parquet"
           ls -lh "$RUNNER_TEMP/off-food.parquet"
       - name: Extract regional products from local pinned dataset
-        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet"
+        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional
       - name: Remove bulk source after extraction
         if: always()
         run: rm -f "$RUNNER_TEMP/off-food.parquet"
-      - run: node --test tests/brand-pack.test.cjs
+      - run: node --test tests/brand-pack.test.cjs tests/athlete-evolution.test.cjs tests/exercise-reference.test.cjs
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
@@ -50,5 +50,5 @@ jobs:
           git config user.email "syto-catalog[bot]@users.noreply.github.com"
           git add -- preview/catalog/off-ru.json
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Data: validated Open Food Facts regional offline pack (ODbL)"
-          git push origin HEAD:refs/heads/develop/product-evolution
+          git commit -m "Data: append validated Russia and CIS labels (ODbL)"
+          git push origin HEAD:refs/heads/develop/regional-expansion
