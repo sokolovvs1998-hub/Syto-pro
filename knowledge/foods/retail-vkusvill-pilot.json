@@ -3,8 +3,8 @@
   "source": "ВкусВилл, публичные карточки товаров",
   "retrievedAt": "2026-12-08",
   "status": "small factual research sample; no bulk republication permission confirmed; not for runtime or APK; not label-verified; GTIN unknown",
-  "productCount": 6,
-  "variantCount": 14,
+  "productCount": 18,
+  "variantCount": 27,
   "products": [
     {
       "retailerId": "44305",
@@ -241,6 +241,322 @@
             "protein": 16,
             "fat": 5,
             "carbs": 3,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "69",
+      "sourceUrl": "https://vkusvill.ru/goods/zapekanka-klassicheskaya-69/",
+      "name": "Запеканка классическая",
+      "netWeightG": null,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ПРО ВКУС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 179,
+            "protein": 11.3,
+            "fat": 5,
+            "carbs": 22.2,
+            "sugars": 13.9,
+            "salt": 0.2,
+            "addedSugar": 12.1
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "29566",
+      "sourceUrl": "https://vkusvill.ru/goods/yogurt-vysokobelkovyy-2-29566/",
+      "name": "Йогурт высокобелковый 2,1%",
+      "netWeightG": 125,
+      "category": "молочное",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "Молочный комбинат Пензенский",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 68.9,
+            "protein": 9,
+            "fat": 2.1,
+            "carbs": 3.5,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "58201",
+      "sourceUrl": "https://vkusvill.ru/goods/kefir-1-58201/",
+      "name": "Кефир 1%",
+      "netWeightG": 290,
+      "category": "молочное",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": [
+        "Молочный комбинат Пензенский",
+        "Маслозавод Дружба"
+      ],
+      "variants": [
+        {
+          "manufacturer": null,
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 37,
+            "protein": 3,
+            "fat": 1,
+            "carbs": 4,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "126666",
+      "sourceUrl": "https://vkusvill.ru/goods/kotleta-kurinaya-parovaya-126666/",
+      "name": "Котлета куриная паровая, замороженная",
+      "netWeightG": 100,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "МИРЛИС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 236.1,
+            "protein": 23.5,
+            "fat": 11.3,
+            "carbs": 10.1,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "1768",
+      "sourceUrl": "https://vkusvill.ru/goods/syrok-tvorozhnyy-so-sgushchyennym-molokom-5-1768/",
+      "name": "Сырок творожный со сгущённым молоком 5%",
+      "netWeightG": 40,
+      "category": "молочное",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "Агрофирма Оптина",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 295,
+            "protein": 16.3,
+            "fat": 11,
+            "carbs": 32.7,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "СЫРКОФФ",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 277,
+            "protein": 10.5,
+            "fat": 11,
+            "carbs": 34,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "114159",
+      "sourceUrl": "https://vkusvill.ru/goods/syrniki-nezhnye-zapechennye-114159/",
+      "name": "Сырники Нежные запечённые, замороженные",
+      "netWeightG": 360,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "СУББОТА",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 210.2,
+            "protein": 10.4,
+            "fat": 9.8,
+            "carbs": 20.1,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "76000",
+      "sourceUrl": "https://vkusvill.ru/goods/yogurt-grecheskiy-4-76000/",
+      "name": "Йогурт греческий 4%",
+      "netWeightG": 250,
+      "category": "молочное",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ЛАКТИС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 76,
+            "protein": 7.5,
+            "fat": 4,
+            "carbs": 2.5,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "39477",
+      "sourceUrl": "https://vkusvill.ru/goods/zapekanka-tvorozhnaya-s-grushey-39477/",
+      "name": "Запеканка творожная с грушей",
+      "netWeightG": 250,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ПРО ВКУС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 140.5,
+            "protein": 10.2,
+            "fat": 2.5,
+            "carbs": 19.3,
+            "sugars": 13,
+            "salt": null,
+            "addedSugar": 10.8
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "97307",
+      "sourceUrl": "https://vkusvill.ru/goods/syrok-tvorozhnyy-s-kakao-26-97307/",
+      "name": "Сырок творожный с какао 26%",
+      "netWeightG": 50,
+      "category": "молочное",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ДМЗ",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 416.8,
+            "protein": 8.6,
+            "fat": 28,
+            "carbs": 32.6,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "39480",
+      "sourceUrl": "https://vkusvill.ru/goods/zapekanka-tvorozhnaya-s-chernikoy-39480/",
+      "name": "Запеканка творожная с черникой",
+      "netWeightG": 250,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ПРО ВКУС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 149.9,
+            "protein": 10.4,
+            "fat": 3.5,
+            "carbs": 19.2,
+            "sugars": 16,
+            "salt": null,
+            "addedSugar": 11.7
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "127332",
+      "sourceUrl": "https://vkusvill.ru/goods/syrniki-iz-tvoroga-klassicheskie-127332/",
+      "name": "Сырники из творога классические",
+      "netWeightG": 120,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "ПИНС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 231.7,
+            "protein": 13.6,
+            "fat": 4.5,
+            "carbs": 34.2,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "126668",
+      "sourceUrl": "https://vkusvill.ru/goods/tefteli-domashnie-iz-govyadiny-i-svininy-126668/",
+      "name": "Тефтели домашние из говядины и свинины, замороженные",
+      "netWeightG": 100,
+      "category": "готовая еда",
+      "market": "RU",
+      "gtin": null,
+      "suppliers": null,
+      "variants": [
+        {
+          "manufacturer": "МИРЛИС",
+          "countryOfManufacture": null,
+          "nutritionPer100g": {
+            "kcal": 225.5,
+            "protein": 17.1,
+            "fat": 11.1,
+            "carbs": 14.3,
             "sugars": null,
             "salt": null,
             "addedSugar": null
