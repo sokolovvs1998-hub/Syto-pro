@@ -632,7 +632,23 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await screen(page,"signature-design-"+width+"-"+expected);
       await page.getByRole("button",{name:"Записать еду",exact:true}).click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      const emptySave=page.locator("#batchForm .meal-save button[type=submit]");
+      assert.equal(await emptySave.isDisabled(),true);
+      assert.equal(await page.locator("#batchForm .meal-save").evaluate(e=>getComputedStyle(e).position),"static");
+      const buttonLines=await page.locator("#batchForm .signature-filters button").evaluateAll(buttons=>buttons.map(b=>{
+        const r=document.createRange();r.selectNodeContents(b);
+        return {label:b.textContent,lines:r.getClientRects().length};
+      }));
+      assert.ok(buttonLines.every(b=>b.lines===1),JSON.stringify(buttonLines));
       await screen(page,"signature-design-composer-"+width+"-"+expected);
+      await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+      await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+      assert.equal(await emptySave.isDisabled(),false);
+      await click(page,"close");
+      await page.locator('#nav [data-page="progress"]').click();
+      await page.locator('[data-signature-target="progress-recovery"]').click();
+      const recovery=await page.locator(".recovery-heading .btn").evaluate(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length;});
+      assert.equal(recovery,1);
       assert.deepEqual(errors,[]);
       await context.close();
     }

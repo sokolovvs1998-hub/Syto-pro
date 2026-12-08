@@ -1,8 +1,8 @@
-name: SYTO PRO 0.9 Signature Edition
+name: SYTO PRO Local Release Preflight
 
 on:
   push:
-    branches: [develop/v03, develop/v07-intelligence, develop/v08-analytics, develop/v09-signature]
+    branches: [develop/v03, develop/v07-intelligence, develop/v08-analytics, develop/v09-signature, develop/v10-local-release]
   workflow_dispatch:
 
 permissions:
@@ -27,12 +27,12 @@ jobs:
       - run: SYTO_BROWSER=webkit npm run test:web
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-09-candidate-web
+          name: syto-pro-10-preflight-web
           path: dist/preview
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: syto-pro-09-candidate-screens
+          name: syto-pro-10-preflight-screens
           path: test-results/screens
           if-no-files-found: warn
   android:
@@ -63,7 +63,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: syto-pro-09-candidate-android-debug
+          name: syto-pro-10-preflight-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
   ios:
     runs-on: macos-26

@@ -197,3 +197,32 @@ input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
   #sheetbody { padding-inline:.75rem; }
   #sheetbody .food-quantity input { max-width:100%; }
 }
+
+
+/* Visual audit of 0.9 CI screenshots: prevent letter-by-letter button labels. */
+#batchForm .signature-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#batchForm .signature-filters .btn {
+  padding-inline: .5rem;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+@media (min-width: 600px) {
+  #batchForm .signature-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#progress-recovery .recovery-heading { flex-wrap: wrap; }
+#progress-recovery .recovery-heading h2 {
+  flex: 1 1 11rem;
+  overflow-wrap: normal;
+}
+#progress-recovery .recovery-heading .btn { flex: 0 0 auto; white-space: nowrap; }
+#batchForm .meal-save { padding-block: .3rem .15rem; }
+#batchForm .signature-save-summary { margin: 0 0 .2rem; }
+#batchForm .meal-save[data-empty="true"] { position: static; }
+#batchForm .meal-save .btn:disabled {
+  opacity: 1;
+  background: var(--soft);
+  color: var(--muted);
+}

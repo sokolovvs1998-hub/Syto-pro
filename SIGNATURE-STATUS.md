@@ -53,3 +53,7 @@ Checkpoint 6 CI 47909214740 completed successfully including Chromium, WebKit, A
 ## Checkpoint 8 — 0.9.0 candidate integration
 
 CI 47913253667 (655d6522) verify and Android passed: 77 Node, 33 Chromium, 29 WebKit runner tests, 0 failures; 72 APK assets matched. iOS cancelled, no full green result on this exact commit. Prior 47299696 CI 47909214740 passed all jobs. Certificates differ across those Android CI runs; do not assume upgrade compatibility. Version aligned to 0.9.0 / build 9 without changing app ID, database, service worker scope or product logic. Added release metadata test, candidate artifact labels and screenshot upload even on browser failure, field acceptance matrix and current docs. New candidate CI pending; no merge or publication. 1.0 blocked by physical-device and same-key upgrade acceptance.
+
+## 0.9.0 accepted automated baseline
+
+CI 47929263635 on 72722006: verify, Android, unsigned iOS Simulator succeeded; 78 Node, 33 Chromium, 29 WebKit runner tests, 0 failures; 72 APK assets; 50k insert/reload/year analytics 551 ms in Chromium CI; search p95 12.7 ms. Physical acceptance remains pending. Separate develop/v10-local-release branch starts from this commit; version remains 0.9.0 until release acceptance. See RELEASE-CHECKLIST.md.

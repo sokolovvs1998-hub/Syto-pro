@@ -276,6 +276,10 @@ function cartTotals() {
   $("#cartDate").textContent=dateLabel(cartDay)+(cartPlan?" · План питания":" · Дневник питания");
   $("#cartOverview").textContent=cart.length?"Выбрано: "+cart.length+" · "+energy:"Продукты пока не выбраны";
   $("#cartReview").disabled=!cart.length;
+  const emptyNew=!cart.length&&!editedMeal;
+  const footer=$("#batchForm .meal-save");
+  footer.dataset.empty=String(emptyNew);
+  footer.querySelector('button[type="submit"]').disabled=emptyNew||invalid;
   $("#cartSaveSummary").textContent=cart.length?"Позиций: "+cart.length+" · "+energy:"Нет выбранных продуктов";
   $("#cartTotals").textContent = invalid?"Проверьте количество каждого продукта.":cart.length
     ? fmt(t.k)+" ккал · Б "+fmt(t.p,1)+" · Ж "+fmt(t.f,1)+" · У "+fmt(t.c,1)+" г"
