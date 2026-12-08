@@ -42,7 +42,8 @@
       rows.push({
         product,
         name,
-        extra: C.normalize(product.syn),
+        brand: C.normalize(product.brand || ""),
+        extra: C.normalize((product.syn || "")+" "+(product.brand || "")),
         tokens: name.split(" "),
         fuzzyTokens: [...new Set((name + " " + C.normalize(product.syn)).split(" "))],
         category: category(product),
@@ -101,7 +102,7 @@
     const frequency = options.frequency || new Map();
     const hits = [];
     for (const row of catalog.rows) {
-      const { product, name, extra, category } = row;
+      const { product, name, extra, category, brand } = row;
       if (
         options.exclude === product.id ||
         (options.category &&
@@ -128,6 +129,7 @@
         if (row.tokens.includes(token)) score += 28;
         else if (row.tokens.some((word) => word.startsWith(token))) score += 19;
         else if (name.includes(token)) score += 12;
+        else if (brand && brand.split(" ").some(word=>word===token||word.startsWith(token))) score += 24;
         else if (
           words.some((word) => name.includes(word) || extra.includes(word))
         )
@@ -163,7 +165,7 @@
       if (options.mode === "frequent") score += Math.min(500, used) * 2;
       hits.push({ row, score });
     }
-    const seen = new Set();
+    const seen = new Set(), seenIdentity=new Set();
     const result = [];
     hits.sort(
       (a, b) =>
@@ -186,6 +188,12 @@
         continue;
       if (seen.has(row.product.id)) continue;
       seen.add(row.product.id);
+      const p=row.product;
+      // Keep distinct brands, formulations and preparation states. Only suppress demonstrably identical references.
+      const gtin=p.barcode&&root.SytoScan?.canonical(p.barcode);
+      const identity=gtin?`gtin:${gtin.padStart(14,"0")}:${p.k}:${p.p}:${p.f}:${p.c}:${p.unit||"g"}`:!p.brand&&!favorite.has(p.id)&&!["Мой продукт","Мой рецепт","Этикетка"].includes(p.source)?JSON.stringify([row.name,p.unit||"g",p.k,p.p,p.f,p.c,p.fib]):null;
+      if(identity&&seenIdentity.has(identity))continue;
+      if(identity)seenIdentity.add(identity);
       result.push(row.product);
       if (result.length === (options.limit || 40)) break;
     }

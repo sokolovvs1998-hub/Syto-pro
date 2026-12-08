@@ -204,7 +204,7 @@ function home() {
       ${adaptiveBackdrop()}<div class="evo-energy-head"><h2>Питание за день</h2><div class="home-hero-actions"><button class="hero-link" data-action="scan-direct">Штрихкод</button><button class="hero-link" data-home-style aria-label="Настроить фон карточки">${icon("gear")}</button></div></div>
       <div class="evo-energy-reading"><strong>${target > 0 && calories !== null ? num(Math.abs(target-calories)) : fmt(calories)}</strong><span>${target > 0 && calories !== null ? (calories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
       <div class="evo-energy-context">
-        ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
+        ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="nav" data-page="profile">Задать ориентиры</button>'}
         ${target > 0 && calories !== null ? `<span>Записано ${num(calories)} ккал</span>` : energyHint ? `<span>${energyHint}</span>` : ""}
       </div>
       ${progress}
