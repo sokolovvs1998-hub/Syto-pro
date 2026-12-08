@@ -110,7 +110,7 @@ const catLabels23 = {
   dishes: "Готовые блюда",
   drinks: "Напитки",
   sport: "Спортпит",
-  other: "Масла и сладости",
+  other: "Масла, сладости и прочее",
   custom: "Мои продукты и рецепты",
 };
 const categories23 = {
