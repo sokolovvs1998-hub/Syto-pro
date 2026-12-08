@@ -475,6 +475,61 @@
     const timeline=Array.from({length:days},(_,i)=>{const date=offset(start,i),r=observed.get(date);return {date,...serialize(daily.get(date)||fresh()),sleep:Number.isFinite(r?.sleep)?r.sleep:null,readiness:Number.isFinite(r?.readiness)?r.readiness:null,fatigue:Number.isFinite(r?.fatigue)?r.fatigue:null};});
     return {start,end,priorStart,priorEnd:offset(start,-1),days,groups,totals:serialize(totals),previous:serialize(priorTotals),sessions,priorSessions,skipped,timeline};
   }
+  // Descriptive recovery report: unknowns remain null, comparisons use observed
+  // days only. No readiness score or medical inference is generated.
+  function recoveryAnalytics(rows,{end,days=7}={}){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(end||"")||!Number.isFinite(Date.parse(end))||![7,14,28].includes(days))return null;
+    if(new Date(end+"T00:00:00Z").toISOString().slice(0,10)!==end)return null;
+    const offset=(n)=>new Date(Date.parse(end+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+    const input=new Map((rows||[]).filter(r=>r&&typeof r.date==="string").map(r=>[r.date,r]));
+    const scalar=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max?x:null;
+    const series=Array.from({length:days*2},(_,i)=>{
+      const date=offset(i-days*2+1),r=input.get(date)||{};
+      const o={date,sleep:scalar(r.sleep,0,24),pulse:scalar(r.pulse,25,220)};
+      for(const k of ["quality","feeling","fatigue","soreness","stress","readiness"])o[k]=scalar(r[k],1,5);
+      o.sessions=Number.isInteger(r.sessions)&&r.sessions>=0?r.sessions:null;
+      o.minutes=scalar(r.minutes,0,1440);
+      o.sets=Number.isInteger(r.sets)&&r.sets>=0?r.sets:null;
+      o.timedSets=Number.isInteger(r.timedSets)&&r.timedSets>=0?r.timedSets:null;
+      o.nutrition={};
+      for(const k of ["k","p","c"]){
+        const actual=r.nutrition?.[k];
+        const goal=r.goals?.[k];
+        o.nutrition[k]={actual:r.closed===true&&actual?.complete===true&&Number.isFinite(actual.total)&&actual.total>=0?actual.total:null,goal:Number.isFinite(goal)&&goal>0?goal:null};
+      }
+      return o;
+    });
+    const current=series.slice(days),previous=series.slice(0,days),today=current.at(-1);
+    const measure=(list,key)=>{
+      const values=list.map(r=>r[key]).filter(Number.isFinite);
+      return {count:values.length,mean:values.length>=3?values.reduce((a,b)=>a+b,0)/values.length:null};
+    };
+    const metrics={};
+    for(const key of ["sleep","pulse","quality","feeling","fatigue","soreness","stress","readiness"]){
+      const now=measure(current,key),prior=measure(previous,key);
+      metrics[key]={...now,previous:prior,delta:now.mean!==null&&prior.mean!==null?now.mean-prior.mean:null};
+    }
+    const nutrition={};
+    for(const key of ["k","p","c"]){
+      const known=current.filter(r=>r.nutrition[key].actual!==null);
+      const paired=known.filter(r=>r.nutrition[key].goal!==null);
+      nutrition[key]={count:known.length,mean:known.length>=3?known.reduce((n,r)=>n+r.nutrition[key].actual,0)/known.length:null,
+        paired:paired.length,belowGoal:paired.filter(r=>r.nutrition[key].actual<r.nutrition[key].goal).length};
+    }
+    const signals=[];
+    // User-entered 1–5 scales; flags are not diagnoses or a training clearance.
+    if(today.readiness!==null&&today.readiness<=2)signals.push({key:"readiness",text:"Низкая отмеченная готовность"});
+    if(today.feeling!==null&&today.feeling<=2)signals.push({key:"feeling",text:"Низкая оценка самочувствия"});
+    if(today.fatigue!==null&&today.fatigue>=4)signals.push({key:"fatigue",text:"Высокая отмеченная усталость"});
+    if(today.soreness!==null&&today.soreness>=4)signals.push({key:"soreness",text:"Выраженная болезненность мышц"});
+    if(today.stress!==null&&today.stress>=4)signals.push({key:"stress",text:"Высокая оценка стресса"});
+    if(today.sleep!==null&&today.sleep<6)signals.push({key:"sleep",text:"Сон менее 6 часов по записи"});
+    const selfCount=["sleep","readiness","fatigue","soreness","feeling"].filter(k=>today[k]!==null).length;
+    const sum=(key)=>{const values=current.map(r=>r[key]).filter(Number.isFinite);return {days:values.length,total:values.length?values.reduce((a,b)=>a+b,0):null};};
+    return {start:current[0].date,end,days,priorStart:previous[0].date,priorEnd:previous.at(-1).date,today,metrics,nutrition,signals,selfCount,
+      status:signals.length?"caution":selfCount<3?"insufficient":"observed",
+      training:{sessions:sum("sessions"),minutes:sum("minutes"),sets:sum("sets"),timedSets:sum("timedSets")},timeline:current};
+  }
   // Read-only double-progression heuristic. No calculated weights are applied.
   // Only completed normal working sets, same exercise/mode/unit, distinct dates.
   function progression(sessions,{mode="implement",unit="reps",asOf,recovery=[],min=8,max=12}={}){
@@ -586,6 +641,7 @@
     history,
     progression,
     muscleAnalytics,
+    recoveryAnalytics,
     validRepRange,
     repRange,
     validCycle,
