@@ -109,5 +109,17 @@
   const copy={date:destination.date,meal:destination.meal,id:key,items:JSON.parse(JSON.stringify(current.items)),logged:false};
   return {code:"ok",slots:[...slots.filter(s=>mode!=="move"||s.id!==source.id),copy]};
 }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot, transfer };
+  function copyDay(slots, source, date, occupied=false) {
+    if (!source.length || !date) return {code:"invalid"};
+    if (source.some(slot => slot.date === date)) return {code:"same"};
+    if (occupied || slots.some(slot => slot.date === date)) return {code:"occupied"};
+    let copied = slots;
+    for (const slot of source) {
+      const next = transfer(copied, slot, {date,meal:slot.meal}, "copy");
+      if (next.code !== "ok") return next;
+      copied = next.slots;
+    }
+    return {code:"ok",slots:copied};
+  }
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot, transfer, copyDay };
 })(globalThis);

@@ -25,7 +25,8 @@ function plannerPage() {
     stored = planState();
   const values = stored.slots.filter((slot) => dates.includes(slot.date));
   return `<div class="row between wrap"><div><h1>План питания</h1><p class="muted">Запишите в дневник только то, что съели.</p></div>
-    <button class="btn secondary" data-action="show-shopping">Список покупок</button></div>
+    <button class="btn secondary" data-action="show-shopping">Список покупок</button>
+    ${planView==="week" && dates.some(date=>menuAvailable(date)) ? '<button class="btn secondary" data-action="menu-week">Подобрать меню на неделю</button>' : ""}</div>
     <section class="card plan-toolbar"><div class="row between wrap" aria-label="Период планирования">
       ${["day", "week"].map((value) => `<button class="btn ${planView === value ? "" : "secondary"}" data-action="plan-view" data-value="${value}" aria-pressed="${planView === value}">${value === "day" ? "День" : "Неделя"}</button>`).join("")}
       <button class="iconbtn" data-action="plan-prev" aria-label="Предыдущий период">${icon("left")}</button>
@@ -56,6 +57,7 @@ function planDay(date, slots) {
       ${dayPlan23(date) ? " · ориентир тренировочного дня" : ""}${scheduled.length ? " · по программе: " + scheduled.length + (times ? " в " + times : "") : programSlots(date).length ? " · день отдыха по программе" : ""}${training ? ` · тренировок в дневнике: ${training}` : ""}</p>
     ${scheduled.length && target.k ? `<p class="muted">Ориентиры даты · Б ${fmt(target.p)} г · У ${fmt(target.c)} г. Запланированное занятие не меняет ориентир автоматически.</p>` : ""}
     ${date>=today()&&!slots.length&&!recorded(date)&&!completeDay(date)?`<button class="btn secondary full" data-action="menu-draft" data-date="${date}">Подобрать рацион на день</button>`:""}
+    ${slots.some(slot=>slot.items.length) ? `<button class="btn plain" data-action="menu-copy-day" data-date="${date}">Копировать меню дня</button>` : ""}
     <button class="btn plain" data-action="schedule-training" data-date="${date}" aria-pressed="${plannedTraining}">${plannedTraining ? "Тренировка запланирована" : "Отметить тренировочный день"}</button>
     ${
       items.length
@@ -290,53 +292,133 @@ document.addEventListener("click", async (event) => {
 
 // The draft is transient and never enters the diary; only confirmed empty-day
 // plans are written in one existing IndexedDB transaction.
+let menuCopySource = [];
+document.addEventListener("click", event => {
+  const button=event.target.closest('[data-action="menu-copy-day"]');
+  if(!button)return;
+  const date=button.dataset.date;
+  menuCopySource=structuredClone(planState().slots.filter(slot=>slot.date===date&&slot.items.length));
+  if(!menuCopySource.length)return;
+  openSheet("Копировать меню дня", `<form id="menuCopyForm">
+    <p>Из ${dateLabel(date)} · приёмов пищи: ${menuCopySource.length}. Выберите пустой текущий или будущий день.</p>
+    <label>Дата копии<input type="date" name="date" min="${today()}" value="${date>=today()?shift(date,1):today()}" required></label>
+    <button class="btn full">Скопировать в план</button></form>`);
+});
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(form.id!=="menuCopyForm")return;
+  event.preventDefault();
+  const date=form.elements.date.value;
+  if(!validDate(date)||date<today())return;
+  const source=menuCopySource;
+  const current=planState().slots.filter(slot=>slot.date===source[0]?.date&&slot.items.length);
+  if(!Plan.sameSlot(source,current)){notify("Исходное меню изменилось. Откройте его заново.");return;}
+  const result=Plan.copyDay(planState().slots,source,date,recorded(date)||completeDay(date));
+  if(result.code!=="ok"){notify(planTransferMessages[result.code]||"Не удалось скопировать меню.");return;}
+  if(await change(state=>{writablePlan(state).slots=result.slots;})){
+    menuCopySource=[];
+    planDate=date;
+    done("Меню скопировано в план");
+  }
+});
 let menuDraft = null;
-function menuContext(date,variant){
-  const target=goalsAt(date);
-  return {profile:S.person,target,catalog:C.products,favoriteIds:S.favorites,
+function menuContext(date,variant,exclude,priorMeals){
+  return {profile:S.person,target:goalsAt(date),catalog:C.products,favoriteIds:S.favorites,
     recent:S.food.filter(x=>x.date>=shift(today(),-28)&&x.date<=today()),
-    training:scheduledTraining(date).length>0||Boolean(planState().training?.includes(date))||daySport(date).length>0,variant};
+    training:scheduledTraining(date).length>0||Boolean(planState().training?.includes(date))||daySport(date).length>0,
+    variant,exclude,priorMeals};
 }
 function menuAvailable(date,state=S){
   return validDate(date)&&date>=today()&&!state.food.some(x=>x.date===date)&&!state.supps.some(x=>x.date===date)&&!(state.completedDays||[]).some(x=>x.date===date)&&!planState(state).slots.some(x=>x.date===date);
 }
-function showMenuDraft(date,variant=0){
-  if(!menuAvailable(date)){notify("Подбор доступен для пустого текущего или будущего дня.");return;}
-  const context=menuContext(date,variant);
-  const draft=SytoMenu.generate(context);
-  const reasons={
-    restricted:"Автоматический подбор недоступен для этого профиля или указанных ограничений. Используйте ручной план.",
-    target:"Нужны заданные КБЖУ и клетчатка. Для подбора на день поддерживаются ориентиры 1400–4000 ккал.",
-    unavailable:"Не удалось подобрать подходящие порции из проверенных продуктов. Заполните план вручную."
-  };
-  if(draft.code!=="ok"){menuDraft=null;openSheet("Подбор рациона",'<p class="notice">'+esc(reasons[draft.code])+'</p>');return;}
-  menuDraft={date,variant,stamp:JSON.stringify([context.profile,context.target,context.training]),draft};
-  const summary=()=>Object.entries({k:"Калории",p:"Белки",f:"Жиры",c:"Углеводы",fib:"Клетчатка"}).map(([k,label])=>'<div class="row between"><span>'+label+'</span><b>'+num(draft.t[k],1)+' / '+num(context.target[k],1)+(k==="k"?" ккал":" г")+'</b></div>').join("");
-  openSheet("Подбор рациона",'<p class="muted">'+dateLabel(date)+(context.training?" · тренировочный день":"")+'</p><p class="notice">Это черновик из справочных продуктов, не обязательная диета. Проверьте состав и переносимость. Масса указана для готовых продуктов там, где это следует из названия. Микронутриенты не оптимизируются.</p>'+summary()+draft.meals.map(m=>'<section class="entry"><h3>'+esc(m.meal)+'</h3>'+m.items.map(x=>'<div class="row between"><span>'+esc(x.product.name)+'</span><b>'+num(x.grams)+' г</b></div>').join("")+'</section>').join("")+'<button class="btn secondary full" data-action="menu-alternative">Другой вариант</button><button class="btn full" data-action="menu-confirm">Сохранить в план питания</button><p class="muted">После сохранения любой приём пищи можно изменить. В дневник ничего не добавляется.</p>');
+const menuStamp = ({profile,target,training}) => JSON.stringify([profile,target,training]);
+const menuReasons={
+  restricted:"Автоматический подбор недоступен для этого профиля или указанных ограничений. Используйте ручной план.",
+  target:"Нужны заданные КБЖУ и клетчатка. Для подбора на день поддерживаются ориентиры 1400–4000 ккал.",
+  unavailable:"Для этих настроек не нашлось сочетания из справочных продуктов. Измените исключения или заполните план вручную."
+};
+function menuComparison(row) {
+  const t=E.sum(row.draft.meals.flatMap(meal => meal.items));
+  return Object.entries({k:"Калории",p:"Белки",f:"Жиры",c:"Углеводы",fib:"Клетчатка"})
+    .map(([key,label]) => label + " " + num(t[key],1) + " / " + num(row.target[key],1) + (key==="k"?" ккал":" г")).join(" · ");
 }
-document.addEventListener("click",async event=>{
+function showMenuDraft(dates,variant=0,excludeText="") {
+  if (!dates.some(date => menuAvailable(date))) { notify("Подбор доступен для пустых текущих и будущих дней."); return; }
+  const exclude=excludeText.split(/[,;\n]/).map(text=>text.trim()).filter(Boolean).slice(0,20);
+  let priorMeals=[];
+  const rows=dates.map((date,index)=>{
+    if(!menuAvailable(date))return {date,code:"occupied"};
+    const context=menuContext(date,variant+index,exclude,priorMeals);
+    const draft=SytoMenu.generate(context);
+    if(draft.code==="ok")priorMeals=draft.meals;
+    return {date,training:context.training,target:context.target,stamp:menuStamp(context),draft,code:draft.code};
+  });
+  menuDraft={dates,rows,variant,excludeText};
+  const valid=rows.filter(row=>row.code==="ok");
+  openSheet("Подбор рациона", `<form id="menuReview">
+    <p class="notice">Проверьте состав и переносимость. Справочник не подтверждает отсутствие аллергенов. Исключения ищутся по названию карточки.</p>
+    <label>Исключить продукты по названию<textarea name="exclude" maxlength="240" rows="2" placeholder="Например: миндаль, йогурт">${esc(excludeText)}</textarea></label>
+    <div class="row wrap"><button type="button" class="btn secondary" data-action="menu-exclude">Применить исключения</button><button type="button" class="btn secondary" data-action="menu-alternative">Другой вариант</button></div>
+    ${rows.map((row,index)=> {
+      if(row.code==="occupied")return `<p class="muted">${dateLabel(row.date)} · пропущен: день уже заполнен или прошёл.</p>`;
+      if(row.code!=="ok")return `<p class="notice">${dateLabel(row.date)} · ${menuReasons[row.code]}</p>`;
+      return `<details class="entry" ${row===valid[0]?"open":""}><summary>${dateLabel(row.date)}${row.training?" · тренировочный день":""}</summary>
+      <p class="muted" data-menu-summary="${index}">${menuComparison(row)}</p>
+      ${row.draft.meals.map((meal,m)=>`<section class="entry"><h3>${esc(meal.meal)}</h3>${meal.items.map((item,i)=>`<label>${esc(item.product.name)}, г<input type="number" min="5" max="500" step="any" required inputmode="decimal" data-menu-portion="${index},${m},${i}" value="${item.grams}"></label>`).join("")}</section>`).join("")}</details>`;
+    }).join("")}
+    ${valid.length?`<button type="submit" class="btn full" data-action="menu-confirm">Сохранить в план питания</button>
+    <p class="muted" id="menuCount">${valid.length} дн. попадёт в план. Дневник и цели сохранятся.</p>`:""}</form>`);
+}
+document.addEventListener("invalid",event=>{
+  if (event.target.form?.id!=="menuReview") return;
+  const section=event.target.closest("details");
+  if(section)section.open=true;
+},true);
+document.addEventListener("input",event=>{
+  const input=event.target;
+  if (!input.dataset.menuPortion || input.form?.id!=="menuReview" || !menuDraft) return;
+  const [dayIndex,mealIndex,itemIndex]=input.dataset.menuPortion.split(",").map(Number);
+  const row=menuDraft.rows[dayIndex];
+  if (!input.validity.valid) return;
+  row.draft.meals[mealIndex].items[itemIndex].grams=Number(input.value);
+  input.form.querySelector('[data-menu-summary="'+dayIndex+'"]').textContent=menuComparison(row);
+});
+document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   const action=button?.dataset.action;
-  if(action==="menu-draft")showMenuDraft(button.dataset.date);
-  if(action==="menu-alternative"&&menuDraft)showMenuDraft(menuDraft.date,menuDraft.variant+1);
-  if(action!=="menu-confirm"||!menuDraft)return;
-  const {date,variant,stamp,draft}=menuDraft;
-  const context=menuContext(date,variant);
-  if(!menuAvailable(date)||stamp!==JSON.stringify([context.profile,context.target,context.training])){
+  if(action==="menu-draft")showMenuDraft([button.dataset.date]);
+  if(action==="menu-week")showMenuDraft(planDates());
+  if((action==="menu-alternative"||action==="menu-exclude")&&menuDraft&&button.form?.id==="menuReview"){
+    showMenuDraft(menuDraft.dates,menuDraft.variant+(action==="menu-alternative"?1:0),button.form.elements.exclude.value);
+  }
+});
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(form.id!=="menuReview"||!menuDraft)return;
+  event.preventDefault();
+  if (form.elements.exclude.value !== menuDraft.excludeText) {
+    showMenuDraft(menuDraft.dates,menuDraft.variant,form.elements.exclude.value);
+    notify("Проверьте рацион с новыми исключениями.");
+    return;
+  }
+  const rows=menuDraft.rows.filter(row=>row.code==="ok");
+  if(!rows.length)return;
+  if(rows.some(row=>!menuAvailable(row.date)||row.stamp!==menuStamp(menuContext(row.date)))){
     menuDraft=null;closeSheet();notify("Данные изменились. Подберите рацион заново.");return;
   }
   let saved=false;
   if(await change(state=>{
-    if(!menuAvailable(date,state))return;
+    if(rows.some(row=>!menuAvailable(row.date,state)))return;
     const plan=writablePlan(state);
-    for(const meal of draft.meals)plan.slots.push({date,meal:meal.meal,id:Plan.slotId(date,meal.meal),logged:false,items:meal.items.map(storedFoodItem)});
+    for(const {date,draft} of rows)for(const meal of draft.meals){
+      plan.slots.push({date,meal:meal.meal,id:Plan.slotId(date,meal.meal),logged:false,items:meal.items.map(storedFoodItem)});
+    }
     saved=true;
   })){
     menuDraft=null;
     done(saved?"Рацион добавлен в план":"День уже заполнен");
   }
 });
-
 
 // A separate, nonpersistent preview; the plan and factual diary are untouched
 // until confirmation and the existing revision-checked storage transaction.

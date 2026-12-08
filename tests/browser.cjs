@@ -215,6 +215,82 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   const platform =
     process.env.SYTO_BROWSER === "webkit" ? "webkit" : "chromium";
 
+  await t.test("Nutrition Intelligence: weekly plan controls and confirmed food habits", async () => {
+    const context = await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try {
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.evaluate(async person=>{
+        await change(s=>{
+          s.person=person;
+          s.goalHistory=[{from:shift(day,-7),targets:{k:2200,p:110,f:73,c:275,fib:31,water:2000}}];
+          for(let i=1;i<=4;i++){
+            const date=shift(day,-i);
+            s.food.push({id:"habit-"+i,date,meal:"Завтрак",grams:110,product:{id:"habit-oats",name:"Каша из дневника",category23:"groats",k:100,p:8,f:4,c:16,fib:3}});
+          }
+        });
+        await change(s=>{s.completedDays=[1,2,3].map(i=>({date:shift(day,-i)}));});
+        render();
+      },{...person,goal:"maintain",weight:85});
+      await page.getByText("Персональный отчёт за 7 дней",{exact:true}).click();
+      await page.getByText("Структура рациона и полнота данных",{exact:true}).click();
+      await page.getByText("Каша из дневника · 3 дн.",{exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await click(page,"open-planner");
+      await click(page,"menu-week");
+      const draft=page.locator("#menuReview");
+      await draft.locator('[name="exclude"]').fill("йогурт");
+      await click(page,"menu-exclude");
+      assert.equal(await draft.getByText(/йогурт.+г$/i).count(),0);
+      const first=draft.locator("[data-menu-portion]").first();
+      await first.fill("412");
+      const before=await page.evaluate(()=>JSON.stringify(S.food));
+      await click(page,"menu-confirm");
+      await page.getByText("Рацион добавлен в план",{exact:true}).waitFor();
+      const after=await page.evaluate(()=>({food:JSON.stringify(S.food),slots:S.nutritionPlan.slots}));
+      assert.equal(after.food,before);
+      assert.ok(after.slots.length>=4);
+      assert.equal(after.slots[0].items[0].grams,412);
+      assert.ok(after.slots.every(slot=>!slot.logged && slot.date>=localDate));
+      await click(page,"show-shopping");
+      await page.getByRole("heading",{name:"Список покупок"}).waitFor();
+      assert.ok(await page.locator("[data-shopping]").count()>0);
+      assert.deepEqual(errors,[]);
+    } finally {await context.close();}
+  });
+
+  await t.test("Nutrition Intelligence: real USDA barcode and product search from bundled data", async () => {
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try {
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      const manifest=require("../preview/catalog/usda-branded.json");
+      const {gunzipSync}=require("node:zlib");
+      const shard=await fs.readFile(path.resolve("preview/catalog",manifest.files[0].name));
+      const [id,barcode,fdc,name]=JSON.parse(gunzipSync(shard))[0];
+      if(platform==="chromium"){
+        await page.waitForFunction(()=>navigator.serviceWorker.controller);
+        await context.setOffline(true);
+      }
+      await click(page,"scan-direct");
+      await page.locator("#scanForm [name=code]").fill(barcode);
+      await page.locator("#scanForm button[type=submit]").click();
+      await page.getByText(/Найден в офлайн-библиотеке USDA Branded/).waitFor();
+      assert.equal(await page.evaluate(()=>SytoBrands.usdaReady()),false);
+      await click(page,"close");
+      await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+      await page.locator("#foodSearch").fill(barcode);
+      await page.locator('[data-action="cartadd"][data-id="usda-branded-'+id+'"]').click();
+      await formSubmit(page,"batchForm");await stable(page);
+      assert.deepEqual(await page.evaluate(()=>[S.food[0].product.sourceId,S.food[0].product.name]),[fdc,name]);
+      assert.deepEqual(errors,[]);
+    } finally {await context.close();}
+  });
+
+  if(process.env.SYTO_NUTRITION_ONLY==="1")return;
+
   await t.test("Evolution: repeat a meal without changing its history, then search with a typo", async () => {
     const context = await browser.newContext({ viewport: { width: 320, height: 740 }, colorScheme: "dark", locale: "ru-RU", timezoneId: "Europe/Moscow" });
     try {

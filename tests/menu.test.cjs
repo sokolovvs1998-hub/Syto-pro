@@ -25,3 +25,14 @@ test("restricted profiles, free-text limitations, missing goals and empty catalo
   assert.equal(M.generate({...base,target:{...target,p:0}}).code,"target");
   assert.equal(M.generate({...base,catalog:[]}).code,"unavailable");
 });
+
+test("menu exclusions filter every serving and previous meals guide variety without changing diet guards",()=>{
+ const input={profile:{...profile,preference:"vegetarian"},target,catalog:C.products};
+ const first=M.generate(input);
+ assert.equal(first.code,"ok");
+ const next=M.generate({...input,variant:1,exclude:["йогурт"],priorMeals:first.meals});
+ assert.equal(next.code,"ok");
+ assert.ok(next.meals.flatMap(meal=>meal.items).every(item=>!item.product.name.toLowerCase().includes("йогурт")));
+ assert.notDeepEqual(first.meals,next.meals);
+ assert.equal(M.generate({...input,profile:{...input.profile,allergies:"Орехи"},exclude:["орехи"]}).code,"restricted");
+});

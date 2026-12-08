@@ -25,3 +25,20 @@ test("reject occupied, changed and logged move; permit copying logged source",()
  assert.equal(P.transfer([b],b,destination,"copy").slots[1].logged,false);
  assert.equal(P.transfer([a],a,a,"copy").code,"same");
 });
+
+test("copy a full menu preserves snapshots and rejects occupied or changed days atomically",()=>{
+ const source=[
+   {date:"2026-03-01",id:"2026-03-01|Завтрак",meal:"Завтрак",logged:true,items:[{product:{name:"Рецепт",k:123},grams:175}]},
+   {date:"2026-03-01",id:"2026-03-01|Ужин",meal:"Ужин",logged:false,items:[{product:{name:"Рис",k:105},grams:140}]},
+ ];
+ const copied=P.copyDay(source,source,"2026-03-02");
+ assert.equal(copied.code,"ok");
+ assert.deepEqual(copied.slots.slice(2).map(slot=>slot.items),source.map(slot=>slot.items));
+ assert.ok(copied.slots.slice(2).every(slot=>!slot.logged));
+ copied.slots[2].items[0].grams=999;
+ assert.equal(source[0].items[0].grams,175);
+ assert.equal(P.copyDay(copied.slots,source,"2026-03-02").code,"occupied");
+ assert.equal(P.copyDay(source,source,"2026-03-02",true).code,"occupied");
+ assert.equal(P.copyDay(source.slice(0,1),source,"2026-03-02").code,"stale");
+ assert.equal(source.length,2);
+});
