@@ -30,7 +30,7 @@ function plannerPage() {
       ${["day", "week"].map((value) => `<button class="btn ${planView === value ? "" : "secondary"}" data-action="plan-view" data-value="${value}" aria-pressed="${planView === value}">${value === "day" ? "День" : "Неделя"}</button>`).join("")}
       <button class="iconbtn" data-action="plan-prev" aria-label="Предыдущий период">${icon("left")}</button>
       <button class="iconbtn" data-action="plan-next" aria-label="Следующий период">${icon("right")}</button>
-    </div><p class="muted">${dateLabel(dates[0])}${dates.length > 1 ? " — " + dateLabel(dates.at(-1)) : ""}</p></section>
+    </div><div class="plan-date-jump"><label>Перейти к дате<input id="planJumpDate" type="date" value="${planDate||day}"></label><button class="btn plain" data-action="plan-today">Сегодня</button></div><p class="muted">${dateLabel(dates[0])}${dates.length > 1 ? " — " + dateLabel(dates.at(-1)) : ""}</p></section>
     <div class="plan-days">${dates
       .map((date) =>
         planDay(
@@ -67,9 +67,10 @@ function planDay(date, slots) {
       const slot = slots.find((value) => value.meal === meal);
       const hasItems = Boolean(slot?.items.length);
       return `<div class="entry plan-meal"><div><b>${meal}</b>
-      ${hasItems ? `<p class="muted">${slot.items.map((item) => esc(item.product.name)).join(", ")}</p>` : ""}</div>
+      ${hasItems ? `<p class="muted">${slot.items.map((item) => esc(item.product.name)).join(", ")}</p><p class="muted">${fmt(E.sum(slot.items).k)} ккал · позиций: ${slot.items.length}</p>` : ""}</div>
       <div class="row wrap"><button class="btn secondary" data-action="plan-meal" data-date="${date}" data-meal="${meal}"
         aria-label="${hasItems ? "Изменить" : "Запланировать"} — ${meal}, ${dateLabel(date)}">${hasItems ? "Изменить" : "Добавить"}</button>
+      ${hasItems ? `<button class="btn plain" data-action="plan-transfer" data-date="${date}" data-meal="${meal}" aria-label="Копировать или перенести — ${meal}, ${dateLabel(date)}">${slot.logged?"Копировать":"Перенос / копия"}</button>`:""}
       ${
         slot
           ? slot.logged
@@ -216,6 +217,8 @@ document.addEventListener("click", async (event) => {
     window.scrollTo(0, 0);
   }
   if (action === "copy-day") copyDayForm();
+  if (action === "plan-today") {planDate=today();render();window.scrollTo(0,0);}
+  if (action === "plan-transfer") planTransferForm(date,meal);
   if (action === "plan-view") {
     planView = value;
     render();
@@ -331,5 +334,60 @@ document.addEventListener("click",async event=>{
   })){
     menuDraft=null;
     done(saved?"Рацион добавлен в план":"День уже заполнен");
+  }
+});
+
+
+// A separate, nonpersistent preview; the plan and factual diary are untouched
+// until confirmation and the existing revision-checked storage transaction.
+let planTransferSource=null;
+const planTransferMessages={
+  invalid:"Выберите корректную дату и приём пищи.",
+  same:"Выберите другой день или приём пищи.",
+  stale:"Исходный план изменился. Откройте его заново.",
+  logged:"Внесённый в дневник план можно только копировать.",
+  occupied:"На этот приём уже есть план или запись в дневнике. Выберите свободный приём.",
+  limit:"Достигнут предел количества приёмов в плане."
+};
+function planTransferForm(date,meal){
+  const source=planState().slots.find(s=>s.id===Plan.slotId(date,meal));
+  if(!source?.items.length)return;
+  planTransferSource=structuredClone(source);
+  const t=E.sum(source.items);
+  openSheet("Перенос блюда",'<form id="planTransferForm"><p class="muted">Из '+esc(dateLabel(date))+' · '+esc(meal)+'</p><div class="plan-transfer-preview">'+source.items.map(x=>'<div class="entry row between"><span class="grow">'+esc(x.product.name)+'</span><b>'+esc(amountLabel(x))+'</b></div>').join("")+'</div><p class="advice">Итого: '+fmt(t.k)+' ккал · Б '+fmt(t.p,1)+' · Ж '+fmt(t.f,1)+' · У '+fmt(t.c,1)+' г</p><label>Действие<select name="mode"><option value="copy">Копировать, оставить исходный план</option>'+(source.logged?"":'<option value="move">Перенести, убрать исходный план</option>')+'</select></label><div class="grid"><label>Дата назначения<input name="destination" type="date" required value="'+shift(date,1)+'"></label>'+mealSelect(meal)+'</div><p class="notice">Состав и порции сохранятся. В дневник питания ничего не добавится.</p><p class="muted" id="planTransferStatus" role="status"></p><button class="btn full" type="submit">Сохранить копию</button></form>');
+  refreshPlanTransfer();
+}
+function transferAssessment(form,state=S){
+  const d=form.elements.destination.value,m=form.elements.meal.value,mode=form.elements.mode.value;
+  if(!validDate(d)||!MEALS.includes(m))return {code:"invalid"};
+  const hasFact=state.food.some(x=>x.date===d&&x.meal===m)||(state.completedDays||[]).some(x=>x.date===d);
+  return Plan.transfer(planState(state).slots,planTransferSource,{date:d,meal:m},mode,hasFact);
+}
+function refreshPlanTransfer(){
+  const form=$("#planTransferForm");
+  if(!form)return;
+  const result=transferAssessment(form),button=form.querySelector('button[type="submit"]');
+  $("#planTransferStatus").textContent=result.code==="ok"?"Приём свободен. Можно сохранить.":planTransferMessages[result.code];
+  button.disabled=result.code!=="ok";
+  button.textContent=form.elements.mode.value==="move"?"Перенести в план":"Сохранить копию";
+}
+document.addEventListener("change",event=>{
+  if(event.target.id==="planJumpDate"&&validDate(event.target.value)){
+    planDate=event.target.value;render();
+    $("#planJumpDate")?.focus({preventScroll:true});
+  }
+  if(event.target.form?.id==="planTransferForm")refreshPlanTransfer();
+});
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(form.id!=="planTransferForm")return;
+  event.preventDefault();
+  const result=transferAssessment(form);
+  if(result.code!=="ok"){refreshPlanTransfer();return;}
+  const date=form.elements.destination.value,move=form.elements.mode.value==="move";
+  if(await change(state=>{writablePlan(state).slots=result.slots;})){
+    planTransferSource=null;
+    planDate=date;
+    done(move?"Приём пищи перенесён":"Копия добавлена в план");
   }
 });

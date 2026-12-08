@@ -333,13 +333,17 @@ function cartTotals() {
 }
 
 let recipeDraft = [],
-  recipeId = null;
+  recipeId = null,
+  recipeOriginal = null,
+  recipeReplaceIndex = -1;
 function recipeForm(r, copying = false) {
   recipeId = copying ? null : r?.id || null;
+  recipeOriginal = recipeId ? structuredClone(r) : null;
+  recipeReplaceIndex = -1;
   recipeDraft = clone21(r?.items || []);
   openSheet(
     copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенный каталог USDA</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенный каталог USDA</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
   );
   recipeSearch("");
   drawRecipe();
@@ -362,7 +366,7 @@ function drawRecipe() {
     recipeDraft
       .map(
         (x, i) =>
-          `<div class="entry food-edit-row"><b>${esc(x.product.name)}</b>${quantityControls(x, "recipe", i)}<button class="iconbtn" type="button" data-action="recipe-remove" data-i="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button></div>`,
+          `<div class="entry food-edit-row"><b>${esc(x.product.name)}</b>${quantityControls(x, "recipe", i)}<div class="recipe-row-actions"><button class="iconbtn" type="button" data-action="recipe-remove" data-id="${i}" data-i="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button><button class="btn plain" type="button" data-action="recipe-replace" data-id="${i}">Заменить</button></div></div>`,
       )
       .join("") || '<p class="empty">Выберите ингредиенты</p>';
   recipeTotals();
@@ -381,9 +385,9 @@ function recipeData() {
 function recipeTotals() {
   if (!$("#recipeForm")) return;
   const r = recipeData();
-  if (!r.cooked || !r.servings || !r.items.length) {
+  if (!finite(r.cooked,1,50000) || !Number.isInteger(r.servings) || !finite(r.servings,1,1000) || !r.items.length || r.items.some(x=>!finite(x.grams,1,5000)||!Food.validQuantity(x))) {
     $("#recipeTotal").textContent =
-      "Добавьте ингредиенты и укажите готовый вес.";
+      "Проверьте количество ингредиентов, готовый вес и число порций.";
     return;
   }
   const z = recipeCalc(r);
@@ -436,3 +440,39 @@ document.addEventListener("change", (event) => {
   updateMealShortcut();
   updateMealVisualReference();
 });
+
+
+function recipeReplacement(index=-1){
+  recipeReplaceIndex=Number.isInteger(index)&&recipeDraft[index]?index:-1;
+  const hint=$("#recipeReplaceHint");
+  if(!hint)return;
+  hint.hidden=recipeReplaceIndex<0;
+  if(recipeReplaceIndex>=0){
+    hint.querySelector("span").textContent="Заменить: "+recipeDraft[recipeReplaceIndex].product.name+". Выберите новый ингредиент.";
+    $("#recipeSearch").value="";
+    recipeSearch("");
+    $("#recipeSearch").focus();
+    $("#recipeSearch").scrollIntoView({block:"center",behavior:"auto"});
+  }
+}
+function selectRecipeIngredient(product){
+  if(!product||product.source==="Мой рецепт")return;
+  if(recipeReplaceIndex>=0){
+    const old=recipeDraft[recipeReplaceIndex];
+    if(!old){recipeReplacement();return;}
+    const next=newFoodItem(product);
+    const sameUnit=Food.baseUnit(old.product)===Food.baseUnit(product);
+    // Retain base amount only when units are comparable; do not infer density.
+    next.grams=sameUnit&&finite(old.grams,1,5000)?old.grams:0;
+    recipeDraft[recipeReplaceIndex]=next;
+    recipeReplacement();
+    drawRecipe();
+    if(!next.grams)notify("Укажите количество нового ингредиента.");
+  }else if(recipeDraft.length<100){
+    recipeDraft.push(newFoodItem(product));
+    drawRecipe();
+  }
+}
+function recipeStillCurrent(){
+  return !recipeId||Plan.sameSlot(recipeOriginal,(S.recipes||[]).find(r=>r.id===recipeId));
+}

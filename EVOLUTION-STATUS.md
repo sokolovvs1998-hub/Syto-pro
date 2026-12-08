@@ -36,3 +36,7 @@
 - Обновлены основные ежедневные сценарии. Остальные экраны сохраняют интерфейс Signature и будут обновляться в своих блоках.
 - Камера и OCR работают в существующих сценариях. Фото блюда даёт визуальную ссылку для ручного ввода состава и порции. Выбор автономной модели и измерение её качества остаются в бэклоге.
 - Следующий блок — перенос блюда в недельном плане, редактирование рецепта и новые локальные позиции с документированным источником. Начать с `preview/src/food-ui.js`, сценариев планировщика в `preview/src/app.js` и существующих проверок Nutrition 0.4. [План](EVOLUTION-ROADMAP.md)
+
+## Calendar and recipe editing — checkpoint 2
+
+Added calendar jump to any date/today; weekly meal cards show position count and calories. New copy/move preview preserves exact product/portion/ingredient snapshots, blocks occupied target plans, target diary records and confirmed days, permits copying but not moving logged source, checks stale source and uses existing revision-checked transaction. Never logs automatically. Recipe editor can replace one ingredient, retains base amount only for identical mass/volume units, requires new quantity otherwise; corrected row removal index, blocks stale recipe save/delete, validates totals. Twelve isolated transfer assertions passed; two Node tests and a narrow browser scenario (copy, move, recipe history, offline reload) added. Targeted Chromium/WebKit workflow only; no native build or physical testing. CI pending. Catalog expansion and other screens remain open.

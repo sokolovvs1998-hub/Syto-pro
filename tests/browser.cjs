@@ -303,6 +303,63 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     } finally { await context.close(); }
   });
 
+  await t.test("Evolution: calendar transfer preserves snapshots and recipe replacement keeps history",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try{
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      const dates=await page.evaluate(async()=>{
+        const date=today(),next=shift(date,1),later=shift(date,2);
+        const r={id:"evo-recipe",name:"Тестовый рецепт",cooked:200,servings:2,items:[{product:C.snapshot(C.products.find(p=>p.id==="sr28-20445")),grams:150},{product:C.snapshot(C.products.find(p=>p.id!== "sr28-20445"&&p.unit==="g")),grams:50}]};
+        const product={id:r.id,...recipeCalc(r).product};
+        const item={product,grams:100,ingredients:Plan.ingredientSnapshot({product,grams:100},r)};
+        const ok=await change(s=>{
+          (s.recipes??=[]).push(r);s.custom.push(product);
+          s.food.push({id:"evo-history",date,meal:"Завтрак",product,grams:100});
+          writablePlan(s).slots.push({date,meal:"Обед",id:Plan.slotId(date,"Обед"),logged:false,items:[item]});
+          writablePlan(s).slots.push({date:next,meal:"Обед",id:Plan.slotId(next,"Обед"),logged:false,items:[item]});
+        });
+        if(!ok)throw Error("fixture");
+        render();return {date,next,later,old:JSON.stringify(item),history:JSON.stringify(S.food)};
+      });
+      await click(page,"open-planner");
+      await page.locator('[data-action="plan-transfer"][data-date="'+dates.date+'"][data-meal="Обед"]').click();
+      const form=page.locator("#planTransferForm");
+      assert.equal(await form.locator('button[type="submit"]').isDisabled(),true);
+      await form.locator('[name="meal"]').selectOption("Завтрак");
+      assert.equal(await form.locator('button[type="submit"]').isDisabled(),false);
+      await formSubmit(page,"planTransferForm");await stable(page);
+      assert.equal(await page.evaluate(()=>planState().slots.length),3);
+      assert.equal(await page.evaluate(d=>JSON.stringify(planState().slots.find(x=>x.date===d&&x.meal==="Завтрак").items[0]),dates.next),dates.old);
+      await page.locator("#planJumpDate").fill(dates.date);
+      await page.locator('[data-action="plan-transfer"][data-date="'+dates.date+'"][data-meal="Обед"]').click();
+      await form.locator('[name="mode"]').selectOption("move");
+      await form.locator('[name="destination"]').fill(dates.later);
+      await form.locator('[name="meal"]').selectOption("Ужин");
+      await form.locator('button[type="submit"]').click();await stable(page);
+      assert.equal(await page.evaluate(d=>planState().slots.some(x=>x.date===d&&x.meal==="Обед"),dates.date),false);
+      assert.equal(await page.evaluate(d=>JSON.stringify(planState().slots.find(x=>x.date===d&&x.meal==="Ужин").items[0]),dates.later),dates.old);
+      await page.locator('#nav [data-page="food"]').click();
+      await page.locator('[data-action="recipe-edit"][data-id="evo-recipe"]').click();
+      await page.locator('[data-action="recipe-replace"][data-id="0"]').click();
+      await page.locator("#recipeSearch").fill("авокадо");
+      await page.locator("#recipeResults [data-action=recipe-add]").first().click();
+      assert.equal(await page.locator("#recipeRows .food-edit-row").count(),2);
+      assert.equal(await page.locator("#recipeRows input[type=number]").first().inputValue(),"150");
+      await formSubmit(page,"recipeForm");await stable(page);
+      assert.equal(await page.evaluate(()=>S.recipes.find(r=>r.id==="evo-recipe").items[0].product.id==="sr28-20445"),false);
+      assert.equal(await page.evaluate(()=>JSON.stringify(S.food)),dates.history);
+      assert.equal(await page.evaluate(d=>JSON.stringify(planState().slots.find(x=>x.date===d&&x.meal==="Ужин").items[0]),dates.later),dates.old);
+      await page.waitForFunction(()=>navigator.serviceWorker.controller);
+      await context.setOffline(true);await page.reload();
+      await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>planState().slots.length),3);
+      assert.equal(await page.evaluate(()=>JSON.stringify(S.food)),dates.history);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+  });
+
   if (process.env.SYTO_EVOLUTION_ONLY === "1") return;
 
   await t.test("Health import: permission, preview, correction, export and deletion at 320px", async () => {

@@ -1691,15 +1691,20 @@ document.addEventListener("click", async (ev) => {
     const r = (S.recipes || []).find((x) => x.id === b.dataset.id);
     if (r) recipeForm(r, a === "recipe-duplicate");
   } else if (a === "recipe-add") {
-    const p = findFood(b.dataset.id);
-    if (p && recipeDraft.length < 100) {
-      recipeDraft.push(newFoodItem(p));
+    selectRecipeIngredient(findFood(b.dataset.id));
+  } else if (a === "recipe-replace") {
+    recipeReplacement(Number(b.dataset.id));
+  } else if (a === "recipe-replace-cancel") {
+    recipeReplacement();
+  } else if (a === "recipe-remove") {
+    const index=Number(b.dataset.i);
+    if(Number.isInteger(index)&&index>=0&&index<recipeDraft.length){
+      recipeReplacement();
+      recipeDraft.splice(index,1);
       drawRecipe();
     }
-  } else if (a === "recipe-remove") {
-    recipeDraft.splice(i, 1);
-    drawRecipe();
   } else if (a === "recipe-delete") {
+    if(!recipeStillCurrent()){notify("Рецепт изменился. Откройте его заново.");return;}
     if (
       confirm("Удалить рецепт? Старые записи останутся.") &&
       (await change((s) => {
@@ -1771,6 +1776,8 @@ document.addEventListener("submit", async (ev) => {
     )
       done("Тренировка сохранена");
   } else {
+    if(recipeReplaceIndex>=0){notify("Выберите замену ингредиента или отмените замену.");return;}
+    if(!recipeStillCurrent()){notify("Рецепт изменился. Откройте его заново.");return;}
     const r = recipeData();
     if (!validRecipe(r)) {
       notify("Проверьте ингредиенты и готовый вес");

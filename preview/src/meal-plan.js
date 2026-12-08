@@ -96,5 +96,18 @@
     if(expected==null||current==null)return expected==null&&current==null;
     return JSON.stringify(expected)===JSON.stringify(current);
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot };
+  // A transfer copies the existing snapshots, not the current recipe or catalog.
+  function transfer(slots,source,destination,mode,hasFact=false){
+  if(!["copy","move"].includes(mode)||!source?.items?.length||!destination?.date||!destination?.meal)return {code:"invalid"};
+  const current=slots.find(s=>s.id===source.id);
+  if(!current||JSON.stringify(current)!==JSON.stringify(source))return {code:"stale"};
+  const key=destination.date+"|"+destination.meal;
+  if(key===source.id)return {code:"same"};
+  if(mode==="move"&&current.logged)return {code:"logged"};
+  if(slots.some(s=>s.id===key)||hasFact)return {code:"occupied"};
+  if(mode==="copy"&&slots.length>=5000)return {code:"limit"};
+  const copy={date:destination.date,meal:destination.meal,id:key,items:JSON.parse(JSON.stringify(current.items)),logged:false};
+  return {code:"ok",slots:[...slots.filter(s=>mode!=="move"||s.id!==source.id),copy]};
+}
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot, transfer };
 })(globalThis);
