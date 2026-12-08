@@ -17,3 +17,29 @@ test("all shipped brand rows parse and have unique GTIN keys",()=>{
  assert.equal(new Set(rows.map(p=>p.id)).size,rows.length);
  if(pack.scanned)assert.ok(rows.length>=1000);
 });
+
+test("large reference catalog is indexed once across cloned diary states",()=>{
+ const count=100000;
+ const refs=Array.from({length:count},(_,i)=>({id:"ref-"+i,name:"Продукт "+i,syn:"",source:"test",category23:"custom"}));
+ let indexed=0;
+ const cached=SytoSearch.catalogCache(p=>{indexed++;return p.category23});
+ const custom=[{id:"mine",name:"Мой йогурт",syn:"",category23:"custom"}];
+ const first=cached(custom,refs);
+ assert.equal(indexed,count+1);
+ for(let i=0;i<10;i++)assert.equal(cached(structuredClone(custom),refs),first);
+ assert.equal(indexed,count+1);
+ assert.equal(first.byId.get("ref-99999"),refs[99999]);
+ const edited=[{...custom[0],name:"Новый йогурт"}];
+ const next=cached(edited,refs);
+ assert.notEqual(next,first);
+ assert.equal(indexed,count+2);
+ assert.equal(SytoSearch.search(next,"новый йогурт")[0].id,"mine");
+ const shadow={...custom[0],id:"ref-99999"};
+ const withShadow=cached([shadow],refs);
+ assert.equal(withShadow.byId.get(shadow.id).name,shadow.name);
+ assert.equal([...withShadow.rows].filter(x=>x.product.id===shadow.id).length,1);
+ const empty=cached([],refs);
+ assert.equal(empty.byId.get(shadow.id),refs[99999]);
+ const more=[...refs,{id:"new",name:"Новый продукт",syn:"",category23:"custom"}];
+ assert.equal(cached([],more).byId.get("new").name,"Новый продукт");
+});
