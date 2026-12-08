@@ -42,7 +42,7 @@ function athleteCalendar() {
           .map(
             (
               s,
-            ) => `<div class="row wrap"><span>${esc(names.get(s.template) || (s.template ? "Шаблон удалён" : "День отдыха"))}${s.time ? " · " + s.time : ""}${finished.has(s.id) ? " · выполнено" : ""} · ${esc(programs.get(s.program) || "Программа")}</span>
+            ) => `<div class="row wrap"><span>${esc(names.get(s.template) || (s.template ? "Шаблон удалён" : "День отдыха"))}${s.time ? " · " + s.time : ""}${finished.has(s.id) ? " · выполнено" : ""}${s.template&&a.programs.find(p=>p.id===s.program)?.cycle?.lightWeeks.includes(s.cycleWeek??Athlete.cycleWeek(a.programs.find(p=>p.id===s.program),s.date))?" · облегчённая неделя":""} · ${esc(programs.get(s.program) || "Программа")}</span>
       ${!finished.has(s.id) && s.template && names.has(s.template) && d <= today() ? `<button class="btn plain" data-action="athlete-slot-start" data-id="${esc(s.id)}">Начать</button>` : ""}
       ${!finished.has(s.id) && s.template ? `<button class="btn plain" data-action="athlete-slot-move" data-id="${esc(s.id)}">Перенести</button>` : ""}</div>`,
           )
@@ -128,7 +128,7 @@ function drawTemplateRows() {
     <div class="grid"><label>Подходы<input type="number" min="1" max="100" required data-template-prop="count" value="${e.sets.length}"></label>
     <label>${e.unit === "seconds" ? "Секунды" : "Повторы"}<input type="number" min="1" max="1000" required data-template-prop="reps" value="${e.sets[0].reps}"></label>
     ${e.mode !== "body" ? `<label>Вес, кг<input type="number" min="0" max="1000" step="0.1" required data-template-prop="load" value="${e.sets[0].load}"></label>` : ""}</div>
-    ${e.unit==="reps"?`<div class="grid"><label>Диапазон от<input type="number" min="1" max="100" required data-rep-bound="min" value="${Athlete.repRange(e).min}"></label><label>Диапазон до<input type="number" min="1" max="100" required data-rep-bound="max" value="${Athlete.repRange(e).max}"></label></div>`:""}
+    ${e.unit==="reps"?`<div class="grid"><label>Диапазон от<input type="number" min="1" max="100" required data-rep-bound="min" value="${e.repRange?.min??8}"></label><label>Диапазон до<input type="number" min="1" max="100" required data-rep-bound="max" value="${e.repRange?.max??12}"></label></div>`:""}
     <button type="button" class="btn plain" data-action="athlete-template-row-remove">Убрать</button></section>`,
       )
       .join("") || '<p class="empty">Выберите упражнения для шаблона.</p>';
@@ -235,6 +235,11 @@ function athleteStrengthPanel() {
 document.addEventListener("input", (ev) => {
   const t = ev.target;
   if (t.id === "athlete-template-query") templateSearch();
+  if(t.dataset.repBound&&t.value&&t.validity.valid){
+    const row=templateDraft?.exercises[Number(t.closest("[data-template-index]").dataset.templateIndex)];
+    if(row){row.repRange={...(row.repRange||Athlete.repRange(row)),[t.dataset.repBound]:Number(t.value)};}
+    return;
+  }
   if (!t.dataset.templateProp || !t.validity.valid || !t.value) return;
   const e =
       templateDraft.exercises[
