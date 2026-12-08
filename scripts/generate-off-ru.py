@@ -48,7 +48,7 @@ def convert(p):
  extras={k:v for k,v in extras.items() if v is not None}
  display=name if brand.casefold() in name.casefold() or len(name)+len(brand)+3>120 else name+" · "+brand
  market=sorted(countries & REGIONS)
- return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market],None
+ return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market,sorted({t for t in categories if isinstance(t,str) and 0<len(t)<=200})[:100]],None
 
 def generate(output,local=None):
  import duckdb
@@ -82,6 +82,14 @@ def generate(output,local=None):
   if len(rows)>=LIMIT:break
  if len(rows)<1000:raise ValueError("Too few usable products: "+str(len(rows)))
  pack={"version":1,"source":"Open Food Facts · ODbL","revision":REVISION,"url":SOURCE,"license":"https://opendatacommons.org/licenses/odbl/1-0/","scanned":scanned,"skipped":dict(skipped),"foods":sorted(rows,key=lambda x:x[0])}
+ # A taxonomy-only refresh of this pinned dataset must not silently change
+ # previously imported GTINs, source values, units or product names.
+ if output.exists():
+  previous=json.loads(output.read_text(encoding="utf-8"))
+  if previous.get("revision")==REVISION and previous.get("foods"):
+   old={r[0]:r[:8] for r in previous["foods"]}
+   new={r[0]:r[:8] for r in pack["foods"]}
+   if old!=new:raise ValueError("Pinned taxonomy refresh changed existing products")
  output.write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
  print(json.dumps({"included":len(rows),"scanned":scanned,"skipped":dict(skipped),"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"bytes":output.stat().st_size}))
 if __name__=="__main__":
