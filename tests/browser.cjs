@@ -307,8 +307,9 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       assert.equal(await page.locator("#cartRows input[type=number]").count(),2);
       await click(page,"close");
       await page.locator('#nav [data-page="food"]').click();
-      await page.getByText("Заготовки рецептов",{exact:true}).click();
-      await page.getByRole("button",{name:"Овсянка с бананом и миндалём · Завтрак",exact:true}).click();
+      await page.getByText(/^Заготовки рецептов · \d+$/).click();
+      await page.getByText(/^Завтрак · \d+$/).click();
+      await page.getByRole("button",{name:"Овсянка с бананом и миндалём",exact:true}).click();
       assert.equal(await page.locator("#recipeRows input[type=number]").count(),3);
       assert.equal(await page.locator("#recipeForm [name=cooked]").inputValue(),"");
       await fill(page,"recipeForm",{cooked:275,servings:1});
