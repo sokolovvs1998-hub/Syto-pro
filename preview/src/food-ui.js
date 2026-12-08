@@ -31,6 +31,28 @@ function findFoods(query, options = {}) {
   const { catalog, ...context } = foodSearchState();
   return Search.search(catalog, query, { ...context, ...options });
 }
+// Local category glyphs from the approved concept; they do not represent actual product photos.
+const adaptiveFoodGlyphs={
+ dairy:'<path d="M9 3h6v3l2 3v12H7V9l2-3V3ZM7 13h10"/>',
+ groats:'<path d="M12 21V5m0 4c0-3 2-5 4-6 0 3-1 5-4 6Zm0 4c0-3-2-5-4-6 0 3 1 5 4 6Zm0 4c0-3 2-5 4-6 0 3-1 5-4 6Z"/>',
+ meat:'<path d="M6 15c-2-4 1-9 6-9s8 4 6 9c-1 3-4 4-6 4s-5-1-6-4ZM10 12c1-1 3-1 4 0"/>',
+ fish:'<path d="M3 12c3-4 7-5 10-5s6 2 8 5c-2 3-5 5-8 5s-7-1-10-5Zm18 0 1-3v6Z"/><circle cx="8" cy="11" r="1"/>',
+ veg:'<path d="M5 19C5 11 10 5 19 5c0 8-5 14-14 14Zm0 0c3-5 7-9 11-11"/>',
+ fruit:'<circle cx="12" cy="14" r="7"/><path d="M12 7V4m0 1c2-2 4-2 5-1-1 2-3 3-5 2Z"/>',
+ bread:'<path d="M4 11c0-3 3-5 8-5s8 2 8 5c0 1-1 2-2 2v6H6v-6c-1 0-2-1-2-2Zm5 2v3m4-3v3"/>',
+ drinks:'<path d="M6 5h12l-1.5 14a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2L6 5Zm.7 6h10.6"/>',
+ sport:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm1 5-4 5h3l-1 4 4-5h-3Z"/>',
+ dishes:'<path d="M3 13h18c-1 5-4 7-9 7s-8-2-9-7ZM8 9c-3-3 3-4 0-7m5 7c-3-3 3-4 0-7"/>',
+ nuts:'<path d="M12 4c5 0 8 4 8 8s-3 8-8 8-8-4-8-8 3-8 8-8Zm0 0c-3 4-3 12 0 16"/>',
+ beans:'<path d="M17 5c5 4 1 12-5 14-6 2-10-4-7-8 2-3 5 1 7-1s1-8 5-5Z"/>',
+ other:'<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 12h6m-3-3v6"/>'
+};
+function adaptiveFoodGlyph(food){
+ const cat=category23(food);
+ const key=Object.hasOwn(adaptiveFoodGlyphs,cat)?cat:"other";
+ return '<span class="adaptive-food-glyph" data-category="'+key+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+adaptiveFoodGlyphs[key]+'</svg></span>';
+}
+
 function foodSearchResults(query, options = {}) {
   const { catalog, ...context } = foodSearchState();
   return Search.searchDetailed(catalog, query, { ...context, ...options });
@@ -323,7 +345,7 @@ function filterFood(q) {
       .slice(0, 60)
       .map(
         (f) =>
-          `<div class="entry evo-food-result"><div class="row"><button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]} · ${esc(f.source || "Мой продукт")}</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details></div>`,
+          `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]} · ${esc(f.source || "Мой продукт")}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details></div>`,
       )
       .join("") || '<p class="empty">Нет подходящих продуктов. Попробуйте другое название, сбросьте фильтры или откройте расширенный каталог.</p>';
   if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
