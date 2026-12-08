@@ -106,10 +106,10 @@ function home() {
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
     <section class="evo-energy" aria-label="Питание за день" style="--adaptive-fill:${target > 0 && calories !== null ? Math.max(0,Math.min(100,calories/target*100)) : 0}%">
       <div class="evo-energy-head"><h2>Питание за день</h2><button class="hero-link" data-action="scan-direct">Штрихкод ${icon("right")}</button></div>
-      <div class="evo-energy-reading"><strong>${fmt(calories)}</strong><span>ккал записано</span></div>
+      <div class="evo-energy-reading"><strong>${target > 0 && calories !== null ? num(Math.abs(target-calories)) : fmt(calories)}</strong><span>${target > 0 && calories !== null ? (calories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
       <div class="evo-energy-context">
         ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
-        ${energyHint ? `<span>${energyHint}</span>` : ""}
+        ${target > 0 && calories !== null ? `<span>Записано ${num(calories)} ккал</span>` : energyHint ? `<span>${energyHint}</span>` : ""}
       </div>
       ${progress}
       <div class="evo-macros">${macros}</div>
