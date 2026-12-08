@@ -705,7 +705,7 @@ function recipeCards() {
 function recipesPanel() {
   return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
     ${recipeStarterCards()}
-    <h3>Мои рецепты</h3>${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
+    <section class="ux-recipe-reference"><h3>Рецепты народов мира</h3><p class="muted">501 рецепт с инструкциями. Сначала Россия и соседние страны.</p><button type="button" class="btn secondary full" data-action="reference-recipes">Открыть справочник рецептов</button></section><h3>Мои рецепты</h3>${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
 }
 function scaleRecipeDraft(form) {
   const original=recipeData();
@@ -906,3 +906,36 @@ function recipeStillCurrent(){
 }
 
 document.addEventListener("change",async event=>{if(event.target.id!=="uxFoodSource")return;const form=event.target.form;filterFood($("#foodSearch").value);if(event.target.value!=="international")return;const status=form.querySelector("[data-catalog-state]");if(status)status.textContent="Подключаем международный архив…";const results=await Promise.allSettled([SytoBrands.loadUsda(),SytoBrands.loadUsdaExtra()]);if(!form.isConnected)return;filterFood(form.querySelector("#foodSearch").value);if(status)status.textContent=results.some(r=>r.status==="rejected")?"Часть международного архива недоступна.":"";});
+
+let referenceRecipePack, referenceRecipeRequest;
+const referenceRecipeRegions=new Set(["RU","BY","UA","KZ","AM","GE","UZ","AZ","KG","TJ","MD","TM"]);
+const referenceRecipeUnits={g:"г",kg:"кг",ml:"мл",l:"л",piece:"шт.",tbsp:"ст. л.",tsp:"ч. л.",clove:"зубч.",toTaste:"по вкусу",pinch:"щепотка",bunch:"пучок",cup:"чашка",slice:"ломтик"};
+async function loadReferenceRecipes(){
+ if(referenceRecipePack)return referenceRecipePack;
+ referenceRecipeRequest??=fetch("./catalog/unitools-recipes-ru.json").then(async response=>{
+  if(!response.ok)throw Error("recipes");
+  const pack=await response.json();
+  if(pack.version!==1||pack.license!=="CC BY-SA 4.0"||!Array.isArray(pack.recipes)||pack.recipes.length!==501)throw Error("recipe format");
+  return referenceRecipePack=pack;
+ }).catch(e=>{referenceRecipeRequest=null;throw e;});
+ return referenceRecipeRequest;
+}
+function referenceRecipeList(){
+ const root=$("#referenceRecipeResults");if(!root||!referenceRecipePack)return;
+ const query=C.normalize($("#referenceRecipeQuery").value),region=$("#referenceRecipeRegion").value;
+ const pack=referenceRecipePack,countries=new Map(pack.countries.map(c=>[c.code,c.name]));
+ const recipes=pack.recipes.filter(r=>(region==="all"||referenceRecipeRegions.has(r.country))&&query.split(/\s+/).filter(Boolean).every(word=>C.normalize(r.name+" "+countries.get(r.country)+" "+r.ingredients.map(i=>i.name).join(" ")).includes(word)));
+ $("#referenceRecipeCount").textContent="Найдено: "+recipes.length;
+ root.innerHTML=recipes.map(r=>'<button type="button" class="foodchoice full" data-action="reference-recipe-detail" data-slug="'+esc(r.slug)+'"><b>'+esc(r.name)+'</b><span class="muted"> '+esc(countries.get(r.country)||r.country)+' · '+r.servings+' порц.</span></button>').join("")||'<p class="empty">Нет совпадений.</p>';
+}
+async function openReferenceRecipes(){
+ openSheet("Библиотека рецептов",'<label>Поиск блюда или ингредиента<input id="referenceRecipeQuery" type="search" placeholder="Борщ, плов, курица…"></label><label>Кухня<select id="referenceRecipeRegion"><option value="regional">Россия и соседние страны</option><option value="all">Все страны</option></select></label><p id="referenceRecipeCount" role="status">Загружаем рецепты…</p><div id="referenceRecipeResults"></div><p class="muted">Источник: UniTools — theunitools.com · CC BY-SA 4.0. Русская версия, без фотографий.</p>');
+ const root=$("#referenceRecipeResults");try{await loadReferenceRecipes();if(root.isConnected)referenceRecipeList();}catch{if(root.isConnected)$("#referenceRecipeCount").textContent="Не удалось открыть справочник. Попробуйте снова.";}
+}
+function referenceRecipeDetail(slug){
+ const r=referenceRecipePack?.recipes.find(x=>x.slug===slug);if(!r)return;const n=r.nutritionPerServing||{};
+ openSheet(esc(r.name),'<button class="btn plain" type="button" data-action="reference-recipes">← Все рецепты</button><p>'+esc(r.summary)+'</p><p class="muted">Порций: '+r.servings+' · Подготовка '+r.prepMinutes+' мин · Приготовление '+r.cookMinutes+' мин</p><p class="notice">Оценка источника на порцию: '+esc(String(n.calories??"—"))+' ккал · Б '+esc(String(n.protein??"—"))+' · Ж '+esc(String(n.fat??"—"))+' · У '+esc(String(n.carbs??"—"))+' г. Не значение на 100 г.</p><h3>Ингредиенты</h3>'+r.ingredients.map(i=>'<p>'+esc(i.name)+' · '+esc(i.quantity==null?(referenceRecipeUnits[i.unit]||i.unit):String(i.quantity)+" "+(referenceRecipeUnits[i.unit]||i.unit))+(i.note?' · '+esc(i.note):"")+'</p>').join("")+'<h3>Приготовление</h3><ol>'+r.steps.map(s=>'<li>'+esc(s.text)+'</li>').join("")+'</ol><button type="button" class="btn secondary full" data-action="reference-recipe-create" data-slug="'+esc(r.slug)+'">Создать свой рецепт по этому блюду</button><p class="muted">UniTools — theunitools.com · CC BY-SA 4.0. Для записи в дневник подтвердите ингредиенты и фактический вес готового блюда.</p>');
+}
+document.addEventListener("input",e=>{if(e.target.id==="referenceRecipeQuery")referenceRecipeList();});
+document.addEventListener("change",e=>{if(e.target.id==="referenceRecipeRegion")referenceRecipeList();});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.action==="reference-recipes")openReferenceRecipes();if(b.dataset.action==="reference-recipe-detail")referenceRecipeDetail(b.dataset.slug);if(b.dataset.action==="reference-recipe-create"){const r=referenceRecipePack?.recipes.find(x=>x.slug===b.dataset.slug);if(r)recipeForm({name:r.name,servings:r.servings,items:[]});}});
