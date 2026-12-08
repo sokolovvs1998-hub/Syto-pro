@@ -554,8 +554,8 @@ function render() {
   ];
   $("#nav").innerHTML = nav
     .map(
-      ([p, n, i]) =>
-        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>`,
+      ([p, n, i], index) =>
+        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>${index === 1 ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
     )
     .join("");
   $("#settingsIcon").innerHTML = icon("gear");
