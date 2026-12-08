@@ -4,7 +4,7 @@ require("../preview/src/exercise-catalog.js");
 require("../preview/src/athlete.js");
 const C=SytoExercises,A=SytoAthlete;
 test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
- assert.ok(C.exercises.length>=125);
+ assert.ok(C.exercises.length>=275);
  assert.equal(new Set(C.exercises.map(x=>x.id)).size,C.exercises.length);
  assert.equal(new Set(C.exercises.map(x=>x.name)).size,C.exercises.length);
  for(const e of C.exercises){
@@ -29,7 +29,9 @@ test("replacement retains completed sets and initializes new ones independently"
  const e=C.exercises.find(x=>x.id==="bench-press"),next=C.exercises.find(x=>x.id==="db-floor-press");
  const original=A.exerciseRow(e);
  original.sets=[{...A.blankSet(),reps:8,load:60,done:true},{...A.blankSet(),reps:8,load:60},{...A.blankSet(),reps:8,load:60}];
- const d=A.makeDraft("one","2026-12-08","Зал",[original],1000),before=JSON.stringify(A.completed(d));
+ const d=A.makeDraft("one","2026-12-08","Зал",[original],1000);
+ assert.equal(A.toggleSet(d,0,0,2000),true);
+ const before=JSON.stringify(A.completed(d));
  assert.equal(A.replaceExercise(d,0,next),true);
  assert.equal(JSON.stringify(A.completed(d)),before);
  assert.equal(d.exercises.length,2);
@@ -38,5 +40,17 @@ test("replacement retains completed sets and initializes new ones independently"
  assert.ok(A.validDraft(d,()=>true));
  assert.equal(A.replaceExercise(d,1,next),false);
  const limit=A.makeDraft("two","2026-12-08","Зал",Array.from({length:50},()=>structuredClone(original)),1000);
+ assert.equal(A.toggleSet(limit,0,0,2000),true);
  assert.equal(A.replaceExercise(limit,0,next),false);
+});
+
+test("specialized equipment, new muscle groups and load modes are distinct",()=>{
+ assert.ok(C.search("кольца",{gear:"rings"}).length>=2);
+ assert.ok(C.search("",{primary:"adductors"}).length>=4);
+ assert.ok(C.search("",{primary:"forearms"}).length>=8);
+ assert.equal(C.exercises.find(e=>e.id==="weighted-pullup").loadMode,"added");
+ assert.equal(C.exercises.find(e=>e.id==="assisted-dips").loadMode,"assist");
+ assert.equal(C.exercises.find(e=>e.id==="jump-rope").unit,"seconds");
+ assert.equal(C.exercises.find(e=>e.id==="wall-slide").type,"functional");
+ assert.equal(C.exercises.find(e=>e.id==="sled-push").loadMode,"implement");
 });
