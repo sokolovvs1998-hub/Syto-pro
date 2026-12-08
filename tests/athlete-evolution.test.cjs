@@ -58,8 +58,8 @@ test("specialized equipment, new muscle groups and load modes are distinct",()=>
 
 test("all starter programs instantiate independent editable templates and valid calendars",()=>{
  const presets=A.programPresets();
- assert.equal(presets.length,27);
- assert.equal(new Set(presets.map(p=>p.id)).size,27);
+ assert.equal(presets.length,47);
+ assert.equal(new Set(presets.map(p=>p.id)).size,47);
  const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d));
  const shiftDate=(d,n)=>{const date=new Date(d+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+n);return date.toISOString().slice(0,10)};
  let counter=0;const makeId=()=>"preset-test-"+(++counter);
@@ -77,7 +77,7 @@ test("all starter programs instantiate independent editable templates and valid 
   assert.equal(A.addPreset(state,plan,validDate),false);
   assert.equal(JSON.stringify(state),before);
  }
- assert.equal(state.athlete.programs.length,27);
+ assert.equal(state.athlete.programs.length,47);
  const copy=A.presetPreview(presets[0].id);
  copy.sessions[0].rows[0][1]=99;
  assert.notEqual(A.presetPreview(copy.id).sessions[0].rows[0][1],99);
