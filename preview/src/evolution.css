@@ -110,3 +110,9 @@
 .evo-food-result summary { min-height: 32px; align-content: center; }
 .evo-food-result details p { margin: .2rem .45rem .45rem 0; }
 #mealVisualReference img { display: block; max-width: 100%; max-height: 16rem; object-fit: contain; margin-top: .5rem; border-radius: var(--radius-control); }
+.evo-next-set { grid-column: 1 / -1; min-inline-size: 0; }
+.evo-next-set p { margin: .15rem 0 .4rem; overflow-wrap: anywhere; }
+.evo-next-set .btn { min-height: 46px; }
+.evo-review [aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+.athlete-livebar { top: 3.65rem; }
+.evo-energy-context .hero-target { color: inherit; margin: 0; font: inherit; }

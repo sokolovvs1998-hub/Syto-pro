@@ -65,7 +65,7 @@ function home() {
       <div class="evo-energy-head"><h2>Питание за день</h2><button class="hero-link" data-action="scan-direct">Штрихкод ${icon("right")}</button></div>
       <div class="evo-energy-reading"><strong>${fmt(calories)}</strong><span>ккал записано</span></div>
       <div class="evo-energy-context">
-        ${target ? `<span>Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
+        ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
         ${energyHint ? `<span>${energyHint}</span>` : ""}
       </div>
       ${progress}

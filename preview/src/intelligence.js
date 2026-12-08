@@ -9,8 +9,9 @@
     const t=days.map(d=>Date.parse(d.date+"T00:00:00Z"));
     return t.every((v,i)=>Number.isFinite(v)&&new Date(v).toISOString().slice(0,10)===days[i].date&&(i===0||v-t[i-1]===86400000));
   }
-  function weekly(days){
-    if(!validDates(days,7))return null;
+  function review(days, length){
+    if (![7,30].includes(length) || !validDates(days,length)) return null;
+    const minimum = length === 7 ? 3 : 12;
     const keys=["k","p","f","c","fib"];
     const nutrients=Object.fromEntries(keys.map(k=>{
       const known=days.filter(d=>d.complete&&finite(d.actual?.[k],0,1e6));
@@ -19,8 +20,10 @@
     }));
     const weight=days.filter(d=>finite(d.kg,25,400)).map(d=>d.kg);
     const sleep=days.filter(d=>finite(d.sleep,0,24)).map(d=>d.sleep);
-    return {logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=3?mean(weight):null},sleep:{count:sleep.length,mean:sleep.length>=3?mean(sleep):null},sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
+    return {minimum,logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=minimum?mean(weight):null},sleep:{count:sleep.length,mean:sleep.length>=minimum?mean(sleep):null},sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
   }
+
+  const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
   // This is an evidence gate, not a model that measures energy expenditure.
@@ -101,5 +104,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,assess,comparableDayGoals,strengthChanges};
 })(globalThis);

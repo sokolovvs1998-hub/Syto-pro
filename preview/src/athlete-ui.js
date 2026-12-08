@@ -85,7 +85,7 @@ function showLive() {
     "Тренировка",
     `<div class="athlete-livebar"><div><b id="athlete-clock"></b><div class="muted" id="athlete-rest" role="timer"></div><small class="muted" id="athlete-progress"></small></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div>
     <p class="muted">Дата занятия: ${dateLabel(liveWorkout.date)}</p><label>Название занятия<input id="athlete-name" maxlength="120" value="${esc(liveWorkout.name)}"></label><div id="athlete-rows"></div>
-    <div class="athlete-live-footer"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn secondary" data-action="athlete-next">К подходу</button><button class="btn" data-action="athlete-review">Завершить</button></div>
+    <div class="athlete-live-footer"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn secondary" data-action="athlete-next">К подходу</button><div class="evo-next-set"><p class="muted" id="athlete-next-label"></p><button class="btn full" data-action="athlete-check-next" aria-describedby="athlete-next-label">Отметить подход</button></div><button class="btn plain" data-action="athlete-review">Завершить тренировку</button></div>
     <button class="btn plain" data-action="athlete-discard">Удалить черновик</button>`,
   );
   drawLive();
@@ -113,6 +113,11 @@ function refreshLiveClock() {
   const p=Athlete.progress(liveWorkout);
   $("#athlete-progress").textContent="Подходы: "+p.done+" / "+p.total;
   $('[data-action="athlete-next"]').disabled=p.next===null;
+  $('[data-action="athlete-check-next"]').disabled = !p.next || liveWorkout.paused !== null;
+  const label = $("#athlete-next-label");
+  const caption = p.next ? "Подход " + (p.next.j + 1) + " · " + liveWorkout.exercises[p.next.i].name
+    : p.total ? "Все подходы отмечены" : "Добавьте упражнение";
+  if (label.textContent !== caption) label.textContent = caption;
 }
 setInterval(refreshLiveClock, 1000);
 document.addEventListener("visibilitychange", refreshLiveClock);
@@ -293,6 +298,12 @@ function athleteHistoryForm(w) {
   );
 }
 
+let lastQuickCompletion;
+function nextSetControl() {
+  const next = Athlete.progress(liveWorkout).next;
+  return next ? $('#athlete-rows [data-ex-index="' + next.i + '"] [data-set-index="' + next.j + '"] [data-action="athlete-check"]') : null;
+}
+
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-action^='athlete-']");
   if (!b) return;
@@ -373,10 +384,21 @@ document.addEventListener("click", async (ev) => {
       if (d.exercises[i].sets.length > 1) d.exercises[i].sets.splice(j, 1);
     });
   }
-  else if (action === "athlete-next"){
-    const next=Athlete.progress(liveWorkout).next;
-    const target=next&&document.querySelector('[data-ex-index="'+next.i+'"] [data-set-index="'+next.j+'"]');
-    if(target){target.querySelector('[data-action="athlete-check"]').focus({preventScroll:true});target.scrollIntoView({block:"center",behavior:"auto"});}
+  else if (action === "athlete-next") {
+    const control = nextSetControl();
+    if (control) {
+      control.focus({ preventScroll: true });
+      control.closest("[data-set-index]").scrollIntoView({ block: "center", behavior: "auto" });
+    }
+  }
+  else if (action === "athlete-check-next") {
+    const control = nextSetControl();
+    if (!control || liveWorkout.paused !== null) return;
+    const time = performance.now();
+    if (lastQuickCompletion?.id === liveWorkout.id && time - lastQuickCompletion.time < 450) return;
+    const revision = liveWorkout.rev;
+    control.click();
+    if (liveWorkout.rev !== revision) lastQuickCompletion = { id: liveWorkout.id, time };
   }
   else if (action === "athlete-rest-more"||action==="athlete-rest-end")
     patchLive(d=>Athlete.adjustRest(d,action==="athlete-rest-more"?30:0,Date.now()),false)&&refreshLiveClock();

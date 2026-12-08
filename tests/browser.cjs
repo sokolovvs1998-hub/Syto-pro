@@ -215,6 +215,96 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   const platform =
     process.env.SYTO_BROWSER === "webkit" ? "webkit" : "chromium";
 
+  await t.test("Evolution: repeat a meal without changing its history, then search with a typo", async () => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 740 }, colorScheme: "dark", locale: "ru-RU", timezoneId: "Europe/Moscow" });
+    try {
+      const page = await context.newPage(), errors = [];
+      page.on("pageerror", error => errors.push(String(error)));
+      await start(page, url);
+      await page.evaluate(async () => {
+        await change(s => {
+          s.food.push({ id: "evolution-source", date: shift(day, -1), meal: "Завтрак", grams: 135,
+            product: { name: "Овсяная каша", k: 88, p: 2.7, f: 1.8, c: 15.2, fib: null } });
+        });
+        render();
+      });
+      await page.locator('.evo-meals [data-action="addfood"][data-meal="Завтрак"]').last().click();
+      await page.locator("#repeatMealShortcut").getByText(/позиций: 1/).waitFor();
+      await click(page, "repeat-meal");
+      assert.equal(await page.locator("#cartRows input[type=number]").inputValue(), "135");
+      assert.equal(await page.evaluate(() => S.food.length), 1);
+      await page.locator("#foodSearch").fill("авоокадо");
+      await page.getByText(/^Возможные совпадения:/).waitFor();
+      await page.locator("#foodList summary").first().click();
+      await page.getByText(/Тире означает/).first().waitFor();
+      await page.locator("#foodSearch").fill("авокадо");
+      await page.getByText(/^Показано продуктов:/).waitFor();
+      await formSubmit(page, "batchForm");
+      await stable(page);
+      const entries = await page.evaluate(() => S.food.map(row => ({ id: row.id, date: row.date, grams: row.grams, name: row.product.name, fib: row.product.fib ?? null })));
+      assert.equal(entries.length, 2);
+      assert.equal(entries[0].id, "evolution-source");
+      assert.notEqual(entries[1].id, entries[0].id);
+      assert.notEqual(entries[1].date, entries[0].date);
+      assert.equal(entries[1].grams, 135);
+      assert.equal(entries[1].name, entries[0].name);
+      assert.equal(entries[1].fib, null);
+      await page.reload();
+      await page.getByRole("heading", { name: "Сегодня", exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => S.food.length), 2);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
+  await t.test("Evolution: quick set confirmation and 7/30-day coverage at 320px", async () => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 740 }, locale: "ru-RU", timezoneId: "Europe/Moscow" });
+    try {
+      const page = await context.newPage(), errors = [];
+      page.on("pageerror", error => errors.push(String(error)));
+      await start(page, url);
+      await page.getByText("Персональный отчёт за 7 дней", { exact: true }).click();
+      await page.getByRole("button", { name: "30 дней", exact: true }).click();
+      await page.getByText("Персональный отчёт за 30 дней", { exact: true }).waitFor();
+      await page.getByText("Подтверждённое питание:", { exact: false }).filter({ hasText: "0/30" }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      await page.getByRole("button", { name: "7 дней", exact: true }).click();
+      await page.getByText("Персональный отчёт за 7 дней", { exact: true }).waitFor();
+      await page.locator('#nav [data-page="sport"]').click();
+      await click(page, "athlete-start");
+      await click(page, "athlete-add");
+      await page.locator("#athlete-search").fill("жим лёжа");
+      await page.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
+      const quick = page.locator('[data-action="athlete-check-next"]');
+      const first = page.locator('[data-set-index="0"]');
+      await first.getByLabel("Повторы", { exact: true }).fill("1001");
+      await quick.click();
+      assert.equal(await page.locator("#athlete-progress").innerText(), "Подходы: 0 / 1");
+      await first.getByLabel("Повторы", { exact: true }).fill("8");
+      await first.getByLabel("Кг", { exact: true }).fill("60");
+      await click(page, "athlete-set-add");
+      await quick.evaluate(button => { button.click(); button.click(); });
+      assert.equal(await page.locator("#athlete-progress").innerText(), "Подходы: 1 / 2");
+      assert.match(await page.locator("#athlete-next-label").innerText(), /Подход 2/);
+      const getDraft = () => page.evaluate(() => JSON.parse(localStorage.getItem("syto-active-workout-v1")));
+      const before = await getDraft();
+      assert.ok(before.restUntil);
+      await click(page, "athlete-pause");
+      assert.equal(await quick.isDisabled(), true);
+      await click(page, "athlete-pause");
+      const afterResume = await getDraft();
+      await page.reload();
+      await page.locator('#nav [data-page="sport"]').click();
+      await page.getByRole("button", { name: "Продолжить тренировку", exact: false }).first().click();
+      assert.equal(await page.locator("#athlete-progress").innerText(), "Подходы: 1 / 2");
+      assert.equal((await getDraft()).restUntil, afterResume.restUntil);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
+  if (process.env.SYTO_EVOLUTION_ONLY === "1") return;
+
   await t.test("Health import: permission, preview, correction, export and deletion at 320px", async () => {
     const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow",acceptDownloads:true});
     const page=await context.newPage();

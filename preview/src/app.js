@@ -2444,27 +2444,39 @@ function adaptationPanel() {
     ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><div class="row wrap"><button class="btn" data-action="adapt-target">Подтвердить изменение</button><button class="btn secondary" data-action="decline-target">Оставить текущую цель</button></div></section>`
     : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
 }
-function intelligenceWeekPanel() {
+let intelligenceReviewDays = 7;
+function intelligenceWeekPanel(expanded = false) {
+  const length = intelligenceReviewDays;
   const end = day >= today() ? shift(today(),-1) : day;
-  const w = SytoIntelligence.weekly(intelligenceRows(7,end));
+  const w = SytoIntelligence.review(intelligenceRows(length,end),length);
   if(!w) return "";
-  const previous = SytoIntelligence.weekly(intelligenceRows(7,shift(end,-7)));
+  const {minimum} = w;
+  const previous = SytoIntelligence.review(intelligenceRows(length,shift(end,-length)),length);
   const k=w.nutrients.k, p=w.nutrients.p, c=w.nutrients.c;
-  const paired=(n,unit)=>n.paired>=3 ? num(n.actual,1)+" / "+num(n.target,1)+" "+unit+" ("+n.paired+"/7)" : "Мало сопоставимых дней ("+n.paired+"/7)";
+  const paired=(n,unit)=>n.paired>=minimum ? num(n.actual,1)+" / "+num(n.target,1)+" "+unit+" ("+n.paired+"/"+length+")" : "Мало сопоставимых дней ("+n.paired+"/"+length+")";
   const strength = SytoIntelligence.strengthChanges(S.sport.filter(x=>x.date>=shift(end,-27)&&x.date<=end),end).slice(0,3);
   const strengthHTML = strength.length ? '<h3>Силовые показатели за 28 дней</h3><p class="muted">Медиана лучших рабочих весов за день: последние 14 дней против предыдущих 14. Одинаковое упражнение, режим веса и число повторений.</p>'+strength.map(x=>`<div class="entry"><b>${esc(x.name)} · ${x.reps} повт.</b><div>${num(x.previous,1)} → ${num(x.current,1)} кг (${signed22(x.delta,1)} кг)</div><small class="muted">${x.mode==="added"?"Дополнительный вес":"Вес снаряда"} · ${x.previousDays} и ${x.currentDays} дней</small></div>`).join("") : '<p class="muted">Для сравнения силы нужны минимум два дня с одинаковыми рабочими повторениями в каждом из двух 14-дневных периодов.</p>';
   const weightText=w.weight.mean!==null ? num(w.weight.mean,1)+" кг"+(previous?.weight.mean!=null?" · изменение "+signed22(w.weight.mean-previous.weight.mean,1)+" кг":"") : "Мало измерений";
-  return `<details class="card"><summary>Персональный отчёт за 7 дней</summary><p class="muted">${dateLabel(shift(end,-6))} — ${dateLabel(end)}. Последние завершившиеся календарные дни.</p>
-    <p>Подтверждённое питание: <b>${w.complete}/7</b> · дни с записями: ${w.logged}/7.</p>
+  return `<details class="card evo-review" id="intelligenceReview" ${expanded ? "open" : ""}><summary>Персональный отчёт за ${length} дней</summary><div class="row wrap" role="group" aria-label="Период отчёта">${[7,30].map(days => `<button class="btn secondary" data-action="intelligence-review-period" data-days="${days}" aria-pressed="${length === days}">${days} дней</button>`).join("")}</div><p class="muted">${dateLabel(shift(end,1-length))} — ${dateLabel(end)}. Последние завершившиеся календарные дни.</p>
+    <p>Подтверждённое питание: <b>${w.complete}/${length}</b> · дни с записями: ${w.logged}/${length}.</p>
     <div class="row between"><span>Калории: факт / цель</span><b>${paired(k,"ккал")}</b></div>
     <div class="row between"><span>Белок: факт / цель</span><b>${paired(p,"г")}</b></div>
     <div class="row between"><span>Углеводы: факт / цель</span><b>${paired(c,"г")}</b></div>
     <div class="row between"><span>Средний вес</span><b>${weightText}</b></div>
     <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
     <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
-    <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/7)</b></div>
-    ${strengthHTML}<p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
+    <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/${length})</b></div>
+    ${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
+document.addEventListener("click", event => {
+  const button = event.target.closest('#intelligenceReview [data-action="intelligence-review-period"]');
+  if (!button) return;
+  const next = Number(button.dataset.days);
+  if (![7,30].includes(next) || next === intelligenceReviewDays) return;
+  intelligenceReviewDays = next;
+  $("#intelligenceReview").outerHTML = intelligenceWeekPanel(true);
+  $('#intelligenceReview [aria-pressed="true"]').focus({ preventScroll: true });
+});
 function recommendationHistoryPanel(){
   const records=S.recommendations||[];
   const items=records.slice().reverse().slice(0,20).map(r=>{

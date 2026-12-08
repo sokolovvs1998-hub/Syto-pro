@@ -63,3 +63,23 @@ test("strength comparison uses independent dates, identical reps and mode, exclu
   assert.deepEqual([result[0].previous,result[0].current,result[0].delta,result[0].previousDays,result[0].currentDays],[65,75,10,2,2]);
   assert.deepEqual(I.strengthChanges(data.filter(w=>w.date!=="2026-01-17"),"2026-01-28"),[]);
 });
+
+test("30-day report counts missing observations without imputing values", () => {
+  const month = Array.from({ length: 30 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    complete: i < 12,
+    actual: i < 13 ? { k: 1800 } : null,
+    target: { k: i < 6 ? 1800 : 2100 },
+    kg: i < 11 ? 115 : null,
+    sleep: i < 12 ? 7 : null,
+  }));
+  const result = I.review(month, 30);
+  assert.equal(result.minimum, 12);
+  assert.equal(result.logged, 13);
+  assert.equal(result.complete, 12);
+  assert.equal(result.nutrients.k.actual, 1800);
+  assert.equal(result.nutrients.k.target, 1950);
+  assert.equal(result.weight.mean, null);
+  assert.equal(result.sleep.mean, 7);
+  assert.equal(I.review(month.slice(1), 30), null);
+});
