@@ -1,0 +1,202 @@
+let ocrFile = null,
+  ocrTurns = 0,
+  ocrRequest = null;
+function resetOCR() {
+  ocrFile = null;
+  ocrTurns = 0;
+  ocrRequest?.abort();
+  ocrRequest = null;
+}
+$("#sheet").addEventListener("close", resetOCR);
+
+function openLabelOCR(barcode = "", text = "", savedBasis = "") {
+  resetOCR();
+  openSheet(
+    "Распознать этикетку",
+    `<form id="ocrForm">
+    <input type="hidden" name="barcode" value="${esc(barcode)}">
+    <div class="row wrap scan-actions">
+    <label class="btn secondary scan-file">Снять этикетку<input type="file" id="ocrCapture" accept="image/*" capture="environment"></label>
+    <label class="btn secondary scan-file">Из галереи<input type="file" id="ocrGallery" accept="image/*"></label>
+    </div>
+    <img id="ocrPreview" hidden alt="Фото этикетки">
+    <div class="row wrap"><button type="button" class="btn plain" data-action="ocr-rotate" disabled>Повернуть фото</button>
+    <label>Язык<select name="language"><option value="both">Русский и английский</option><option value="rus">Русский</option><option value="eng">Английский</option></select></label></div>
+    <label class="check"><input type="checkbox" name="contrast">Усилить контраст</label>
+    <button class="btn secondary full" type="button" data-action="ocr-run" disabled>Прочитать фото</button>
+    <p id="ocrStatus" class="muted" role="status">Фото обрабатывается на устройстве.</p>
+    <label>Текст этикетки<textarea rows="6" name="text" maxlength="16000" placeholder="Результат появится здесь. Можно поправить текст.">${esc(text)}</textarea></label>
+    <label>Значения указаны<select name="basis">
+    ${[
+      ["", "Определить по этикетке"],
+      ["g", "На 100 г"],
+      ["ml", "На 100 мл"],
+      ["serving", "На порцию"],
+    ]
+      .map(
+        ([value, label]) =>
+          `<option value="${value}" ${value === savedBasis ? "selected" : ""}>${label}</option>`,
+      )
+      .join("")}</select></label>
+    <button class="btn full" type="submit">Проверить поля</button>
+    <button class="btn plain full" type="button" data-action="scan-from-ocr">К штрихкоду</button>
+    </form>`,
+  );
+}
+async function ocrPreview(form) {
+  const image = form.querySelector("#ocrPreview");
+  const file = ocrFile,
+    turns = ocrTurns;
+  try {
+    const preview = await SytoImages.canvasFrom(file, {
+      max: 640,
+      quarterTurns: turns,
+      contrast: form.elements.contrast.checked,
+    });
+    if (!form.isConnected || file !== ocrFile || turns !== ocrTurns) return;
+    image.src = preview.toDataURL("image/jpeg", 0.7);
+    image.hidden = false;
+    form.querySelector('[data-action="ocr-run"]').disabled = false;
+    form.querySelector('[data-action="ocr-rotate"]').disabled = false;
+    form.querySelector("#ocrStatus").textContent =
+      "Фото готово к распознаванию.";
+  } catch (error) {
+    if (!form.isConnected) return;
+    image.hidden = true;
+    form.querySelector('[data-action="ocr-run"]').disabled = true;
+    form.querySelector('[data-action="ocr-rotate"]').disabled = true;
+    form.querySelector("#ocrStatus").textContent =
+      error.message === "size"
+        ? "Выберите изображение до 20 МБ."
+        : "Не удалось открыть фото. Выберите другое изображение.";
+  }
+}
+document.addEventListener("change", async (event) => {
+  const field = event.target;
+  const form = field.form;
+  if (!form || form.id !== "ocrForm") return;
+  if (["ocrCapture", "ocrGallery"].includes(field.id) && field.files[0]) {
+    ocrFile = field.files[0];
+    ocrTurns = 0;
+    field.value = "";
+    await ocrPreview(form);
+  }
+  if (field.name === "contrast" && ocrFile) await ocrPreview(form);
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === "ocr-open") {
+    const code = $("#scanForm")?.elements.code.value || "";
+    if ($("#batchForm")) saveMealDraft();
+    else if (!$("#scanForm")) returnToMeal = null;
+    openLabelOCR(code);
+  }
+  if (action === "scan-from-ocr") {
+    const code = $("#ocrForm").elements.barcode.value;
+    resetOCR();
+    openScanner(code);
+  }
+  if (action === "ocr-rotate") {
+    ocrTurns = (ocrTurns + 1) % 4;
+    await ocrPreview(button.form);
+  }
+  if (action !== "ocr-run" || !ocrFile) return;
+  const form = button.form,
+    status = form.querySelector("#ocrStatus");
+  button.disabled = true;
+  const request = new AbortController();
+  ocrRequest = request;
+  const started = performance.now();
+  status.textContent = "Распознаём текст на устройстве…";
+  try {
+    const result = await SytoOCR.recognize(ocrFile, {
+      turns: ocrTurns,
+      contrast: form.elements.contrast.checked,
+      language: form.elements.language.value,
+      signal: request.signal,
+      progress: (message) => {
+        if (message.status === "recognizing text" && form.isConnected)
+          status.textContent =
+            "Распознаём текст · " + Math.round(message.progress * 100) + "%";
+      },
+    });
+    if (!form.isConnected || request.signal.aborted) return;
+    form.elements.text.value = result.text.slice(0, 16000);
+    status.textContent = result.text.trim()
+      ? "Текст получен. Проверьте числа и единицы."
+      : "Текст не прочитан. Попробуйте повернуть фото или усилить контраст.";
+    form.dataset.elapsedMs = String(Math.round(performance.now() - started));
+    rememberScanDraft();
+  } catch {
+    if (form.isConnected && !request.signal.aborted)
+      status.textContent =
+        "Распознавание не удалось. Попробуйте другое фото или заполните карточку вручную.";
+  } finally {
+    button.disabled = false;
+    if (ocrRequest === request) ocrRequest = null;
+  }
+});
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (form.id !== "ocrForm") return;
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(form));
+  const parsed = SytoLabel.parse(values.text, { basis: values.basis });
+  if (!parsed.unit && Object.keys(parsed.raw).length) {
+    form.querySelector("#ocrStatus").textContent =
+      parsed.basis === "serving"
+        ? "Укажите массу или объём порции в тексте, например «Размер порции: 50 г»."
+        : "Уточните, к какой массе или объёму относятся числа. Для двух колонок оставьте в тексте значения только одной.";
+    return;
+  }
+  const code = SytoScan.canonical(values.barcode) || undefined;
+  const old =
+    code && S.custom.find((x) => SytoScan.equivalent(x.barcode, code));
+  const pack = parsed.pack,
+    serving = parsed.serving;
+  const portions = [
+    ...(pack?.unit === parsed.unit && pack?.amount >= 1 && pack.amount <= 5000
+      ? [
+          {
+            id: "pack",
+            label: "Упаковка",
+            factor: pack.amount,
+            origin: "Этикетка",
+          },
+        ]
+      : []),
+    ...(serving?.unit === parsed.unit &&
+    serving?.amount >= 1 &&
+    serving.amount <= 5000
+      ? [
+          {
+            id: "serving",
+            label: "Порция",
+            factor: serving.amount,
+            origin: "Этикетка",
+          },
+        ]
+      : []),
+  ];
+  const payload = {
+    id: old?.id,
+    name: parsed.name || old?.name,
+    unit: parsed.unit || old?.unit || "g",
+    category23: old?.category23,
+    portions,
+    barcode: code,
+    ...Object.fromEntries(
+      C.keys.map((key) => [key, parsed.fields[key] ?? null]),
+    ),
+    extras: Object.fromEntries(
+      Object.entries(parsed.fields).filter(([key]) =>
+        Object.hasOwn(Food.fields, key),
+      ),
+    ),
+  };
+  resetOCR();
+  productForm(payload, code, true);
+  rememberScanDraft();
+});

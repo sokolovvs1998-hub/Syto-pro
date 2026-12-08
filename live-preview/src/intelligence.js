@@ -1,0 +1,168 @@
+/* 0.7 development: transparent evidence gate, not a medical model. */
+(function installIntelligence(root){
+  "use strict";
+  const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+  const finite=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+  const basis=p=>JSON.stringify([p.sex,p.age,p.height,p.pal,p.goal,p.restricted,p.trainFreq]);
+  function validDates(days,n){
+    if(!Array.isArray(days)||days.length!==n)return false;
+    const t=days.map(d=>Date.parse(d.date+"T00:00:00Z"));
+    return t.every((v,i)=>Number.isFinite(v)&&new Date(v).toISOString().slice(0,10)===days[i].date&&(i===0||v-t[i-1]===86400000));
+  }
+  function review(days, length){
+    if (![7,30].includes(length) || !validDates(days,length)) return null;
+    const minimum = length === 7 ? 3 : 12;
+    const keys=["k","p","f","c","fib"];
+    const nutrients=Object.fromEntries(keys.map(k=>{
+      const known=days.filter(d=>d.complete&&finite(d.actual?.[k],0,1e6));
+      const paired=known.filter(d=>finite(d.target?.[k],0.00001,1e6));
+      return [k,{count:known.length,mean:mean(known.map(d=>d.actual[k])),paired:paired.length,actual:mean(paired.map(d=>d.actual[k])),target:mean(paired.map(d=>d.target[k]))}];
+    }));
+    const weight=days.filter(d=>finite(d.kg,25,400)).map(d=>d.kg);
+    const sleep=days.filter(d=>finite(d.sleep,0,24)).map(d=>d.sleep);
+    return {minimum,logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=minimum?mean(weight):null},sleep:{count:sleep.length,mean:sleep.length>=minimum?mean(sleep):null},sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
+  }
+
+  function foodHabits(days, length, mealNames) {
+    if (![7, 30].includes(length) || !validDates(days, length)) return null;
+    const C = root.SytoCatalog, Food = root.SytoFoodDetail;
+    const confirmed = days.filter(day => day.complete && (day.food.length || day.supplements.length));
+    const minimum = length === 7 ? 3 : 12;
+    const keys = ["k", "p", "fib", ...Object.keys(Food.fields)];
+    const nutrients = Object.fromEntries(keys.map(key => [key, { days: 0, total: 0, known: 0, entries: 0 }]));
+    const products = new Map(), categories = new Map();
+    const meals = Object.fromEntries(mealNames.map(meal => [meal, { k: [], p: [], recorded: 0 }]));
+    const groups = { training: { days: 0, k: [], p: [] }, other: { days: 0, k: [], p: [] } };
+    for (const day of confirmed) {
+      const cover = Food.coverage(day.food, day.supplements);
+      const group = groups[day.training ? "training" : "other"];
+      group.days++;
+      for (const key of keys) {
+        const input = cover[key], output = nutrients[key];
+        output.known += input.known;
+        output.entries += input.count;
+        if (input.complete) {
+          output.days++;
+          output.total += input.total;
+          if (key === "k" || key === "p") group[key].push(input.total);
+        }
+      }
+      const seen = new Set();
+      for (const {product} of day.food) {
+        const id = product.id || C.normalize(product.name);
+        if (!seen.has(id)) {
+          const row = products.get(id) || {name: product.name, days: 0};
+          row.days++;
+          products.set(id, row);
+          seen.add(id);
+        }
+        const category = product.category23 || "unclassified";
+        if (!categories.has(category)) categories.set(category, new Set());
+        categories.get(category).add(day.date);
+      }
+      for (const meal of mealNames) {
+        const lines = day.food.filter(item => item.meal === meal);
+        const local = Food.coverage(lines);
+        if (lines.length) meals[meal].recorded++;
+        for (const key of ["k", "p"]) {
+          if (cover[key].complete && cover[key].total > 0) meals[meal][key].push(lines.length ? local[key].total / cover[key].total : 0);
+        }
+      }
+    }
+    const result = row => ({ count: row.length, mean: row.length >= minimum ? mean(row) : null });
+    return {
+      days: confirmed.length, minimum, distinct: products.size,
+      products: [...products.values()].sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "ru")).slice(0, 5),
+      categories: [...categories].map(([key, dates]) => ({key, days: dates.size})).sort((a, b) => b.days - a.days),
+      nutrients: Object.fromEntries(Object.entries(nutrients).map(([key, n]) => [key, {
+        days: n.days, known: n.known, entries: n.entries,
+        mean: n.days >= minimum ? n.total / n.days : null,
+      }])),
+      meals: mealNames.map(meal => ({meal, k: result(meals[meal].k), p: result(meals[meal].p), recorded: meals[meal].recorded})),
+      groups: Object.fromEntries(Object.entries(groups).map(([key, g]) => [key, {days: g.days, k: result(g.k), p: result(g.p)}])),
+    };
+  }
+
+  const weekly = days => review(days,7);
+
+  // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
+  // This is an evidence gate, not a model that measures energy expenditure.
+  function comparableDayGoals(days, baseline) {
+    const extras=[];
+    for(const d of days){
+      if(d.baseGoal!==baseline || !finite(d.goal,1000,10000))return false;
+      const extra=d.goal-baseline;
+      if(!Number.isInteger(extra)||extra<0||extra>240)return false;
+      if(extra>0 && (!d.planValid || !d.sessions?.length))return false;
+      if(d.planValid===false)return false;
+      extras.push(extra);
+    }
+    const weekly=Array.from({length:4},(_,i)=>extras.slice(i*7,i*7+7));
+    for(let i=0;i<4;i++){
+      const rows=days.slice(i*7,i*7+7), added=weekly[i];
+      for(const training of [true,false]){
+        if(added.some(e=>(e>0)===training)&&!rows.some((d,j)=>(added[j]>0)===training&&d.complete&&finite(d.k,500,10000)))return false;
+      }
+    }
+    const averages=weekly.map(mean);
+    return Math.max(...averages)-Math.min(...averages)<=Math.max(35,mean(averages)*.35);
+  }
+
+  // Same exercise ID, equipment/load mode, repetitions and two independent days
+  // on each side. Compare median daily best working weight; no estimated 1RM.
+  function strengthChanges(sessions, end){
+    const t=Date.parse(end+"T00:00:00Z");
+    if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==end)return [];
+    const groups=new Map();
+    for(const session of sessions){
+      const date=Date.parse(session.date+"T00:00:00Z");
+      const age=(t-date)/86400000;
+      if(!Number.isInteger(age)||age<0||age>=28||session.athlete?.version!==1)continue;
+      for(const exercise of session.exercises||[]){
+        if(!exercise.exerciseId||exercise.unit!=="reps"||!["implement","added"].includes(exercise.mode))continue;
+        for(const set of exercise.sets||[]){
+          if(set.kind!=="work"||set.done!==true||!finite(set.load,0.01,1000)||!Number.isInteger(set.reps)||!finite(set.reps,1,30))continue;
+          const key=JSON.stringify([exercise.exerciseId,exercise.mode,set.reps]);
+          if(!groups.has(key))groups.set(key,{id:exercise.exerciseId,name:exercise.name,mode:exercise.mode,reps:set.reps,previous:new Map(),current:new Map()});
+          const g=groups.get(key), dates=age<14?g.current:g.previous;
+          dates.set(session.date,Math.max(dates.get(session.date)||0,set.load));
+        }
+      }
+    }
+    const median=a=>{a=[...a].sort((a,b)=>a-b);const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2;};
+    const pairs=[];
+    for(const g of groups.values()){
+      if(g.previous.size<2||g.current.size<2)continue;
+      const previous=median(g.previous.values()),current=median(g.current.values());
+      pairs.push({id:g.id,name:g.name,mode:g.mode,reps:g.reps,previous,current,delta:current-previous,previousDays:g.previous.size,currentDays:g.current.size});
+    }
+    pairs.sort((a,b)=>Math.min(b.previousDays,b.currentDays)-Math.min(a.previousDays,a.currentDays)||b.previousDays+b.currentDays-a.previousDays-a.currentDays||a.id.localeCompare(b.id)||a.mode.localeCompare(b.mode)||a.reps-b.reps);
+    const used=new Set();
+    return pairs.filter(p=>{const key=JSON.stringify([p.id,p.mode]);if(used.has(key))return false;used.add(key);return true;});
+  }
+
+  function assess({profile,days,targets,entry,recentAdjustment,supplementsChanged}){
+    const P=root.SytoPersonal;
+    const result=(code,proposal=null)=>({code,proposal});
+    if(!P.macros(profile))return result("profile");
+    if(!["lose","cut","gain"].includes(profile.goal))return result("goal");
+    if(!entry||!["estimated","adaptive"].includes(entry.source)||entry.basis!==basis(profile))return result("manual");
+    if(!validDates(days,28))return result("history");
+    if(recentAdjustment)return result("recent");
+    if(supplementsChanged)return result("supplements");
+    const weeks=Array.from({length:4},(_,i)=>days.slice(i*7,i*7+7));
+    if(weeks.some(w=>w.filter(d=>d.complete&&finite(d.k,500,10000)).length<5||w.filter(d=>finite(d.kg,25,400)).length<3))return result("coverage");
+    if(!finite(targets?.k,1000,6500))return result("manual");
+    if(!comparableDayGoals(days,targets.k))return result("variable");
+    if(days.some(d=>d.unmatched>0))return result("planned");
+    const types=new Set(days.flatMap(d=>(d.sessions||[]).map(s=>s.type)));
+    if(types.has(null)||types.has(undefined)||days.some(d=>(d.sessions||[]).some(s=>!finite(s.minutes,1,1440))))return result("load");
+    for(const type of types){
+      const amounts=weeks.map(w=>w.reduce((s,d)=>s+(d.sessions||[]).filter(x=>x.type===type).reduce((a,x)=>a+x.minutes,0),0));
+      if(Math.max(...amounts)-Math.min(...amounts)>Math.max(30,mean(amounts)*.35))return result("load");
+    }
+    const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
+    return p?result("proposal",p):result("stable");
+  }
+  root.SytoIntelligence={basis,weekly,review,foodHabits,assess,comparableDayGoals,strengthChanges};
+})(globalThis);

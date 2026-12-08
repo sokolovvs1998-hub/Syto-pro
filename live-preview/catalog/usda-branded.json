@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "release": "2026-10-29",
+  "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip",
+  "sha256": "17f1e52ea91854d8c6c266487597bf1dd6ce63441bfe27c9e61f64e2768440c7",
+  "offSha256": "0aff25f45f3dfebc9a30aaf47db6ae563e3ed688a6ea3d896e2d11ede3efa307",
+  "count": 30000,
+  "files": [
+    {
+      "name": "usda-branded-01.bin",
+      "first": "00000000924665",
+      "last": "00016000483415"
+    },
+    {
+      "name": "usda-branded-02.bin",
+      "first": "00016000484917",
+      "last": "00028029183818"
+    },
+    {
+      "name": "usda-branded-03.bin",
+      "first": "00028029183825",
+      "last": "00041190080670"
+    },
+    {
+      "name": "usda-branded-04.bin",
+      "first": "00041190080694",
+      "last": "00046675013266"
+    },
+    {
+      "name": "usda-branded-05.bin",
+      "first": "00046675013273",
+      "last": "00071202140573"
+    },
+    {
+      "name": "usda-branded-06.bin",
+      "first": "00071202140610",
+      "last": "00085239005446"
+    },
+    {
+      "name": "usda-branded-07.bin",
+      "first": "00085239005453",
+      "last": "00186013200962"
+    },
+    {
+      "name": "usda-branded-08.bin",
+      "first": "00186665000934",
+      "last": "00725342128242"
+    },
+    {
+      "name": "usda-branded-09.bin",
+      "first": "00725342130764",
+      "last": "00851927005971"
+    },
+    {
+      "name": "usda-branded-10.bin",
+      "first": "00851927005988",
+      "last": "90736490887465"
+    }
+  ],
+  "excluded": {
+    "basis-date-or-status": 1703302,
+    "invalid-or-existing-gtin": 54171,
+    "brand": 3,
+    "nutrients-or-conflicting-values": 14606,
+    "duplicate-gtin": 115020
+  },
+  "categories": {
+    "snacks": 2269,
+    "bread": 2270,
+    "beans": 878,
+    "groats": 2269,
+    "fruit": 2270,
+    "fish": 1871,
+    "dairy": 2270,
+    "veg": 2269,
+    "condiments": 2270,
+    "sweets": 2269,
+    "meat": 2269,
+    "nuts": 2269,
+    "dishes": 2270,
+    "unclassified": 2269,
+    "sport": 18
+  }
+}

@@ -1,0 +1,125 @@
+(function (root) {
+  "use strict";
+  const Food = root.SytoFoodDetail;
+  const C = root.SytoCatalog;
+
+  function slotId(date, meal) {
+    return date + "|" + meal;
+  }
+
+  function validPlan(plan, validDate, mealNames, validProduct) {
+    if (plan === undefined) return true;
+    if (
+      !plan ||
+      plan.version !== 1 ||
+      !Array.isArray(plan.slots) ||
+      plan.slots.length > 5000 ||
+      !Array.isArray(plan.checked) ||
+      plan.checked.length > 20000
+    )
+      return false;
+    const validLine = (item, amountMax) =>
+      item &&
+      Number.isFinite(item.grams) &&
+      item.grams > 0 &&
+      item.grams <= amountMax &&
+      validProduct(item.product);
+    return (
+      plan.slots.every(
+        (slot) =>
+          slot &&
+          validDate(slot.date) &&
+          mealNames.includes(slot.meal) &&
+          slot.id === slotId(slot.date, slot.meal) &&
+          typeof slot.logged === "boolean" &&
+          Array.isArray(slot.items) &&
+          (slot.items.length > 0 || slot.logged) &&
+          slot.items.length <= 100 &&
+          slot.items.every(
+            (item) =>
+              validLine(item, 5000) &&
+              item.grams >= 1 &&
+              Food.validQuantity(item) &&
+              (item.ingredients === undefined ||
+                (Array.isArray(item.ingredients) &&
+                  item.ingredients.length <= 100 &&
+                  item.ingredients.every((line) => validLine(line, 25e6)))),
+          ),
+      ) &&
+      (plan.training === undefined ||
+        (Array.isArray(plan.training) &&
+          plan.training.length <= 1000 &&
+          plan.training.every(validDate) &&
+          new Set(plan.training).size === plan.training.length)) &&
+      new Set(plan.slots.map((slot) => slot.id)).size === plan.slots.length &&
+      plan.checked.every(
+        (key) => typeof key === "string" && key.length <= 310,
+      ) &&
+      new Set(plan.checked).size === plan.checked.length
+    );
+  }
+
+  function ingredientSnapshot(item, recipe) {
+    if (item.ingredients) return item.ingredients;
+    if (!recipe) return undefined;
+    return recipe.items.map(({ product, grams }) => ({
+      product: C.snapshot(product),
+      grams: (grams / recipe.cooked) * item.grams,
+    }));
+  }
+
+  function shoppingList(slots) {
+    const products = new Map();
+    for (const slot of slots)
+      for (const item of slot.items) {
+        for (const line of item.ingredients || [item]) {
+          const unit = Food.baseUnit(line.product);
+          const key =
+            (line.product.id || C.normalize(line.product.name)) + "|" + unit;
+          const previous = products.get(key);
+          if (previous) previous.amount += line.grams;
+          else
+            products.set(key, {
+              key,
+              name: line.product.name,
+              unit,
+              amount: line.grams,
+            });
+        }
+      }
+    return [...products.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, "ru"),
+    );
+  }
+  // Match the exact slot used to open the editor, including an empty slot.
+  function sameSlot(expected,current){
+    if(expected==null||current==null)return expected==null&&current==null;
+    return JSON.stringify(expected)===JSON.stringify(current);
+  }
+  // A transfer copies the existing snapshots, not the current recipe or catalog.
+  function transfer(slots,source,destination,mode,hasFact=false){
+  if(!["copy","move"].includes(mode)||!source?.items?.length||!destination?.date||!destination?.meal)return {code:"invalid"};
+  const current=slots.find(s=>s.id===source.id);
+  if(!current||JSON.stringify(current)!==JSON.stringify(source))return {code:"stale"};
+  const key=destination.date+"|"+destination.meal;
+  if(key===source.id)return {code:"same"};
+  if(mode==="move"&&current.logged)return {code:"logged"};
+  if(slots.some(s=>s.id===key)||hasFact)return {code:"occupied"};
+  if(mode==="copy"&&slots.length>=5000)return {code:"limit"};
+  const copy={date:destination.date,meal:destination.meal,id:key,items:JSON.parse(JSON.stringify(current.items)),logged:false};
+  return {code:"ok",slots:[...slots.filter(s=>mode!=="move"||s.id!==source.id),copy]};
+}
+  function copyDay(slots, source, date, occupied=false) {
+    if (!source.length || !date) return {code:"invalid"};
+    if (source.some(slot => slot.date === date)) return {code:"same"};
+    if (occupied || slots.some(slot => slot.date === date)) return {code:"occupied"};
+    let copied = slots;
+    for (const slot of source) {
+      const next = transfer(copied, slot, {date,meal:slot.meal}, "copy");
+      if (next.code !== "ok") return next;
+      copied = next.slots;
+    }
+    return {code:"ok",slots:copied};
+  }
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot, transfer, copyDay };
+})(globalThis);

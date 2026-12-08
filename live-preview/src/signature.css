@@ -1,0 +1,228 @@
+/* SYTO PRO Signature: single theme-aware palette and visual hierarchy.
+   Loaded after base and feature styles; no remote fonts or image dependencies. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #edf1eb;
+  --card: #ffffff;
+  --ink: #182c25;
+  --muted: #52695e;
+  --line: #d2ddd5;
+  --accent: #245c42;
+  --soft: #e4efe5;
+  --nav: #f9fcf8;
+  --primary: #245c42;
+  --on-primary: #ffffff;
+  --danger-bg: #fbece7;
+  --danger-ink: #913b28;
+  --focus: #356c4c;
+  --control: #84988b;
+  --hero: #194334;
+  --hero-text: #f8fff8;
+  --hero-muted: #d5ead9;
+  --hero-action: #d0eea7;
+  --hero-action-ink: #183126;
+  --shadow: 0 2px 6px #1932250a;
+  --surface: var(--card);
+  --radius-card: 1.05rem;
+  --radius-control: .7rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  --bg: #111b17;
+  --card: #1b2922;
+  --ink: #f0f7ed;
+  --muted: #b8cbbd;
+  --line: #3a4d42;
+  --accent: #b0dfb8;
+  --soft: #2b4334;
+  --nav: #18261e;
+  --primary: #b0dfb8;
+  --on-primary: #182e22;
+  --danger-bg: #422a26;
+  --danger-ink: #ffc3b1;
+  --focus: #b0dfb8;
+  --control: #829a89;
+  --hero: #194334;
+  --hero-text: #f8fff8;
+  --hero-muted: #d5ead9;
+  --hero-action: #d0eea7;
+  --hero-action-ink: #183126;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111b17;
+  --card: #1b2922;
+  --ink: #f0f7ed;
+  --muted: #b8cbbd;
+  --line: #3a4d42;
+  --accent: #b0dfb8;
+  --soft: #2b4334;
+  --nav: #18261e;
+  --primary: #b0dfb8;
+  --on-primary: #182e22;
+  --danger-bg: #422a26;
+  --danger-ink: #ffc3b1;
+  --focus: #b0dfb8;
+  --control: #829a89;
+  --hero: #194334;
+  --hero-text: #f8fff8;
+  --hero-muted: #d5ead9;
+  --hero-action: #d0eea7;
+  --hero-action-ink: #183126;
+  --shadow: none;
+}
+
+body {
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+header {
+  background: var(--bg);
+  padding-top: calc(.5rem + env(safe-area-inset-top));
+  padding-bottom: .45rem;
+  padding-right: max(1rem,env(safe-area-inset-right));
+  border-bottom: 1px solid var(--line);
+}
+.brand { gap:.45rem; font-size:1.16rem; font-weight:850; letter-spacing:-.045em; }
+.brand-mark {
+  display:grid; place-items:center; width:2rem; height:2rem; flex:none;
+  background:var(--primary); color:var(--on-primary); border-radius:.65rem;
+}
+.brand-mark svg { width:1.35rem; height:1.35rem; }
+.brand .brand-edition {
+  color:var(--accent); background:var(--soft); border:0;
+  border-radius:.35rem; font-size:.62rem; letter-spacing:.09em;
+}
+main { padding-right:max(1rem,env(safe-area-inset-right)); }
+h1 { font-size:clamp(1.9rem,6.8vw,3rem); font-weight:800; letter-spacing:-.045em; line-height:1.12; }
+h2 { font-size:1.075rem; font-weight:760; line-height:1.3; letter-spacing:-.02em; }
+h3 { font-size:.95rem; font-weight:720; line-height:1.35; }
+.card {
+  border-radius:var(--radius-card);
+  box-shadow:var(--shadow);
+  padding:.95rem;
+}
+.card > h2:first-child { margin-bottom:.65rem; }
+.card .row > h2 { margin:0; }
+.card .entry:last-child { padding-bottom:.25rem; }
+.muted,.notice,.empty { font-size:.8125rem; line-height:1.45; }
+.notice { padding:.55rem .65rem; background:var(--soft); color:var(--muted); border-radius:.55rem; }
+.advice { border-color:var(--line); }
+.err { color:var(--danger-ink); background:var(--danger-bg); }
+.big,.widget-value,.hero-kcal strong,.hero-macros strong,.ringtext b,.amount {
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.035em;
+}
+.big { font-size:1.65rem; }
+:root .btn:not(.secondary,.plain,.danger) { background:var(--primary); color:var(--on-primary); }
+.btn,.iconbtn { border-radius:var(--radius-control); min-height:44px; }
+.btn { font-weight:680; }
+.btn.secondary { background:var(--soft); color:var(--accent); }
+.btn.plain { background:var(--card); color:var(--accent); border:1px solid var(--control); }
+.btn.danger,.danger { background:var(--danger-bg); color:var(--danger-ink); }
+.iconbtn { color:var(--accent); }
+input:not([type="checkbox"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+select,textarea {
+  border-color:var(--control);
+  border-radius:var(--radius-control);
+  color:var(--ink);
+  background:var(--card);
+  font-size:1rem;
+}
+label { font-size:.8125rem; line-height:1.4; }
+input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
+:focus-visible,.date-field:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
+.tabs { background:var(--nav); gap:.25rem; padding-top:.45rem; }
+.tabs button { font-size:.7rem; font-weight:650; min-height:3.3rem; padding:.35rem .15rem; }
+.tabs button.on { color:var(--accent); background:var(--soft); box-shadow:inset 0 2px 0 var(--accent); font-weight:760; }
+.energy-hero { background:var(--hero); color:var(--hero-text); border-radius:1.3rem; margin-bottom:0; }
+.energy-hero h2,.hero-link { color:var(--hero-text); }
+.hero-target,.hero-kcal span,.hero-macros span,.hero-macros small { color:var(--hero-muted); }
+.hero-button { background:var(--hero-action); color:var(--hero-action-ink); min-height:44px; }
+.hero-kcal strong { font-size:clamp(2.65rem,11vw,4.35rem); }
+.hero-macros > div { min-width:0; }
+.hero-macros small { display:block; font-size:.71rem; line-height:1.25; }
+.hero-macros strong { font-size:1rem; line-height:1.25; }
+.hero-track { height:4px; margin-top:.4rem; }
+.meal-overview .meal-line { min-height:3.1rem; }
+.signature-action { background:var(--card); border-color:var(--line); gap:.15rem; }
+.signature-action b { color:var(--ink); }
+.signature-action span { color:var(--muted); }
+.signature-action:active { background:var(--soft); }
+.sheet { background:var(--card); border:1px solid var(--line); }
+.sheethead { border-bottom:1px solid var(--line); padding-block:.65rem; }
+.sheethead h2 { font-size:1.15rem; font-weight:760; overflow-wrap:anywhere; }
+.sheet .entry .iconbtn { min-height:44px; min-width:44px; }
+.athlete-set-done { background:var(--soft); }
+.athlete-set-done .iconbtn[aria-pressed="true"] { background:var(--primary); color:var(--on-primary); outline:0; }
+.signature-filters [aria-pressed="true"] { background:var(--primary); color:var(--on-primary); border-color:var(--primary); }
+:root[data-dense="true"] .card { padding:.7rem; }
+:root[data-dense="true"] .energy-hero { padding:.85rem; }
+:root[data-dense="true"] .btn { padding-block:.5rem; }
+@media (max-width:365px) {
+  main { padding-inline:max(.65rem,env(safe-area-inset-left)) max(.65rem,env(safe-area-inset-right)); }
+  .card { padding:.75rem; }
+  .energy-hero { padding:.9rem; }
+  .tabs button { font-size:.65rem; }
+  .hero-macros { gap:.3rem; }
+  .signature-action-grid { gap:.4rem; }
+}
+
+
+/* Visual viewport rather than layout-height alone; keyboard may resize only
+   the visual viewport on iOS. Never disable pinch zoom or native controls. */
+#sheetbody { min-width:0; scroll-padding-top:4.5rem; scroll-padding-bottom:6rem; }
+#sheetbody input, #sheetbody select, #sheetbody textarea { scroll-margin-block:1rem; }
+#sheetbody .sheethead > h2 { min-width:0; }
+#sheetbody .sheethead > button { flex:none; }
+#sheet > #toast {
+  position:absolute; bottom:.75rem; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:calc(100% - 1.5rem); z-index:20;
+  pointer-events:none; overflow-wrap:anywhere; text-align:center;
+}
+#toast { pointer-events:none; }
+:root[data-short-viewport="true"] #sheetbody .meal-save,
+:root[data-short-viewport="true"] #sheetbody .athlete-livebar,
+:root[data-short-viewport="true"] #sheetbody .athlete-live-footer { position:static; }
+:root[data-short-viewport="true"] #sheetbody { scroll-padding-bottom:1rem; }
+:root[data-short-viewport="true"][data-editing="true"] #nav { visibility:hidden; }
+@media (max-width:680px) {
+  dialog.sheet { max-height:calc(var(--visual-height,100dvh) - .6rem); }
+  dialog.sheet .sheetinner { max-height:calc(var(--visual-height,100dvh) - 1rem); }
+}
+@media (max-width:365px) {
+  #sheetbody { padding-inline:.75rem; }
+  #sheetbody .food-quantity input { max-width:100%; }
+}
+
+
+/* Visual audit of 0.9 CI screenshots: prevent letter-by-letter button labels. */
+#batchForm .signature-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#batchForm .signature-filters .btn {
+  padding-inline: .5rem;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+@media (min-width: 600px) {
+  #batchForm .signature-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#progress-recovery .recovery-heading { flex-wrap: wrap; }
+#progress-recovery .recovery-heading h2 {
+  flex: 1 1 11rem;
+  overflow-wrap: normal;
+}
+#progress-recovery .recovery-heading .btn { flex: 0 0 auto; white-space: nowrap; }
+#batchForm .meal-save { padding-block: .3rem .15rem; }
+#batchForm .signature-save-summary { margin: 0 0 .2rem; }
+#batchForm .meal-save[data-empty="true"] { position: static; }
+#batchForm .meal-save .btn:disabled {
+  opacity: 1;
+  background: var(--soft);
+  color: var(--muted);
+}

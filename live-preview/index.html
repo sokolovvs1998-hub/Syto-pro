@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0F1B20" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="description"
+      content="Личный дневник питания, тренировок и восстановления."
+    />
+    <title>СЫТО PRO — Live Preview</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/192.png" />
+    <link rel="apple-touch-icon" href="icons/192.png" />
+    <link rel="stylesheet" href="src/base.css" />
+    <link rel="stylesheet" href="src/design.css" />
+    <link rel="stylesheet" href="src/signature.css" />
+    <link rel="stylesheet" href="src/evolution.css" />
+    <link rel="stylesheet" href="src/adaptive.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand" aria-label="СЫТО PRO"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h16c-.6 4.3-3.8 7-8 7s-7.4-2.7-8-7Z"/><path d="M12 12c-1-4 1.4-7.4 6-8-0.1 4.2-2.1 7-6 8ZM11 10C8 10 6 8 6 5c3.4.3 5.2 2 5 5Z"/></svg></span>СЫТО<span class="brand-edition">PRO · TEST</span></div>
+      <button
+        class="iconbtn"
+        data-action="settings"
+        aria-label="Настройки и профиль"
+        id="settingsIcon"
+      ></button>
+    </header>
+    <main id="main">
+      <p class="empty" role="status">Открываем дневник…</p>
+      <noscript>Для работы дневника включите JavaScript.</noscript>
+    </main>
+    <nav class="tabs" id="nav" aria-label="Разделы"></nav>
+    <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+      <div class="sheetinner" id="sheetbody"></div>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+    <script defer src="src/nutrition.js"></script>
+    <script defer src="src/personalization.js"></script>
+    <script defer src="src/intelligence.js"></script>
+    <script defer src="src/observed-energy.js"></script>
+    <script defer src="src/goal-forecast.js"></script>
+    <script defer src="src/recommendation-history.js"></script>
+    <script defer src="src/storage.js"></script>
+    <script defer src="src/catalog-data.js"></script>
+    <script defer src="src/catalog.js"></script>
+    <script defer src="src/food-detail.js"></script>
+    <script defer src="src/body-sport-analytics.js"></script>
+    <script defer src="src/health-data.js"></script>
+    <script defer src="src/health-analytics.js"></script>
+    <script defer src="src/recovery-analytics.js"></script>
+    <script defer src="src/catalog-archive.js"></script>
+    <script defer src="src/catalog-packs.js"></script>
+    <script defer src="src/catalog-brands.js"></script>
+    <script defer src="src/catalog-search.js"></script>
+    <script defer src="src/catalog-reference.js"></script>
+    <script defer src="src/coach.js"></script>
+    <script defer src="src/menu-intelligence.js"></script>
+    <script defer src="src/sport.js"></script>
+    <script defer src="src/exercise-reference-data.js"></script>
+    <script defer src="src/exercise-catalog.js"></script>
+    <script defer src="src/athlete.js"></script>
+    <script defer src="src/analytics.js"></script>
+    <script defer src="src/mobile-layout.js"></script>
+    <script defer src="src/platform.js"></script>
+    <script defer src="src/image-tools.js"></script>
+    <script defer src="src/label-parser.js"></script>
+    <script defer src="src/ocr.js"></script>
+    <script defer src="src/scan.js"></script>
+    <script defer src="src/app.js"></script>
+    <script defer src="src/meal-plan.js"></script>
+    <script defer src="src/food-ui.js"></script>
+    <script defer src="src/planner-ui.js"></script>
+    <script defer src="src/athlete-ui.js"></script>
+    <script defer src="src/athlete-programs.js"></script>
+    <script defer src="src/athlete-wellbeing.js"></script>
+    <script defer src="src/dashboard.js"></script>
+    <script defer src="src/signature-ui.js"></script>
+    <script defer src="src/analytics-ui.js"></script>
+    <script defer src="src/health-analytics-ui.js"></script>
+    <script defer src="src/health-data-ui.js"></script>
+    <script defer src="src/health-report.js"></script>
+    <script defer src="src/scan-ui.js"></script>
+    <script defer src="src/ocr-ui.js"></script>
+    <script defer src="src/food-photo.js"></script>
+    <script defer src="src/draft-ui.js"></script>
+    <script defer src="src/onboarding.js"></script>
+    <script defer src="src/pwa.js"></script>
+  </body>
+</html>

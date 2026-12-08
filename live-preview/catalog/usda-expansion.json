@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "release": "2026-10-29",
+  "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip",
+  "sha256": "8083c1ee3d64d34b2ce5339bfca691b5c46cc675e51a938a64cb7c7eb9eab5e5",
+  "offSha256": "bf2d8eff0dcb328e9c5ce5070fd8cde56e294c5245527ff5c997e586164adc43",
+  "count": 95000,
+  "files": [
+    {
+      "name": "usda-expansion-01.bin",
+      "first": "00000000018265",
+      "last": "00020601407015"
+    },
+    {
+      "name": "usda-expansion-02.bin",
+      "first": "00020601407022",
+      "last": "00026875134206"
+    },
+    {
+      "name": "usda-expansion-03.bin",
+      "first": "00026875134329",
+      "last": "00034952147049"
+    },
+    {
+      "name": "usda-expansion-04.bin",
+      "first": "00034952148176",
+      "last": "00041190473281"
+    },
+    {
+      "name": "usda-expansion-05.bin",
+      "first": "00041190473298",
+      "last": "00041757018375"
+    },
+    {
+      "name": "usda-expansion-06.bin",
+      "first": "00041757018627",
+      "last": "00054791100319"
+    },
+    {
+      "name": "usda-expansion-07.bin",
+      "first": "00054800010028",
+      "last": "00071779410055"
+    },
+    {
+      "name": "usda-expansion-08.bin",
+      "first": "00071779420061",
+      "last": "00076800000595"
+    },
+    {
+      "name": "usda-expansion-09.bin",
+      "first": "00076800000700",
+      "last": "00083322092205"
+    },
+    {
+      "name": "usda-expansion-10.bin",
+      "first": "00083322092212",
+      "last": "00093966309799"
+    },
+    {
+      "name": "usda-expansion-11.bin",
+      "first": "00093966310085",
+      "last": "00678629050012"
+    },
+    {
+      "name": "usda-expansion-12.bin",
+      "first": "00678629050029",
+      "last": "00727915126914"
+    },
+    {
+      "name": "usda-expansion-13.bin",
+      "first": "00727915173031",
+      "last": "00810691030701"
+    },
+    {
+      "name": "usda-expansion-14.bin",
+      "first": "00810691031234",
+      "last": "00850015982392"
+    },
+    {
+      "name": "usda-expansion-15.bin",
+      "first": "00850015982408",
+      "last": "00860002287225"
+    },
+    {
+      "name": "usda-expansion-16.bin",
+      "first": "00860002287232",
+      "last": "90886476994257"
+    }
+  ],
+  "excluded": {
+    "basis-date-or-status": 1459495,
+    "invalid-or-existing-gtin": 244361,
+    "superseded-label-edition": 9770,
+    "brand": 2,
+    "nutrients-or-conflicting-values": 8310
+  },
+  "categories": {
+    "nuts": 7390,
+    "groats": 8736,
+    "meat": 4857,
+    "beans": 248,
+    "dairy": 13515,
+    "snacks": 13515,
+    "sweets": 13515,
+    "unclassified": 13514,
+    "veg": 4767,
+    "dishes": 6869,
+    "fish": 837,
+    "bread": 4858,
+    "condiments": 1624,
+    "fruit": 749,
+    "sport": 6
+  }
+}
