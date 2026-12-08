@@ -1020,6 +1020,52 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     }
   });
 
+  await t.test("Personal home: week selection, local photo, presets, accent and reset",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:"dark",locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    const p=await context.newPage(),errors=[];
+    p.on("pageerror",e=>errors.push(String(e)));
+    await start(p,url);
+    const dates=p.locator("[data-home-day]");
+    assert.equal(await dates.count(),7);
+    const current=await p.locator('[data-home-day][aria-current="date"]').getAttribute("data-home-day");
+    const previous=await dates.nth(4).getAttribute("data-home-day");
+    const tomorrow=await dates.nth(6).getAttribute("data-home-day");
+    await dates.nth(4).click();
+    assert.equal(await p.locator("#dateInput").inputValue(),previous);
+    await p.locator('[data-adaptive-focus="train"]').click();
+    assert.equal(await p.locator("#dateInput").inputValue(),previous);
+    await p.locator('[data-adaptive-focus="fuel"]').click();
+    await p.locator('[data-home-day="'+tomorrow+'"]').click();
+    assert.equal(await p.locator("#dateInput").inputValue(),tomorrow);
+    await p.locator('[data-home-week="-7"]').click();
+    assert.notEqual(await p.locator("#dateInput").inputValue(),tomorrow);
+    await p.locator('[data-home-week="7"]').click();
+    assert.equal(await p.locator("#dateInput").inputValue(),tomorrow);
+    await p.locator('[data-home-day="'+current+'"]').click();
+    await p.getByRole("button",{name:"Настроить фон карточки"}).click();
+    await p.locator('[data-home-preset="forest"]').click();
+    assert.equal(await p.locator("#homeStylePreview .home-backdrop").getAttribute("data-preset"),"forest");
+    await p.locator('[data-home-color="teal"]').click();
+    await p.locator('#homeStyleForm [name="dim"]').fill("80");
+    const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=80;const x=c.getContext("2d");x.fillStyle="#557777";x.fillRect(0,0,100,80);return c.toDataURL("image/png").split(",")[1];});
+    await p.locator("#homeStylePhoto").setInputFiles({name:"sample.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+    await p.locator('#homeStylePreview .home-backdrop[data-preset="photo"] img').waitFor({state:"attached"});
+    await p.getByRole("button",{name:"Сохранить стиль",exact:true}).click();
+    assert.equal(await p.locator(".home-main-hero .home-backdrop img").count(),1);
+    assert.equal(await p.locator("html").getAttribute("data-home-accent"),"teal");
+    await p.reload();await p.locator(".home-main-hero .home-backdrop img").waitFor({state:"attached"});
+    assert.equal(await p.locator("html").getAttribute("data-home-accent"),"teal");
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+    await screen(p,"personal-home-photo");
+    await p.getByRole("button",{name:"Настроить фон карточки"}).click();
+    await p.locator("[data-home-reset]").click();
+    await p.getByRole("button",{name:"Сохранить стиль",exact:true}).click();
+    assert.equal(await p.locator(".home-main-hero .home-backdrop").getAttribute("data-preset"),"plain");
+    assert.equal(await p.locator("html").getAttribute("data-home-accent"),"sage");
+    assert.deepEqual(errors,[]);
+    await context.close();
+  });
+
   await t.test("Signature Design: explicit themes override OS and essential contrast holds",async()=>{
     for(const [width,os,theme] of [[320,"dark","light"],[390,"light","dark"],[430,"light","system"]]){
       const context=await browser.newContext({viewport:{width,height:844},colorScheme:os,locale:"ru-RU",timezoneId:"Europe/Moscow"});
