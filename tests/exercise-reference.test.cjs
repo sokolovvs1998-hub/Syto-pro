@@ -13,7 +13,7 @@ test("reference catalog is separate and only classified rows selectable",()=>{
 
 test("reference title localization preserves original source and training semantics",()=>{
  const E=SytoExercises;
- assert.equal(E.reference.filter(e=>e.originalName).length,252);
+ assert.equal(E.reference.filter(e=>e.originalName).length,549);
  const original=new Map(SytoExerciseReferenceRows.map(e=>[e.id,e]));
  for(const e of E.reference.filter(e=>e.originalName)){
   const before=original.get(e.id);
