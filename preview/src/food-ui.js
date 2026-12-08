@@ -516,7 +516,7 @@ const recipeStarters=[
 ];
 function recipeStarterCards() {
   const groups=[...new Set(recipeStarters.map(s=>s.group))];
-  return `<details class="food-details"><summary>Библиотека заготовок · ${recipeStarters.length}</summary>
+  return `<details class="food-details"><summary>Заготовки рецептов · ${recipeStarters.length}</summary>
     <p class="muted">Редактируемые идеи, не эталонные рецептуры. Проверьте состояние ингредиентов (сырые или готовые), добавьте недостающие продукты, воду и соль по своему рецепту. Укажите фактический готовый вес.</p>
     ${groups.map(group=>`<details><summary>${esc(group)} · ${recipeStarters.filter(s=>s.group===group).length}</summary>${recipeStarters.map((starter,index)=>starter.group===group?`<button class="btn secondary full" data-action="recipe-starter" data-index="${index}">${esc(starter.name)}</button>`:"").join("")}</details>`).join("")}</details>`;
 }
