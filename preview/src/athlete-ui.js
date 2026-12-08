@@ -156,7 +156,8 @@ function drawLive() {
       .map((e, i) => {
         const prior = last.get(JSON.stringify([e.exerciseId,e.mode,e.unit]));
         const exercise = catalog.get(e.exerciseId);
-        const advice=Athlete.progression(progressionHistory.get(JSON.stringify([e.exerciseId,e.mode,e.unit]))||[],{mode:e.mode,unit:e.unit,asOf:liveWorkout.date,recovery:Athlete.state(S).recovery});
+        const light=e.sets.some(s=>s.kind==="light")&&!e.sets.some(s=>s.kind==="work");
+        const advice=light?{title:"Облегчённая нагрузка",reason:"В этой тренировке не предлагается повышать вес.",...Athlete.repRange(e)}:Athlete.progression(progressionHistory.get(JSON.stringify([e.exerciseId,e.mode,e.unit]))||[],{mode:e.mode,unit:e.unit,asOf:liveWorkout.date,recovery:Athlete.state(S).recovery,...Athlete.repRange(e)});
         return `<section class="entry athlete-exercise" data-ex-index="${i}"><div class="row between wrap"><h3>${esc(e.name)}</h3><span class="muted">${e.sets.filter(s=>s.done).length}/${e.sets.length} подх.</span></div>
       <p class="muted">${prior ? "Прошлый раз · " + dateLabel(prior.date) + " · " + prior.sets.slice(0,4).map((s) => s.reps + (e.unit === "seconds" ? " с" : " повт.") + (s.load ? " × " + num(s.load, 1) + " кг" : "")).join(" · ") + (prior.sets.length>4?" · ещё "+(prior.sets.length-4):"") : "Для этого варианта пока нет истории"}</p>
       <details data-detail="${i}-progression" ${openSets.has(i+"-progression")?"open":""}><summary>Прогрессия · ${esc(advice.title)}</summary><p>${esc(advice.reason)}</p><p class="muted">${e.unit==="reps"?`Ориентир ${advice.min}–${advice.max} повторений для обычных рабочих подходов. `:""}Вес не изменяется автоматически.</p></details>
