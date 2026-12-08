@@ -9,6 +9,8 @@ REVISION="268043bd839cfc5a8f8ca318ebbfb7596f196f8d"
 SOURCE_BASE="https://huggingface.co/datasets/openfoodfacts/product-database/resolve/"
 REGIONS={"en:russia","en:belarus","en:kazakhstan","en:kyrgyzstan","en:armenia","en:uzbekistan"}
 EXPANDED_REGIONS=REGIONS | {"en:azerbaijan","en:tajikistan","en:turkmenistan"}
+LOCAL_LANGUAGES={"ru","be","kk","ky","hy","uz","az","tg","tk"}
+PLACEHOLDERS={"product","продукт","еда","food","unknown","неизвестно","без названия","нет названия","no name","товар","test","тест"}
 LIMIT=100000
 def gtin(code):
  if not isinstance(code,str) or not re.fullmatch(r"(?:\d{8}|\d{12,14})",code) or set(code)=={"0"}: return None
@@ -23,16 +25,21 @@ def convert(p,expanded=False):
  if p.get("obsolete") or p.get("no_nutrition_data") or p.get("data_quality_errors_tags"):return None,"source-quality"
  countries=set(p.get("countries_tags") or [])
  regions=EXPANDED_REGIONS if expanded else REGIONS
- if not (countries & regions or p.get("lang")=="ru"):return None,"region"
  names={x.get("lang"):x.get("text") for x in p.get("product_name") or [] if isinstance(x,dict) and isinstance(x.get("text"),str) and x["text"].strip()}
- name=names.get("ru") or names.get("main") or names.get(p.get("lang")) or names.get("en")
+ localized=any(lang in LOCAL_LANGUAGES for lang in names) or p.get("lang") in LOCAL_LANGUAGES
+ # Language is a discovery signal, never evidence of a market. Explicit foreign-only markets are excluded from new expansion.
+ if not (countries & regions or (not countries and localized) if expanded else countries & regions or p.get("lang")=="ru"):return None,"region"
+ name=names.get("ru") or names.get("main") or names.get(p.get("lang")) or next((names[k] for k in sorted(LOCAL_LANGUAGES) if k in names),None) or names.get("en")
  if not name or len(name.strip())>105:return None,"name"
  name=name.strip()
+ if name.casefold() in PLACEHOLDERS:return None,"name"
  brand=(p.get("brands") or "").strip()[:100]
  if not brand:
-  if not expanded or not (countries & regions) or not re.search(r"[А-Яа-яЁёA-Za-z]",name) or len(name)<4 or name.casefold() in {"product","продукт","еда","food","unknown","неизвестно"}:return None,"brand"
-  # Unknown brand is not a fabricated manufacturer. Require an actual product name and category.
-  if not any(isinstance(t,str) and t.startswith("en:") for t in p.get("categories_tags") or []):return None,"brand"
+  if not expanded or not (countries & regions) or len(name)<4 or not any(c.isalpha() for c in name):return None,"brand"
+  # A named product with explicit local market may have no brand or taxonomy. Require a descriptive name in that case.
+  categorized=any(isinstance(t,str) and t.startswith("en:") for t in p.get("categories_tags") or [])
+  words=re.findall(r"[^\W\d_]+",name,flags=re.UNICODE)
+  if not categorized and (len(name)<10 or len([w for w in words if len(w)>=3 and w.casefold() not in PLACEHOLDERS])<2):return None,"brand"
  # Only as-sold per-100 data with explicit basis; never convert grams to ml.
  basis=p.get("nutrition_data_per")
  volume=str(p.get("product_quantity_unit") or "").lower() in {"ml","cl","dl","l","fl oz"}
@@ -72,9 +79,11 @@ def generate(output,local=None,expanded=False,revision=REVISION):
   nutrition_data_per, product_quantity_unit, nutriments, obsolete, no_nutrition_data,
   data_quality_errors_tags, last_modified_t, popularity_key
   FROM read_parquet(?)
-  WHERE (list_has_any(countries_tags, ?) OR lang='ru')
+  WHERE (list_has_any(countries_tags, ?) OR {language_filter})
   ORDER BY (CASE WHEN list_contains(countries_tags,'en:russia') THEN 1 ELSE 0 END) DESC,
   coalesce(popularity_key,0) DESC, coalesce(last_modified_t,0) DESC, code"""
+ language_filter="(coalesce(len(countries_tags),0)=0 AND (lang IN ('ru','be','kk','ky','hy','uz','az','tg','tk') OR coalesce(len(list_filter(product_name, n -> n.lang IN ('ru','be','kk','ky','hy','uz','az','tg','tk'))),0)>0))" if expanded else "lang='ru'"
+ query=query.format(language_filter=language_filter)
  cursor=db.execute(query,[src,sorted(EXPANDED_REGIONS if expanded else REGIONS)]); keys=[x[0] for x in cursor.description]
  rows=[]; seen=set(); skipped=Counter(); scanned=0
  # Append-only expansion: keep old rows byte-for-byte and avoid overlap with shipped USDA shards.
@@ -111,7 +120,7 @@ def generate(output,local=None,expanded=False,revision=REVISION):
   new_rows={r[0]:r for r in pack["foods"]}
   if any(new_rows.get(key)!=value for key,value in old_rows.items()):raise ValueError("Expansion changed existing products")
   if len(new_rows)<=len(old_rows):raise ValueError("Expansion added no products")
-  pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows)}
+  pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows),"market_unconfirmed":sum(not row[7] for row in rows),"new_markets":dict(Counter(t for row in rows if row[0] not in old_rows for t in row[7])),"new_market_unconfirmed":sum(not row[7] for row in rows if row[0] not in old_rows)}
   pack["previous_pack"]={"revision":previous["revision"],"url":previous["url"],"sha256":hashlib.sha256(previous_bytes).hexdigest()}
  elif previous and previous.get("revision")==revision and previous.get("foods"):
   old={r[0]:r[:8] for r in previous["foods"]}
