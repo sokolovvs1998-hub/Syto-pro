@@ -3,13 +3,14 @@
 const Food = window.SytoFoodDetail;
 const Search = window.SytoSearch;
 let searchState;
+const cachedFoodCatalog = Search.catalogCache(product => category23(product));
 
 function foodSearchState() {
   const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current();
   const asOf=today();
   if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.asOf===asOf)
     return searchState;
-  const catalog = Search.index([...S.custom, ...FOODS, ...archive,...packs,...brands], category23);
+  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands);
   const recent = Search.recentEntries(S.food,asOf);
   searchState = {
     state: S,
