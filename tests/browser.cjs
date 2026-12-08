@@ -351,11 +351,37 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       assert.equal(await page.evaluate(()=>S.recipes.find(r=>r.id==="evo-recipe").items[0].product.id==="sr28-20445"),false);
       assert.equal(await page.evaluate(()=>JSON.stringify(S.food)),dates.history);
       assert.equal(await page.evaluate(d=>JSON.stringify(planState().slots.find(x=>x.date===d&&x.meal==="Ужин").items[0]),dates.later),dates.old);
+      // WebKit's CI runner fails offline top-level navigation with an internal
+      // browser error. Match existing suite coverage: offline navigation in
+      // Chromium; persistent online reload in WebKit. Physical Safari pending.
       await page.waitForFunction(()=>navigator.serviceWorker.controller);
-      await context.setOffline(true);await page.reload();
+      if(platform==="chromium")await context.setOffline(true);
+      await page.reload();
       await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>planState().slots.length),3);
       assert.equal(await page.evaluate(()=>JSON.stringify(S.food)),dates.history);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+  });
+
+  await t.test("Evolution: automatic archive search, localized name and original composition",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try{
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+      await page.locator("#foodSearch").fill("хурма восточная сушёная");
+      const item=page.locator('[data-action="cartadd"][data-id="sr28-09264"]');
+      await item.waitFor();
+      assert.match(await item.innerText(),/Хурма восточная сушёная/);
+      await item.locator("xpath=../..").locator("summary").click();
+      await page.getByText(/Исходное название USDA: PERSIMMONS,JAPANESE,DRIED/).waitFor();
+      await item.click();
+      await page.locator("#cartRows input[type=number]").fill("30");
+      await formSubmit(page,"batchForm");await stable(page);
+      assert.equal(await page.evaluate(()=>S.food[0].product.id),"sr28-09264");
+      assert.equal(await page.evaluate(()=>S.food[0].grams),30);
       assert.deepEqual(errors,[]);
     }finally{await context.close();}
   });
