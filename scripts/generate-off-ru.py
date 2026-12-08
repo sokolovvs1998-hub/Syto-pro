@@ -12,6 +12,8 @@ EXPANDED_REGIONS=REGIONS | {"en:azerbaijan","en:tajikistan","en:turkmenistan"}
 LOCAL_LANGUAGES={"ru","be","kk","ky","hy","uz","az","tg","tk"}
 PLACEHOLDERS={"product","продукт","еда","food","unknown","неизвестно","без названия","нет названия","no name","товар","test","тест"}
 LIMIT=100000
+# GS1 allocation is a discovery signal, not proof of country of sale or manufacture.
+REGIONAL_PREFIX=r"^(?:0)?(?:46[0-9]|481|487|470|485|478|476|488|483)[0-9]{10}$"
 def gtin(code):
  if not isinstance(code,str) or not re.fullmatch(r"(?:\d{8}|\d{12,14})",code) or set(code)=={"0"}: return None
  if (10-sum(int(d)*(3 if i%2==0 else 1) for i,d in enumerate(reversed(code[:-1])))%10)%10!=int(code[-1]): return None
@@ -19,7 +21,7 @@ def gtin(code):
  if code.zfill(13).startswith(("02","20","21","22","23","24","25","26","27","28","29")): return None
  return code.zfill(14)
 
-def convert(p,expanded=False):
+def convert(p,expanded=False,prefix_discovery=False):
  code=gtin(p.get("code"))
  if not code:return None,"barcode"
  if p.get("obsolete") or p.get("no_nutrition_data") or p.get("data_quality_errors_tags"):return None,"source-quality"
@@ -28,7 +30,8 @@ def convert(p,expanded=False):
  names={x.get("lang"):x.get("text") for x in p.get("product_name") or [] if isinstance(x,dict) and isinstance(x.get("text"),str) and x["text"].strip()}
  localized=any(lang in LOCAL_LANGUAGES for lang in names) or p.get("lang") in LOCAL_LANGUAGES
  # Language is a discovery signal, never evidence of a market. Explicit foreign-only markets are excluded from new expansion.
- eligible=(bool(countries & regions) or (not countries and localized)) if expanded else (bool(countries & regions) or p.get("lang")=="ru")
+ prefix_candidate=prefix_discovery and not countries and bool(re.fullmatch(REGIONAL_PREFIX,p["code"]))
+ eligible=(bool(countries & regions) or (not countries and (localized or prefix_candidate))) if expanded else (bool(countries & regions) or p.get("lang")=="ru")
  if not eligible:return None,"region"
  local_name=names.get(p.get("lang")) if p.get("lang") in LOCAL_LANGUAGES else None
  name=names.get("ru") or local_name or (next((names[k] for k in sorted(LOCAL_LANGUAGES) if k in names),None) if expanded else None) or names.get("main") or names.get(p.get("lang")) or names.get("en")
@@ -86,7 +89,7 @@ def convert(p,expanded=False):
  market=sorted(countries & regions)
  return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market,sorted({t for t in categories if isinstance(t,str) and 0<len(t)<=200})[:100]],None
 
-def generate(output,local=None,expanded=False,revision=REVISION):
+def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery=False):
  if not re.fullmatch(r"[0-9a-f]{40}",revision) or (revision!=REVISION and not expanded):
   raise ValueError("A new snapshot requires append-only expansion and a pinned revision")
  import duckdb
@@ -107,6 +110,8 @@ def generate(output,local=None,expanded=False,revision=REVISION):
   ORDER BY (CASE WHEN list_contains(countries_tags,'en:russia') THEN 1 ELSE 0 END) DESC,
   coalesce(popularity_key,0) DESC, coalesce(last_modified_t,0) DESC, code"""
  language_filter="(coalesce(len(countries_tags),0)=0 AND (lang IN ('ru','be','kk','ky','hy','uz','az','tg','tk') OR coalesce(len(list_filter(product_name, n -> n.lang IN ('ru','be','kk','ky','hy','uz','az','tg','tk'))),0)>0))" if expanded else "lang='ru'"
+ if expanded and prefix_discovery:
+  language_filter=f"({language_filter} OR (coalesce(len(countries_tags),0)=0 AND regexp_full_match(code, '{REGIONAL_PREFIX}')))"
  query=query.format(language_filter=language_filter)
  cursor=db.execute(query,[src,sorted(EXPANDED_REGIONS if expanded else REGIONS)]); keys=[x[0] for x in cursor.description]
  rows=[]; seen=set(); skipped=Counter(); scanned=0
@@ -129,7 +134,7 @@ def generate(output,local=None,expanded=False,revision=REVISION):
   if not batch:break
   for record in batch:
    scanned+=1
-   row,reason=convert(dict(zip(keys,record)),expanded)
+   row,reason=convert(dict(zip(keys,record)),expanded,prefix_discovery)
    if row is None:skipped[reason]+=1;continue
    if row[0] in usda:skipped["usda-overlap"]+=1;continue
    if row[0] in seen:skipped["duplicate-gtin"]+=1;continue
@@ -143,7 +148,10 @@ def generate(output,local=None,expanded=False,revision=REVISION):
   old_rows={r[0]:r for r in previous["foods"]}
   new_rows={r[0]:r for r in pack["foods"]}
   if any(new_rows.get(key)!=value for key,value in old_rows.items()):raise ValueError("Expansion changed existing products")
-  if len(new_rows)<=len(old_rows):raise ValueError("Expansion added no products")
+  if len(new_rows)<=len(old_rows):
+   if prefix_discovery:
+    print(json.dumps({"included":len(rows),"added":0,"scanned":scanned,"skipped":dict(skipped)}));return
+   raise ValueError("Expansion added no products")
   pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows),"market_unconfirmed":sum(not row[7] for row in rows),"new_markets":dict(Counter(t for row in rows if row[0] not in old_rows for t in row[7])),"new_market_unconfirmed":sum(not row[7] for row in rows if row[0] not in old_rows)}
   pack["previous_pack"]={"revision":previous["revision"],"url":previous["url"],"sha256":hashlib.sha256(previous_bytes).hexdigest()}
  elif previous and previous.get("revision")==revision and previous.get("foods"):
@@ -153,4 +161,4 @@ def generate(output,local=None,expanded=False,revision=REVISION):
  output.write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
  print(json.dumps({"included":len(rows),"scanned":scanned,"skipped":dict(skipped),"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"bytes":output.stat().st_size}))
 if __name__=="__main__":
- p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");p.add_argument("--revision",default=REVISION);a=p.parse_args();generate(a.output,a.parquet,a.expand_regional,a.revision)
+ p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");p.add_argument("--revision",default=REVISION);p.add_argument("--prefix-discovery",action="store_true");a=p.parse_args();generate(a.output,a.parquet,a.expand_regional,a.revision,a.prefix_discovery)

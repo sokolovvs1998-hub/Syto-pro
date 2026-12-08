@@ -45,4 +45,9 @@ class TestOFF(unittest.TestCase):
   row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[5],[80,4,2,11,None])
   f["nutriments"][0]["serving"]=999;self.assertEqual(off.convert(f,True)[1],"basis")
   f["serving_size"]="50 ml";self.assertEqual(off.convert(f,True)[1],"basis")
+ def test_prefix_discovery_never_claims_market(self):
+  f=self.fixture();f["countries_tags"]=[];f["lang"]="en";f["product_name"]=[{"lang":"en","text":"Yogurt"}]
+  self.assertEqual(off.convert(f,True)[1],"region")
+  row,reason=off.convert(f,True,True);self.assertIsNone(reason);self.assertEqual(row[7],[])
+  f["countries_tags"]=["en:france"];self.assertEqual(off.convert(f,True,True)[1],"region")
 if __name__=="__main__":unittest.main()

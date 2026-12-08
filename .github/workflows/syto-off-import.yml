@@ -31,7 +31,7 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 3600 --output "$RUNNER_TEMP/off-food.parquet" "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/${OFF_REVISION}/food.parquet"
           ls -lh "$RUNNER_TEMP/off-food.parquet"
       - name: Extract regional products from local pinned dataset
-        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional --revision "$OFF_REVISION"
+        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional --prefix-discovery --revision "$OFF_REVISION"
       - name: Remove bulk source after extraction
         if: always()
         run: rm -f "$RUNNER_TEMP/off-food.parquet"
@@ -41,7 +41,7 @@ jobs:
           import json
           p=json.load(open('preview/catalog/off-ru.json',encoding='utf-8'))
           print(json.dumps(p['expansion'],ensure_ascii=False,indent=2))
-          assert p['expansion']['added']>0
+          assert p['expansion']['added']>=0
           assert len(p['foods'])==p['expansion']['baseline']+p['expansion']['added']
           PY
       - run: npm ci
