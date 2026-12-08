@@ -178,3 +178,36 @@ test("muscle analytics separates direct sets, secondary involvement, timed work 
  const old=A.muscleAnalytics([legacy],{end:"2026-12-08"});
  assert.equal(old.groups[0].name,"Не классифицировано");assert.equal(old.totals.unknown,1);assert.equal(old.groups.length,1);
 });
+
+test("recovery intelligence preserves missing values, dated nutrition goals and self-reported caution",()=>{
+ const food=(total,complete=true)=>({total,complete});
+ const rows=[
+  {date:"2026-12-08",sleep:5.5,readiness:2,fatigue:4,sessions:1,sets:12,minutes:40,closed:true,nutrition:{k:food(2100),p:food(110),c:food(180)},goals:{k:2200,p:100,c:200}},
+  {date:"2026-12-07",sleep:7,readiness:4,sessions:0,sets:0,closed:false,nutrition:{k:food(500)},goals:{k:2200}},
+  {date:"2026-12-06",sleep:8,readiness:3,closed:true,nutrition:{k:food(1900),p:food(20,false)},goals:{k:2000}},
+  {date:"2026-12-05",closed:true,nutrition:{k:food(2300),p:food(0)},goals:{k:2300,p:100}},
+  {date:"2026-12-01",sleep:8},{date:"2026-11-30",sleep:8},{date:"2026-11-29",sleep:8},
+  {date:"2026-12-09",sleep:1,readiness:1}
+ ];
+ const before=JSON.stringify(rows),r=A.recoveryAnalytics(rows,{end:"2026-12-08"});
+ assert.equal(r.status,"caution");assert.equal(r.selfCount,3);
+ assert.deepEqual(r.signals.map(s=>s.key),["readiness","fatigue","sleep"]);
+ assert.equal(r.metrics.sleep.count,3);assert.equal(r.metrics.sleep.mean,20.5/3);
+ assert.equal(r.metrics.sleep.previous.mean,8);assert.equal(r.metrics.sleep.delta,20.5/3-8);
+ assert.equal(r.metrics.fatigue.mean,null);assert.equal(r.metrics.fatigue.delta,null);
+ assert.equal(r.nutrition.k.count,3);assert.equal(r.nutrition.k.mean,6300/3);
+ assert.equal(r.nutrition.k.belowGoal,2);assert.equal(r.nutrition.k.paired,3);
+ assert.equal(r.nutrition.p.count,2);assert.equal(r.nutrition.p.mean,null);
+ assert.equal(r.timeline.find(d=>d.date==="2026-12-05").nutrition.p.actual,0);
+ assert.equal(r.timeline.find(d=>d.date==="2026-12-07").nutrition.k.actual,null);
+ assert.equal(r.training.sessions.total,1);assert.equal(r.training.sessions.days,2);
+ assert.equal(r.training.sets.total,12);assert.equal(r.timeline.length,7);
+ assert.equal(JSON.stringify(rows),before);
+ const empty=A.recoveryAnalytics([],{end:"2026-12-08",days:28});
+ assert.equal(empty.status,"insufficient");assert.equal(empty.training.sets.total,null);
+ assert.equal(empty.metrics.sleep.mean,null);assert.equal(empty.nutrition.k.mean,null);
+ const good=A.recoveryAnalytics([{date:"2026-12-08",sleep:8,readiness:4,feeling:4}],{end:"2026-12-08"});
+ assert.equal(good.status,"observed");assert.equal(good.signals.length,0);
+ assert.equal(A.recoveryAnalytics([],{end:"2026-02-30"}),null);
+ assert.equal(A.recoveryAnalytics([],{end:"2026-12-08",days:3}),null);
+});
