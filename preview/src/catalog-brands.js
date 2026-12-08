@@ -83,11 +83,11 @@
    if(!Array.isArray(row)||![8,9].includes(row.length))throw Error("OFF row");
    const [key,code,name,brand,unit,values,extras,market,tags=[]]=row;
    const canonical=root.SytoScan.canonical(code);
-   if(!canonical||canonical.padStart(14,"0")!==key||seen.has(key)||typeof name!=="string"||!name.trim()||name.length>120||typeof brand!=="string"||!brand||!["g","ml"].includes(unit)||!Array.isArray(values)||values.length!==5||!Array.isArray(market)||!Array.isArray(tags)||tags.length>100||tags.some(t=>typeof t!=="string"||t.length>200))throw Error("OFF fields");
+   if(!canonical||canonical.padStart(14,"0")!==key||seen.has(key)||typeof name!=="string"||!name.trim()||name.length>120||typeof brand!=="string"||brand.length>100||(!brand&&!market?.length)||!["g","ml"].includes(unit)||!Array.isArray(values)||values.length!==5||!Array.isArray(market)||market.some(t=>typeof t!=="string"||!/^en:[a-z-]+$/.test(t))||!Array.isArray(tags)||tags.length>100||tags.some(t=>typeof t!=="string"||t.length>200))throw Error("OFF fields");
    const [k,p,f,c,fib]=values;
    if(![k,p,f,c].every(Number.isFinite)||!values.every((v,i)=>v===null||(Number.isFinite(v)&&v>=0&&v<=(i===0?1000:100)))||!root.SytoFoodDetail.validExtras(extras))throw Error("OFF nutrients");
    seen.add(key);
-   out.push({id:"off-"+key,source,sourceId:code,barcode:code,name,brand,unit,category23:classify(name,brand,tags),syn:brandAliases(brand)+" "+brand+" "+code,k,p,f,c,fib,extras});
+   out.push({id:"off-"+key,source,sourceId:code,barcode:code,name,brand,market:[...market],unit,category23:classify(name,brand,tags),syn:brandAliases(brand)+" "+brand+" "+code,k,p,f,c,fib,extras});
   }
   return out;
  }
@@ -125,7 +125,7 @@
    const inferred=classify(name,brand);
    const category23=baseCategory==="unclassified" || inferred==="sport" ? inferred : baseCategory;
    const syn=[brandAliases(brand),code,...usdaAliases.filter(([pattern])=>pattern.test(name)).map(([,alias])=>alias)].join(" ");
-   return {id:"usda-branded-"+key,source:usdaSource,sourceId:fdc,barcode:code,name,brand,unit:"g",category23,syn,k,p,f,c,fib,extras};
+   return {id:"usda-branded-"+key,source:usdaSource,sourceId:fdc,barcode:code,name,brand,market:[market],unit:"g",category23,syn,k,p,f,c,fib,extras};
   });
  }
  let usdaRows=[], usdaRequest, usdaManifest;
