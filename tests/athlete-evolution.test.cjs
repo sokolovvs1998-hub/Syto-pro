@@ -5,7 +5,7 @@ require("../preview/src/athlete.js");
 require("../preview/src/body-sport-analytics.js");
 const C=SytoExercises,A=SytoAthlete;
 test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
- assert.equal(C.exercises.length,379);
+ assert.equal(C.exercises.length,413);
  assert.equal(new Set(C.exercises.map(x=>x.id)).size,C.exercises.length);
  assert.equal(new Set(C.exercises.map(x=>x.name)).size,C.exercises.length);
  for(const e of C.exercises){
@@ -56,10 +56,10 @@ test("specialized equipment, new muscle groups and load modes are distinct",()=>
  assert.equal(C.exercises.find(e=>e.id==="sled-push").loadMode,"implement");
 });
 
-test("all six starter programs instantiate independent editable templates and valid calendars",()=>{
+test("all starter programs instantiate independent editable templates and valid calendars",()=>{
  const presets=A.programPresets();
- assert.equal(presets.length,6);
- assert.equal(new Set(presets.map(p=>p.id)).size,6);
+ assert.equal(presets.length,27);
+ assert.equal(new Set(presets.map(p=>p.id)).size,27);
  const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d));
  const shiftDate=(d,n)=>{const date=new Date(d+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+n);return date.toISOString().slice(0,10)};
  let counter=0;const makeId=()=>"preset-test-"+(++counter);
@@ -77,7 +77,7 @@ test("all six starter programs instantiate independent editable templates and va
   assert.equal(A.addPreset(state,plan,validDate),false);
   assert.equal(JSON.stringify(state),before);
  }
- assert.equal(state.athlete.programs.length,6);
+ assert.equal(state.athlete.programs.length,27);
  const copy=A.presetPreview(presets[0].id);
  copy.sessions[0].rows[0][1]=99;
  assert.notEqual(A.presetPreview(copy.id).sessions[0].rows[0][1],99);

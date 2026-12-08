@@ -54,8 +54,16 @@ function athleteCalendar() {
   </section>`;
 }
 function presetLibrary(){
-  openSheet("Готовые тренировочные программы", Athlete.programPresets().map(p=>`<section class="entry"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.level)} · ${esc(p.equipment)} · ${p.weeks} нед.</p><button class="btn secondary" data-action="athlete-preset-preview" data-id="${esc(p.id)}">Посмотреть программу</button></section>`).join("")+'<p class="notice">Это редактируемые примеры, а не персональное назначение нагрузки. Выбирайте посильный вариант.</p>');
+  openSheet("Готовые тренировочные программы", '<label>Найти программу<input id="athletePresetSearch" type="search" placeholder="Хоккей, гантели, бег…"></label>' + Athlete.programPresets().map(p=>`<section class="entry" data-preset-text="${esc(p.name+" "+p.level+" "+p.equipment)}"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.level)} · ${esc(p.equipment)} · ${p.weeks} нед.</p><button class="btn secondary" data-action="athlete-preset-preview" data-id="${esc(p.id)}">Посмотреть программу</button></section>`).join("")+'<p class="notice">Это редактируемые примеры, а не персональное назначение нагрузки. Выбирайте посильный вариант.</p>');
 }
+document.addEventListener("input",event=>{
+  if(event.target.id!=="athletePresetSearch")return;
+  const words=C.normalize(event.target.value).split(" ").filter(Boolean);
+  for(const entry of $("#sheetbody").querySelectorAll("[data-preset-text]")){
+    const title=C.normalize(entry.dataset.presetText);
+    entry.hidden=!words.every(word=>title.includes(word));
+  }
+});
 function cycleFields(cycle){
   return `<details ${cycle?.lightWeeks?.length?"open":""}><summary>Облегчённые недели</summary><label>Номера недель через запятую<input name="lightWeeks" placeholder="Например, 4, 8" value="${esc((cycle?.lightWeeks||[]).join(", "))}"></label><label>Доля рабочих подходов<select name="cycleVolume">${athleteOptions({"50":"50%","60":"60%","70":"70%","80":"80%"},String(cycle?.volume||60))}</select></label><p class="muted">По желанию. В эти недели уменьшается число рабочих подходов, исключаются интенсивные типы подходов; вес автоматически не меняется. Минимум один подход.</p></details>`;
 }

@@ -268,6 +268,74 @@
       {name:"Тренажёры A",rows:[["leg-press",2,10,120],["machine-chest",2,10,120],["machine-row",2,10,120],["leg-curl-seated",2,12,90]]},
       {name:"Тренажёры B",rows:[["leg-press",2,10,120],["lat-pulldown",2,10,120],["machine-overhead",2,10,120],["leg-curl-lying",2,12,90],["calf-seated",2,12,90]]}]}
   ];
+  // Original templates. Each list specifies the training days and the actual blocks.
+  // In the diary, the user supplies all working loads and can edit or replace every block.
+  const editorialPrograms = [
+    ["start-body-one","ОФП с собственным весом · 1 день","home","Начальный","Коврик, устойчивая опора",3,[0],[
+      ["Освоение опоры",["sit-to-stand",2,8,90],["push-up-incline",2,6,90],["bird-dog",2,6,60],["body-calf-raise",2,10,60]]]],
+    ["compact-gym-one","Базовые движения в зале · 1 день","full","Начальный","Тренажёры и гантели",4,[0],[
+      ["Присед, жим и тяга",["db-goblet",2,8,120],["machine-chest",2,8,120],["lat-pulldown",2,10,90],["glute-bridge",2,10,60]]]],
+    ["bands-two","Домашняя ОФП с петлёй · 2 дня","home","Начальный","Резиновая петля, коврик",4,[0,3],[
+      ["Корпус и опора",["air-squat",2,10,75],["push-up-knee",2,8,90],["band-dorsiflexion",2,10,60],["dead-bug",2,8,60]],
+      ["Таз и плечи",["glute-bridge",2,10,75],["band-external-rotation",2,10,60],["bird-dog",2,8,60],["side-plank",2,15,60]]]],
+    ["dumbbell-full-two","Всё тело с гантелями · 2 дня","home","Начальный","Гантели, коврик",4,[0,3],[
+      ["Присед и горизонтальный жим",["db-goblet",2,8,120],["db-floor-press",2,8,120],["db-row",2,10,90]],
+      ["Выпад и вертикальный жим",["db-reverse-lunge",2,8,120],["db-overhead",2,8,90],["db-rdl",2,10,120]]]],
+    ["free-weights-two","База со свободными весами · 2 дня","full","Начальный / средний","Штанга, гантели, рама",5,[0,3],[
+      ["Присед и тяга гантели",["back-squat",3,6,150],["db-bench",2,8,120],["db-row",3,8,120]],
+      ["Наклон и жим",["rdl",3,6,150],["bench-press",3,6,150],["db-reverse-lunge",2,8,120]]]],
+    ["kettlebell-fundamentals","Гиря: базовые движения · 2 дня","full","Начальный","Одна гиря",4,[0,3],[
+      ["Присед и опора",["kb-rack-squat-one",2,8,120],["kb-overhead-press",2,5,120],["side-plank",2,15,60]],
+      ["Стойка и контроль",["kb-rack-hold",2,15,90],["glute-bridge",2,10,75],["bird-dog",2,8,60]]]],
+    ["strength-powerlift-three","Силовое троеборье: техника · 3 дня","full","Средний","Штанга, скамья и рама",5,[0,2,4],[
+      ["Присед",["back-squat",3,5,180],["leg-curl-seated",2,10,90],["side-plank",2,20,60]],
+      ["Жим лёжа",["bench-press",3,5,180],["seated-row",3,8,120],["pushdown",2,10,90]],
+      ["Тяговой день",["rdl",3,5,180],["db-reverse-lunge",2,8,120],["dead-bug",2,8,60]]]],
+    ["pullup-prep-two","Подготовка к подтягиванию · 2 дня","home","Начальный / средний","Турник, гантели",4,[0,3],[
+      ["Тяга и контроль корпуса",["db-row",3,8,120],["regional-mobility-scap-push",2,8,60],["dead-bug",2,8,60]],
+      ["Подтягивание и удержание",["pull-up",2,3,150],["hanging-knee-oblique",2,6,90],["db-curl",2,8,90]]]],
+    ["upper-emphasis-three","Тренажёрный зал с акцентом на верх · 3 дня","upper","Средний","Тренажёры, гантели, штанга",4,[0,2,4],[
+      ["Жим и плечи",["bench-press",3,8,150],["db-overhead",2,10,120],["lateral-raise",2,12,90]],
+      ["Ноги и корпус",["leg-press",3,10,120],["leg-curl-seated",3,10,90],["plank",2,20,60]],
+      ["Тяга и руки",["lat-pulldown",3,8,120],["machine-row",3,8,120],["hammer-curl",2,10,90]]]],
+    ["balance-mobility-two","Мобильность кистей, таза и стоп · 2 дня","home","Начальный","Коврик и опора",3,[0,3],[
+      ["Кисти и плечевой пояс",["regional-mobility-wrist",2,8,60],["regional-mobility-scap-push",2,8,60],["wall-slide",2,8,60]],
+      ["Таз и стопа",["regional-mobility-hip-rot",2,6,60],["ankle-rock",2,8,60],["regional-mobility-toes",2,15,60]]]],
+    ["support-run-one","Силовое дополнение к бегу · 1 день","full","Начальный","Гантели, коврик",4,[0],[
+      ["Стопа и устойчивость",["db-reverse-lunge",2,8,120],["db-rdl",2,8,120],["body-calf-raise",2,12,60],["side-plank",2,20,60]]]],
+    ["run-technique-two","Беговая азбука · 2 дня","full","Начальный / средний","Разметки, ровная площадка",3,[0,3],[
+      ["Ведение шага",["regional-run-march",2,20,60],["regional-run-wicket",2,15,75],["ankle-rock",2,8,60]],
+      ["Ритм и ускорение",["regional-run-stride",3,12,90],["regional-track-line-hop",2,8,75],["body-calf-raise",2,10,60]]]],
+    ["hockey-ice-one","Хоккей: техника на льду · 1 день","full","Начальный / средний","Лёд, коньки и клюшка",3,[0],[
+      ["Ребро, остановка, шайба",["regional-hockey-edge-glide",2,15,60],["regional-hockey-stop",2,6,75],["regional-hockey-stickhandling",3,20,60],["regional-hockey-pass-wall",2,8,60]]]],
+    ["hockey-dry-two","Хоккей: сухая подготовка · 2 дня","full","Начальный / средний","Гантели, площадка",4,[0,3],[
+      ["Ноги и боковой шаг",["hockey-lateral-shuffle",2,15,60],["db-goblet",2,8,120],["side-plank",2,20,60]],
+      ["Перекрёст и торможение корпуса",["hockey-crossover-step",2,15,60],["db-reverse-lunge",2,8,120],["regional-mobility-hip-rot",2,6,60]]]],
+    ["football-control-two","Футбол: работа с мячом · 2 дня","full","Начальный","Мяч, стена, площадка",3,[0,3],[
+      ["Короткий пас",["regional-ball-insides",3,20,60],["regional-ball-wall-pass",3,10,60],["regional-ball-sole-stop",2,8,60]],
+      ["Первое касание",["regional-ball-first-touch",3,8,60],["regional-run-march",2,20,60],["regional-track-line-hop",2,8,75]]]],
+    ["boxing-footwork-two","Бокс: работа ног и дистанция · 2 дня","full","Начальный","Зал, мешок и перчатки",4,[0,3],[
+      ["Дистанция и уклон",["regional-box-step-pivot",2,8,60],["regional-box-slip-line",3,20,60],["regional-box-shadow",3,30,60]],
+      ["Возврат в стойку",["regional-box-bag-jab",3,8,75],["regional-box-shadow",3,25,60],["side-plank",2,20,60]]]],
+    ["wrestling-ground-two","Борьба и самбо: перемещения на ковре · 2 дня","full","Начальный","Ковёр",3,[0,3],[
+      ["Уход тазом",["regional-grapple-shrimp",3,6,75],["regional-grapple-level",2,8,75],["glute-bridge",2,10,60]],
+      ["Возвращение в стойку",["regional-grapple-hip-switch",2,6,75],["regional-grapple-stand",2,6,75],["bird-dog",2,8,60]]]],
+    ["swim-technique-one","Плавание: опора и работа ног · 1 день","full","Начальный","Бассейн, доска",3,[0],[
+      ["Техника в спокойном темпе",["regional-swim-scull",3,20,60],["regional-swim-kick-board",4,20,75]]]],
+    ["ski-indoor-two","Лыжи: имитация отталкивания · 2 дня","full","Начальный / средний","Петля, устойчивая опора",4,[0,3],[
+      ["Попеременная работа",["regional-ski-diagonal-band",3,20,75],["db-reverse-lunge",2,8,120],["bird-dog",2,8,60]],
+      ["Двойное отталкивание",["regional-ski-double-band",3,20,75],["air-squat",2,10,75],["plank",2,20,60]]]],
+    ["bike-cadence-one","Велотренажёр: техника каденса · 1 день","full","Начальный","Велотренажёр",4,[0],[
+      ["Ровное педалирование",["regional-bike-cadence",4,25,90],["regional-mobility-hip-rot",2,6,60],["ankle-rock",2,8,60]]]],
+    ["gymnastics-floor-two","Гимнастическая ОФП на ковре · 2 дня","home","Начальный / средний","Коврик и низкие брусья",4,[0,3],[
+      ["Перекаты и контроль корпуса",["regional-gym-log-roll",2,8,60],["regional-gym-dish-rock",2,8,75],["dead-bug",2,8,60]],
+      ["Упор и лопатки",["regional-gym-support-tuck",2,12,90],["regional-mobility-scap-push",2,8,60],["regional-mobility-wrist",2,8,60]]]],
+  ].map(([id,name,kind,level,equipment,weeks,weekdays,blocks])=>({
+    id,name,kind,level,equipment,weeks,
+    days:Array.from({length:7},(_,day)=>weekdays.includes(day)?weekdays.indexOf(day):null),
+    sessions:blocks.map(([name,...rows])=>({name,rows})),
+  }));
+  programPresets.push(...editorialPrograms);
   function presetPreview(key){
     const p=programPresets.find(x=>x.id===key);
     return p?structuredClone(p):null;
