@@ -133,9 +133,13 @@ function templateSearch() {
           .join("") || '<p class="empty">Упражнения не найдены.</p>'
       : "";
 }
+function progressionCard(result,unit){
+  return `<section class="entry"><h3>Следующая нагрузка</h3><b>${esc(result.title)}</b><p>${esc(result.reason)}</p><p class="muted">${result.lastDate?"Последняя запись: "+dateLabel(result.lastDate)+" · ":""}${result.dates||0} дат с рабочими подходами${unit==="reps"?" · ориентир "+result.min+"–"+result.max+" повт.":""}. Это подсказка, не назначение веса.</p></section>`;
+}
 function openStrengthHistory(exercise, mode = exercise.loadMode) {
-  const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit),
+  const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit).filter(row=>row.date<=day),
     stats = Athlete.stats(rows, mode, exercise.unit);
+  const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf:day,recovery:Athlete.state(S).recovery});
   const external = ["implement", "added"].includes(mode);
   const byDay = new Map();
   for (const row of rows) {
@@ -154,6 +158,7 @@ function openStrengthHistory(exercise, mode = exercise.loadMode) {
   openSheet(
     "История упражнения",
     `<h3>${esc(exercise.name)}</h3><label>Вариант веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
+    ${progressionCard(advice,exercise.unit)}
     ${
       rows.length
         ? `<p>Записей: ${stats.sessions} · рабочих подходов: ${stats.sets} · максимум за подход: ${stats.reps} ${exercise.unit === "seconds" ? "с" : "повт."}</p>
