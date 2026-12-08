@@ -27,3 +27,18 @@ test("all shipped FNDDS rows are distinct and complete enough for the app",()=>{
  }
  assert.equal(new Set(products.map(p=>p.id)).size,products.length);
 });
+
+test("localized FNDDS entries retain original descriptors and nutrient snapshots",()=>{
+ const row=pack.foods.find(x=>x[0]==="11411400");
+ assert.ok(row);
+ const [p]=P.parse({...pack,foods:[row]});
+ assert.equal(p.name,"Греческий йогурт из цельного молока без добавок");
+ assert.equal(p.archiveName,row[2]+" · FDC "+row[1]);
+ assert.equal(p.id,"fndds-"+row[0]);
+ assert.deepEqual([p.k,p.p,p.f,p.c,p.fib],row[4].slice(0,5));
+ const index=SytoSearch.index([p],x=>x.category23);
+ assert.equal(SytoSearch.search(index,"греческий йогурт")[0].id,p.id);
+ assert.equal(SytoSearch.search(index,"greek yogurt")[0].id,p.id);
+ const [changed]=P.parse({...pack,foods:[[...row.slice(0,2),"Different yogurt",...row.slice(3)]]});
+ assert.equal(changed.name,"Different yogurt");
+});
