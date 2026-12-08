@@ -1281,7 +1281,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         await page
           .getByRole("heading", { name: "Сегодня", exact: true })
           .waitFor();
-        assert.match(await page.locator(".hero-kcal").innerText(), /\d/);
+        assert.match(await page.getByRole("region", { name: "Питание за день" }).locator(".evo-energy-reading").innerText(), /\d/);
       }
       assert.deepEqual(errors, []);
       await context.close();
@@ -2057,6 +2057,10 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .locator("#cartRows")
         .getByText(/ЙОГУРТ/i)
         .waitFor();
+      await page.locator("#mealVisualReference summary").click();
+      const reference = page.getByRole("img", { name: "Фото блюда для ручного ввода состава" });
+      await reference.waitFor();
+      assert.match(await reference.getAttribute("src"), /^data:image\/jpeg;base64,/);
       await formSubmit(page, "batchForm");
       await stable(page);
       if (platform === "chromium") await context.setOffline(false);
