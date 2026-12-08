@@ -386,6 +386,36 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     }finally{await context.close();}
   });
 
+  await t.test("Evolution: replacing exercise retains completed work and filters comparable movements",async()=>{
+    const context=await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try{
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.locator('#nav [data-page="sport"]').click();
+      await click(page,"athlete-start");await click(page,"athlete-add");
+      await page.locator("#athlete-search").fill("жим лёжа");
+      await page.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
+      const first=page.locator('[data-ex-index="0"] [data-set-index="0"]');
+      await first.getByLabel("Повторы",{exact:true}).fill("8");
+      await first.getByLabel("Кг",{exact:true}).fill("60");
+      await first.locator('[data-action="athlete-check"]').click();
+      await click(page,"athlete-set-add");
+      const old=await page.evaluate(()=>JSON.stringify(Athlete.completed(liveWorkout)));
+      page.once("dialog",d=>d.accept());
+      await click(page,"athlete-replace");
+      await page.locator("#athlete-gear").selectOption("dumbbell");
+      await page.locator('[data-action="athlete-pick"][data-id="db-floor-press"]').click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(Athlete.completed(liveWorkout))),old);
+      assert.equal(await page.locator("[data-ex-index]").count(),2);
+      assert.equal(await page.evaluate(()=>liveWorkout.exercises[1].exerciseId),"db-floor-press");
+      assert.equal(await page.evaluate(()=>liveWorkout.exercises[1].sets[0].done),false);
+      assert.equal(await page.evaluate(()=>liveWorkout.exercises[1].sets[0].load),0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close();}
+  });
+
   if (process.env.SYTO_EVOLUTION_ONLY === "1") return;
 
   await t.test("Health import: permission, preview, correction, export and deletion at 320px", async () => {

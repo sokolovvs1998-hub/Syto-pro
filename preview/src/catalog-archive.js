@@ -88,7 +88,7 @@
     [/\b(?:APRICOTS?)\b/, "абрикос абрикосы"],
     [/\b(?:PEARS?)\b/, "груша груши"],
     [/\b(?:PEACHES?)\b/, "персик персики"],
-    [/\b(?:CHERRIES?,(?:SOUR)\b/, "TART)"],
+    [/\bCHERRIES?,(?:SOUR|TART)\b/, "вишня вишни"],
     [/\b(?:CHERRIES?,SWT)\b/, "черешня"],
     [/\b(?:PERSIMMONS?)\b/, "хурма"],
     [/\b(?:PLUMS?)\b/, "слива сливы"],

@@ -191,7 +191,7 @@ function showExerciseBrowser(context = "browse", index = -1) {
     <label>Основные мышцы<select id="athlete-muscle">${athleteOptions({ "": "Все", ...Exercises.muscles }, "")}</select></label></div>
     <div class="row wrap"><label class="row"><input type="checkbox" id="athlete-favorites" style="width:auto">Избранное</label>${index >= 0 ? '<label class="row"><input type="checkbox" id="athlete-related" style="width:auto" checked>Похожие движения</label>' : ""}<button class="btn plain" data-action="athlete-custom">Своё упражнение</button></div>
     ${context === "workout" ? '<button class="btn plain" data-action="athlete-back-live">Вернуться к тренировке</button>' : ""}
-    <div id="athlete-exercises"></div>`,
+    <p class="muted" id="athlete-match-count" role="status"></p><div id="athlete-exercises"></div>`,
   );
   drawExerciseBrowser();
 }
@@ -210,18 +210,20 @@ function drawExerciseBrowser() {
     (e) => e.id === liveWorkout?.exercises[choiceIndex]?.exerciseId,
   );
   if ($("#athlete-related")?.checked && old) {
-    const related = new Set(Exercises.related(old).map((e) => e.id));
-    hits = hits.filter((e) => related.has(e.id));
+    const order=new Map(Exercises.related(old,{custom:a.custom}).map((e,i)=>[e.id,i]));
+    hits=hits.filter(e=>order.has(e.id)).sort((x,y)=>order.get(x.id)-order.get(y.id));
   }
+  if(old)hits=hits.filter(e=>e.id!==old.id);
+  $("#athlete-match-count").textContent="Найдено: "+hits.length+(old&&$("#athlete-related")?.checked?" · то же движение, мышцы и единица учёта":"");
+  const useCounts=new Map();
+  for(const w of S.sport)for(const key of new Set((w.exercises||[]).map(e=>e.exerciseId)))useCounts.set(key,(useCounts.get(key)||0)+1);
   list.innerHTML =
     hits
       .slice(0, exerciseOffset + 25)
       .map((e) => {
-        const uses = S.sport.filter((w) =>
-          w.exercises?.some((x) => x.exerciseId === e.id),
-        ).length;
+        const uses=useCounts.get(e.id)||0;
         return `<div class="entry"><div class="row between"><b>${esc(e.name)}</b><button class="iconbtn" data-action="athlete-star" data-id="${esc(e.id)}" aria-label="Избранное: ${esc(e.name)}" aria-pressed="${a.favorites.includes(e.id)}">${a.favorites.includes(e.id) ? "★" : "☆"}</button></div>
-    <p class="muted">${Exercises.muscles[e.primary]} · ${Exercises.equipment[e.gear]}${uses ? " · занятий: " + uses : ""}</p>
+    <p class="muted">${Exercises.muscles[e.primary]} · ${Exercises.equipment[e.gear]} · ${e.unit==="seconds"?"Секунды":"Повторы"}${uses ? " · занятий: " + uses : ""}</p>${old&&e.loadMode!==old.loadMode?'<p class="notice">Другой способ учёта нагрузки. Вес нужно задать заново.</p>':""}
     <details><summary>Техника и варианты</summary><p>${esc(e.technique || "Своё упражнение")}</p><p class="muted">${Exercises.related(
       e,
     )
@@ -329,7 +331,7 @@ document.addEventListener("click", async (ev) => {
   else if (action === "athlete-back-live") showLive();
   else if (action === "athlete-add") showExerciseBrowser("workout");
   else if (action === "athlete-replace") {
-    if(!liveWorkout.exercises[i].sets.some(s=>s.done)||confirm("Заменить упражнение с выполненными подходами?"))showExerciseBrowser("workout",i);
+    if(!liveWorkout.exercises[i].sets.some(s=>s.done)||confirm("Выполненные подходы останутся в тренировке. Остальные будут заменены новым упражнением без переноса веса. Продолжить?"))showExerciseBrowser("workout",i);
   }
   else if (action === "athlete-custom") createExerciseForm();
   else if (action === "athlete-ex-more") {
@@ -349,7 +351,7 @@ document.addEventListener("click", async (ev) => {
     if (
       patchLive((d) => {
         if (choiceIndex >= 0)
-          d.exercises.splice(choiceIndex, 1, Athlete.exerciseRow(entry()));
+          return Athlete.replaceExercise(d,choiceIndex,entry());
         else if (d.exercises.length < 50)
           d.exercises.push(Athlete.exerciseRow(entry()));
         else return false;

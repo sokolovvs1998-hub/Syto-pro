@@ -358,7 +358,23 @@
     }
     return {total,done,exercises,next};
   }
+  // Completed sets retain their original exercise and load semantics.
+  // Never transfer kilograms or reps to a different movement automatically.
+  function replaceExercise(draft,index,exercise){
+    const old=draft.exercises[index];
+    if(!old||!exercise||old.exerciseId===exercise.id)return false;
+    const finished=old.sets.filter(s=>s.done);
+    if(finished.length&&draft.exercises.length>=50)return false;
+    const next=exerciseRow(exercise);
+    const count=Math.max(1,old.sets.length-finished.length);
+    next.sets=Array.from({length:count},()=>blankSet());
+    if(finished.length){
+      draft.exercises.splice(index,1,{...old,sets:finished},next);
+    }else draft.exercises.splice(index,1,next);
+    return true;
+  }
   root.SytoAthlete = {
+    replaceExercise,
     adjustRest,
     progress,
     setKinds,

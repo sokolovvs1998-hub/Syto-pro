@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: git show --format= --check HEAD
       - run: npm ci
-      - run: node --test tests/plan-transfer.test.cjs tests/product-quality.test.cjs tests/archive-localization.test.cjs
+      - run: node --test tests/plan-transfer.test.cjs tests/product-quality.test.cjs tests/archive-localization.test.cjs tests/athlete.test.cjs tests/athlete-evolution.test.cjs tests/signature-athlete.test.cjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: SYTO_EVOLUTION_ONLY=1 npm run test:web

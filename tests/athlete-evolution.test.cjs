@@ -1,0 +1,42 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+require("../preview/src/exercise-catalog.js");
+require("../preview/src/athlete.js");
+const C=SytoExercises,A=SytoAthlete;
+test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
+ assert.ok(C.exercises.length>=125);
+ assert.equal(new Set(C.exercises.map(x=>x.id)).size,C.exercises.length);
+ assert.equal(new Set(C.exercises.map(x=>x.name)).size,C.exercises.length);
+ for(const e of C.exercises){
+   assert.ok(C.equipment[e.gear]&&C.muscles[e.primary]&&e.technique.length>20,e.id);
+   assert.ok(e.secondary.every(m=>C.muscles[m]),e.id);
+   assert.ok(A.validRow(A.exerciseRow(e),true),e.id);
+ }
+ assert.equal(C.search("жим лежа",{gear:"barbell"})[0].id,"bench-press");
+ assert.ok(C.search("гиперэкстензия").some(e=>e.id==="back-extension"));
+ assert.equal(C.exercises.find(e=>e.id==="wall-sit").unit,"seconds");
+});
+test("related variants share movement, primary muscle and unit, not necessarily load mode",()=>{
+ const e=C.exercises.find(x=>x.id==="bench-press"),hits=C.related(e);
+ assert.ok(hits.some(x=>x.id==="db-floor-press"));
+ assert.ok(hits.some(x=>x.id==="push-up"));
+ assert.ok(!hits.some(x=>x.id==="close-grip-bench"));
+ assert.ok(hits.every(x=>x.primary===e.primary&&x.movement===e.movement&&x.unit===e.unit&&x.id!==e.id));
+ assert.ok(C.related(e,{gear:"dumbbell"}).every(x=>x.gear==="dumbbell"));
+ assert.equal(C.related(C.exercises.find(x=>x.id==="plank")).some(x=>x.id==="wall-sit"),false);
+});
+test("replacement retains completed sets and initializes new ones independently",()=>{
+ const e=C.exercises.find(x=>x.id==="bench-press"),next=C.exercises.find(x=>x.id==="db-floor-press");
+ const original=A.exerciseRow(e);
+ original.sets=[{...A.blankSet(),reps:8,load:60,done:true},{...A.blankSet(),reps:8,load:60},{...A.blankSet(),reps:8,load:60}];
+ const d=A.makeDraft("one","2026-12-08","Зал",[original],1000),before=JSON.stringify(A.completed(d));
+ assert.equal(A.replaceExercise(d,0,next),true);
+ assert.equal(JSON.stringify(A.completed(d)),before);
+ assert.equal(d.exercises.length,2);
+ assert.equal(d.exercises[1].sets.length,2);
+ assert.ok(d.exercises[1].sets.every(s=>!s.done&&s.load===A.blankSet().load));
+ assert.ok(A.validDraft(d,()=>true));
+ assert.equal(A.replaceExercise(d,1,next),false);
+ const limit=A.makeDraft("two","2026-12-08","Зал",Array.from({length:50},()=>structuredClone(original)),1000);
+ assert.equal(A.replaceExercise(limit,0,next),false);
+});
