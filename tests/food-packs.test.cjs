@@ -42,3 +42,13 @@ test("localized FNDDS entries retain original descriptors and nutrient snapshots
  const [changed]=P.parse({...pack,foods:[[...row.slice(0,2),"Different yogurt",...row.slice(3)]]});
  assert.equal(changed.name,"Different yogurt");
 });
+
+test("expanded Russian localization matches source and keeps original values",()=>{
+ const products=P.parse(pack), byId=new Map(products.map(p=>[p.sourceId,p]));
+ for(const [code,name] of [["11112110","Молоко 2%"],["31105010","Яйцо жареное без добавления жира"],["56203056","Овсяная каша из обычных или быстрых хлопьев на воде без добавления жира"],["56205008","Рис белый приготовленный без добавления жира"]]){
+  const p=byId.get(code), row=pack.foods.find(x=>x[0]===code);
+  assert.equal(p.name,name);assert.deepEqual([p.k,p.p,p.f,p.c,p.fib],row[4].slice(0,5));
+  assert.equal(p.archiveName,row[2]+" · FDC "+row[1]);
+ }
+ assert.equal(products.filter(p=>/[а-я]/i.test(p.name)).length,128);
+});
