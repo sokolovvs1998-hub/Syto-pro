@@ -13,7 +13,7 @@ test("reference catalog is separate and only classified rows selectable",()=>{
 
 test("reference title localization preserves original source and training semantics",()=>{
  const E=SytoExercises;
- assert.equal(E.reference.filter(e=>e.originalName).length,252);
+ assert.equal(E.reference.filter(e=>e.originalName).length,351);
  const original=new Map(SytoExerciseReferenceRows.map(e=>[e.id,e]));
  for(const e of E.reference.filter(e=>e.originalName)){
   const before=original.get(e.id);
@@ -24,6 +24,10 @@ test("reference title localization preserves original source and training semant
  for(const query of ["жим гантелей лёжа","Dumbbell Bench Press"]){
   assert.ok(E.search(query,{source:"reference"}).some(e=>e.id==="fedb-Dumbbell_Bench_Press"));
  }
+});
+
+test("regional strength reference search preserves IDs",()=>{
+ for(const [query,id] of [["рывок гири одной рукой","fedb-One-Arm_Kettlebell_Snatch"],["разгибание ног","fedb-Leg_Extensions"],["тяга гантели одной рукой","fedb-One-Arm_Dumbbell_Row"]])assert.ok(SytoExercises.search(query,{source:"reference"}).some(e=>e.id===id),query);
 });
 
 test("Russian technique notes are separate from source instructions and workout records",()=>{
