@@ -114,3 +114,35 @@ test("progression requires comparable completed sets, effort and recent evidence
  assert.equal(A.progression([invalid],opt).status,"insufficient");
  assert.equal(A.progression([a,b,invalid],opt).status,"load");
 });
+
+test("personal targets and light weeks preserve original templates and history",()=>{
+ const exercise=C.exercises.find(e=>e.id==="bench-press");
+ const row=A.exerciseRow(exercise);
+ assert.deepEqual(A.repRange(row),{min:8,max:12});
+ row.repRange={min:4,max:6};
+ assert.ok(A.validRow(row));
+ assert.deepEqual(A.repRange(row),{min:4,max:6});
+ assert.equal(A.validRow({...row,repRange:{min:8,max:4}}),false);
+ assert.equal(A.validRow({...row,unit:"seconds"}),false);
+ row.sets=[{...A.blankSet(),kind:"warmup",load:20},{...A.blankSet(),load:60},{...A.blankSet(),load:60},{...A.blankSet(),load:60},{...A.blankSet(),kind:"failure",load:60}];
+ const program={start:"2026-12-14",weeks:6,cycle:{lightWeeks:[4],volume:60}};
+ const before=JSON.stringify(row);
+ const slot={date:"2027-01-04"};
+ const light=A.plannedRows([row],slot,program);
+ assert.equal(light.light,true);assert.equal(light.week,4);
+ assert.equal(light.rows[0].sets.length,2);
+ assert.deepEqual(light.rows[0].sets.map(s=>s.kind),["warmup","light"]);
+ assert.equal(light.rows[0].sets[1].load,60);
+ assert.deepEqual(A.repRange(light.rows[0]),{min:4,max:6});
+ assert.equal(JSON.stringify(row),before);
+ assert.equal(A.plannedRows([row],{date:"2027-01-11",cycleWeek:4},program).light,true);
+ assert.equal(A.plannedRows([row],{date:"2027-01-11"},program).light,false);
+ assert.equal(A.plannedRows([row],{date:"2026-12-01"},program).light,false);
+ assert.equal(A.cycleWeek(program,"2027-01-25"),null);
+ assert.equal(A.validCycle({lightWeeks:[4,4],volume:60}),false);
+ assert.equal(A.validCycle({lightWeeks:[4],volume:90}),false);
+ assert.ok(A.validRow(light.rows[0]));
+ const history=["2026-12-06","2026-12-03"].map(date=>({date,sets:[{...A.blankSet(),reps:6,load:60,rir:3,done:true}]}));
+ assert.equal(A.progression(history,{asOf:"2026-12-08",...A.repRange(row)}).status,"load");
+ assert.equal(A.progression(history,{asOf:"2026-12-08"}).status,"hold");
+});
