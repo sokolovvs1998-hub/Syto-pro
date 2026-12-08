@@ -25,3 +25,19 @@ test("reference title localization preserves original source and training semant
   assert.ok(E.search(query,{source:"reference"}).some(e=>e.id==="fedb-Dumbbell_Bench_Press"));
  }
 });
+
+test("Russian technique notes are separate from source instructions and workout records",()=>{
+ const E=SytoExercises, original=new Map(SytoExerciseReferenceRows.map(e=>[e.id,e]));
+ const localized=E.reference.filter(e=>e.techniqueRu);
+ assert.equal(localized.length,25);
+ for(const e of localized){
+  assert.match(e.techniqueRu,/[а-я]/i);
+  assert.ok(e.techniqueRu.length>=80);
+  assert.equal(e.technique,original.get(e.id).technique);
+  assert.equal(e.unit,original.get(e.id).unit);
+  assert.equal(e.loadMode,original.get(e.id).loadMode);
+  if(e.eligible)assert.ok(SytoAthlete.validRow(SytoAthlete.exerciseRow(e),true));
+ }
+ assert.match(E.reference.find(e=>e.id==="fedb-Leg_Press").techniqueRu,/стопор/);
+ assert.match(E.reference.find(e=>e.id==="fedb-Alternate_Incline_Dumbbell_Curl").techniqueRu,/одним повтором/);
+});
