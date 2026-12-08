@@ -26,4 +26,16 @@ class TestOFF(unittest.TestCase):
   f["categories_tags"]=[];self.assertEqual(off.convert(f,True)[1],"brand")
   f["categories_tags"]=["en:yogurts"];f["countries_tags"]=[];f["lang"]="ru";self.assertEqual(off.convert(f,True)[1],"brand")
   f["countries_tags"]=["en:russia"];f["product_name"]=[{"lang":"ru","text":"продукт"}];self.assertEqual(off.convert(f,True)[1],"brand")
+ def test_mass_serving_expansion(self):
+  f=self.fixture();f["nutrition_data_per"]="serving";f["serving_size"]="40 г";f["serving_quantity"]="40"
+  for n in f["nutriments"]:n["serving"]=n["100g"]*.4
+  self.assertEqual(off.convert(f)[1],"basis")
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[4],"g");self.assertEqual(row[5],[80,4,2,11,None])
+  f["nutriments"][0]["serving"]=1;self.assertEqual(off.convert(f,True)[1],"macros")
+  f["nutriments"][0]["serving"]=32
+  for size in ["40 ml","1 cup","40 г (примерно)"]:
+   f["serving_size"]=size;self.assertEqual(off.convert(f,True)[1],"basis")
+  f["serving_size"]="40 г";f["serving_quantity"]="50";self.assertEqual(off.convert(f,True)[1],"basis")
+  f["serving_quantity"]="40";f["product_quantity_unit"]="ml";self.assertEqual(off.convert(f,True)[1],"basis")
+  f["product_quantity_unit"]="g";f["countries_tags"]=[];self.assertEqual(off.convert(f,True)[1],"basis")
 if __name__=="__main__":unittest.main()
