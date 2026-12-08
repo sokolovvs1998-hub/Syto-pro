@@ -56,3 +56,7 @@ Expanded library by 138 curated distinct rows (275 total), added 11 equipment ty
 ## Food library expansion — checkpoint 6
 
 Previous CI 48073558533 succeeded. Added separate local FNDDS pack, official dated USDA generator, source-code search, auto-loading archive for substantive queries and history filters, unit checks, unknown handling and source SHA-256. Local source download unavailable; checked-in pack starts empty. Dedicated CI downloads and validates the official archive then commits only the generated data to develop/product-evolution by nonforce push. Count only imported rows. Brand pack and complete Russian localization remain open. No native build.
+
+## Dual library — imported checkpoint
+
+CI 48076262764 succeeded: FNDDS source downloaded, 5432 source rows, 5413 accepted, 19 rejected (16 name, 1 missing macros, 2 invalid nutrient), four Node tests passed and PWA build completed. Generated pack actually committed at c9377ab (1,387,760 bytes). Combined USDA source IDs: 14,203; not guaranteed unique real-world dishes. Additional 45 exercise cards (321 total); prior IDs preserved, checked unique names/IDs and taxonomy. New integration CI pending. Full Russian translation, Russian brand pack, physical tests and independent technique review not completed.
