@@ -83,3 +83,34 @@ test("all six starter programs instantiate independent editable templates and va
  assert.equal(A.instantiatePreset("missing",{start:"2026-12-14",weeks:4,makeId,shiftDate}),null);
  assert.equal(A.instantiatePreset(presets[0].id,{start:"2026-12-14",weeks:53,makeId,shiftDate}),null);
 });
+
+test("progression requires comparable completed sets, effort and recent evidence",()=>{
+ const session=(date,reps=12,load=60,effort={rir:3},count=3)=>({date,sets:Array.from({length:count},()=>({...A.blankSet(),reps,load,done:true,...effort}))});
+ const opt={asOf:"2026-12-08",mode:"implement",unit:"reps"};
+ const a=session("2026-12-06"),b=session("2026-12-03");
+ const history=[a,b],before=JSON.stringify(history);
+ assert.equal(A.progression(history,opt).status,"load");
+ assert.equal(JSON.stringify(history),before);
+ assert.equal(A.progression([a],opt).status,"insufficient");
+ assert.equal(A.progression([a,session(a.date)],opt).status,"insufficient");
+ assert.equal(A.progression([a,session("2026-12-09")],opt).status,"insufficient");
+ assert.equal(A.progression([a,session("2026-12-03",12,65)],opt).status,"hold");
+ assert.equal(A.progression([a,session("2026-12-03",12,60,{rir:3},2)],opt).status,"hold");
+ assert.equal(A.progression([session("2026-12-06",12,60,{rir:0}),b],opt).status,"hold");
+ assert.equal(A.progression([session("2026-12-06",12,60,{rir:3,rpe:9}),b],opt).status,"hold");
+ assert.equal(A.progression([session("2026-12-06",12,60,{}),b],opt).status,"effort");
+ assert.equal(A.progression([session("2026-12-06",10),session("2026-12-03",9)],opt).status,"reps");
+ assert.equal(A.progression([session("2026-12-06",9),session("2026-12-03",10)],opt).status,"hold");
+ assert.equal(A.progression([a,b],{...opt,recovery:[{date:"2026-12-08",fatigue:4}]}).status,"recovery");
+ assert.equal(A.progression([a,b],{...opt,recovery:[{date:"2026-12-09",sleep:2}]}).status,"load");
+ assert.equal(A.progression([a,b],{...opt,recovery:[{date:"2026-12-01",sleep:2}]}).status,"load");
+ assert.equal(A.progression([a,b],{...opt,asOf:"2027-01-15"}).status,"stale");
+ assert.equal(A.progression([a,b],{...opt,mode:"assist"}).status,"hold");
+ assert.equal(A.progression([a,b],{...opt,unit:"seconds"}).status,"hold");
+ assert.notEqual(A.progression([a,b],{...opt,mode:"body"}).status,"load");
+ assert.notEqual(A.progression([session("2026-12-06",12,0),session("2026-12-03",12,0)],opt).status,"load");
+ assert.equal(A.progression(["06","03","01"].map(d=>session("2026-12-"+d,10)).concat(session("2026-11-29",10)),opt).status,"review");
+ const invalid={date:"2026-12-07",sets:[{...A.blankSet(),kind:"warmup",done:true},{...A.blankSet(),done:false},{...A.blankSet(),kind:"failure",done:true}]};
+ assert.equal(A.progression([invalid],opt).status,"insufficient");
+ assert.equal(A.progression([a,b,invalid],opt).status,"load");
+});
