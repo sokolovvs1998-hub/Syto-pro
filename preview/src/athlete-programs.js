@@ -26,7 +26,8 @@ function athleteCalendar() {
     programs = new Map(a.programs.map((p) => [p.id, p.name]));
   const finished = new Set(S.sport.map((w) => w.athlete?.slot).filter(Boolean));
   return `<section class="card"><h2>Программы и календарь</h2><div class="row wrap">
-    <button class="btn secondary" data-action="athlete-program-new">Создать программу</button>
+    <button class="btn secondary" data-action="athlete-preset-library">Готовые программы</button>
+    <button class="btn plain" data-action="athlete-program-new">Создать программу</button>
     <button class="btn plain" data-action="athlete-template-new">Создать шаблон</button></div>
     ${a.programs.map((p) => `<div class="entry row between"><span>${esc(p.name)} · ${p.weeks} нед.</span><button class="btn plain" data-action="athlete-program-edit" data-id="${esc(p.id)}">Изменить</button></div>`).join("")}
     <div class="row between"><button class="iconbtn" data-action="athlete-week-prev" aria-label="Предыдущая неделя">‹</button><b>${dateLabel(dates[0])} — ${dateLabel(dates[6])}</b><button class="iconbtn" data-action="athlete-week-next" aria-label="Следующая неделя">›</button></div>
@@ -51,6 +52,23 @@ function athleteCalendar() {
       )
       .join("")}
   </section>`;
+}
+function presetLibrary(){
+  openSheet("Готовые тренировочные программы", Athlete.programPresets().map(p=>`<section class="entry"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.level)} · ${esc(p.equipment)} · ${p.weeks} нед.</p><button class="btn secondary" data-action="athlete-preset-preview" data-id="${esc(p.id)}">Посмотреть программу</button></section>`).join("")+'<p class="notice">Это редактируемые примеры, а не персональное назначение нагрузки. Выбирайте посильный вариант.</p>');
+}
+function presetForm(key){
+  const p=Athlete.presetPreview(key);
+  if(!p)return;
+  const catalog=new Map(Exercises.exercises.map(e=>[e.id,e]));
+  const start=monday(today());
+  const nextStart=start<today()?shift(start,7):start;
+  openSheet(p.name,`<form id="athletePreset" data-id="${esc(key)}">
+    <p class="muted">${esc(p.level)} · ${esc(p.equipment)}</p>
+    <p>${p.days.map((index,i)=>index===null?"":esc(programWeekdays[i])+": "+esc(p.sessions[index].name)).filter(Boolean).join(" · ")}</p>
+    ${p.sessions.map(t=>`<section class="entry"><h3>${esc(t.name)}</h3>${t.rows.map(([key,count,reps,rest])=>{const e=catalog.get(key);return `<p>${esc(e.name)} · ${count} × ${reps} ${e.unit==="seconds"?"с":"повт."} · отдых ${rest} с</p>`}).join("")}</section>`).join("")}
+    <div class="grid"><label>Начало недели<input name="start" type="date" required min="${nextStart}" value="${nextStart}"></label><label>Недель<input name="weeks" type="number" min="1" max="52" required value="${p.weeks}"></label></div>
+    <p class="notice">Будут созданы отдельные шаблоны и расписание. Начальный вес снаряда не назначается: укажите подходящую нагрузку самостоятельно. После добавления можно изменить упражнения и дни.</p>
+    <button class="btn full" type="submit">Добавить в календарь</button><button class="btn plain" type="button" data-action="athlete-preset-library">К программам</button></form>`);
 }
 function programForm(p) {
   const a = Athlete.state(S);
@@ -277,6 +295,12 @@ document.addEventListener("click", async (ev) => {
       )
         done("Шаблон удалён");
       break;
+    case "athlete-preset-library":
+      presetLibrary();
+      break;
+    case "athlete-preset-preview":
+      presetForm(key);
+      break;
     case "athlete-program-new":
       programForm();
       break;
@@ -305,11 +329,28 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("submit", async (ev) => {
   const f = ev.target;
-  if (!["athleteProgram", "athleteMove", "athleteTemplateForm"].includes(f.id))
+  if (!["athleteProgram", "athleteMove", "athleteTemplateForm", "athletePreset"].includes(f.id))
     return;
   ev.preventDefault();
   if (!f.reportValidity()) return;
   const d = Object.fromEntries(new FormData(f));
+  if(f.id==="athletePreset"){
+    if(f.dataset.saving==="1")return;
+    if(!validDate(d.start)||d.start!==monday(d.start)||d.start<today()){
+      notify("Выберите понедельник, который ещё не прошёл.");return;
+    }
+    const plan=Athlete.instantiatePreset(f.dataset.id,{start:d.start,weeks:Number(d.weeks),makeId:id,shiftDate:shift});
+    if(!plan||!Athlete.addPreset({athlete:Athlete.state(S)},plan,validDate)){
+      notify("Не удалось добавить программу: проверьте сроки и лимит записей.");return;
+    }
+    f.dataset.saving="1";const button=f.querySelector('button[type="submit"]');button.disabled=true;
+    try{
+      if(await change(s=>{if(!Athlete.addPreset(s,plan,validDate))throw Error("Preset capacity");})){
+        athleteWeek=plan.program.start;done("Программа добавлена");
+      }
+    }finally{if(f.isConnected){f.dataset.saving="";button.disabled=false;}}
+    return;
+  }
   if (f.id === "athleteMove") {
     if (
       !validDate(d.date) ||
