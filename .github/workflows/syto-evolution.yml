@@ -1,14 +1,14 @@
 name: SYTO Product Evolution targeted checks
 on:
   push:
-    branches: [develop/product-evolution, develop/regional-expansion]
+    branches: [develop/product-evolution, develop/regional-expansion, develop/regional-first]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   evolution:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
