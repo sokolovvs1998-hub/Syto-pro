@@ -38,23 +38,48 @@ function foodSearchResults(query, options = {}) {
 let repeatMealState;
 function recentMealDates() {
   if (repeatMealState?.state === S && repeatMealState.date === cartDay) return repeatMealState.meals;
-  const meals = new Map(MEALS.map((meal) => [meal, ""]));
+  const meals = new Map(MEALS.map(meal => [meal, ""]));
   for (const item of S.food) {
     if (item.date < cartDay && item.date > meals.get(item.meal)) meals.set(item.meal, item.date);
   }
-  repeatMealState = { state: S, date: cartDay, meals };
+  repeatMealState = {state:S,date:cartDay,meals};
   return meals;
 }
-
+function recurringMeal(meal) {
+  const latest=recentMealDates().get(meal);
+  if(!repeatMealState.combinations)repeatMealState.combinations=new Map();
+  const combinations=repeatMealState.combinations;
+  if(combinations.has(meal))return combinations.get(meal);
+  const groups=new Map();
+  let latestCombination;
+  for(const date of dates22(56,shift(cartDay,-1))){
+    const entries=dayFood(date).filter(item=>item.meal===meal);
+    const keys=[...new Set(entries.map(({product})=>product.id||C.normalize(product.name)))].sort();
+    if(keys.length<2)continue;
+    const key=JSON.stringify(keys);
+    if(date===latest)latestCombination=key;
+    const item=groups.get(key)||{days:0};
+    groups.set(key,{days:item.days+1,date});
+  }
+  const match=[...groups].filter(([key,item])=>key!==latestCombination&&item.days>=2)
+    .map(([,item])=>item).sort((a,b)=>b.days-a.days||b.date.localeCompare(a.date))[0]||null;
+  combinations.set(meal,match);
+  return match;
+}
 function updateMealShortcut() {
   const shortcut = $("#repeatMealShortcut");
   if (!shortcut) return;
   const meal = $("#batchForm").elements.meal.value;
   const date = recentMealDates().get(meal);
   shortcut.hidden = !date;
-  if (!date) return;
-  const count = dayFood(date).filter(item => item.meal === meal).length;
-  shortcut.querySelector("small").textContent = dateLabel(date) + " · позиций: " + count;
+  if (date) {
+    const count = dayFood(date).filter(item => item.meal === meal).length;
+    shortcut.querySelector("small").textContent = dateLabel(date) + " · позиций: " + count;
+  }
+  const recurring=$("#recurringMealShortcut");
+  const combination=date ? recurringMeal(meal) : null;
+  recurring.hidden=!combination;
+  if(combination)recurring.querySelector("small").textContent="Повторялось в разные дни: "+combination.days+" · порции от "+dateLabel(combination.date);
 }
 
 function updateMealVisualReference() {
@@ -264,7 +289,7 @@ function foodPicker(m, f, editing = false, plan = null) {
       : editing
         ? "Изменить приём пищи"
         : "Собрать приём пищи",
-    `<form id="batchForm"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><div class="signature-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К выбранным</button></div><label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
+    `<form id="batchForm"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button><div class="signature-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К выбранным</button></div><label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
       catLabels23,
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
@@ -349,7 +374,7 @@ function recipeForm(r, copying = false) {
   recipeDraft = clone21(r?.items || []);
   openSheet(
     copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><details class="food-details"><summary>Пересчитать на другое число порций</summary><label>Новое число порций<input name="batchServings" type="number" min="1" max="1000" step="1" inputmode="numeric"></label><button type="button" class="btn secondary" data-action="recipe-scale">Пересчитать ингредиенты</button></details><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
   );
   recipeSearch("");
   drawRecipe();
@@ -402,9 +427,119 @@ function recipeTotals() {
   $("#recipeTotal").textContent =
     `Всё блюдо: ${fmt(z.total.k)} ккал · на 100 г: ${fmt(z.product.k, 1)} ккал, Б ${fmt(z.product.p, 1)} / Ж ${fmt(z.product.f, 1)} / У ${fmt(z.product.c, 1)} г · порция ${num(z.portion, 1)} г ≈ ${fmt(z.total.k === null ? null : z.total.k / r.servings)} ккал.`;
 }
-function recipesPanel() {
-  return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>${(S.recipes || []).map((r) => `<div class="entry row"><div class="grow"><b>${esc(r.name)}</b><p class="muted">${fmt(recipeCalc(r).product.k, 1)} ккал/100 г · порция ${num(r.cooked / r.servings, 1)} г</p></div><button class="iconbtn" data-action="recipe-duplicate" data-id="${esc(r.id)}" aria-label="Копировать рецепт">⧉</button><button class="iconbtn" data-action="recipe-edit" data-id="${esc(r.id)}" aria-label="Редактировать">${icon("edit")}</button><button class="iconbtn" data-action="addcustom" data-id="${esc(r.id)}" aria-label="Добавить в дневник">+</button></div>`).join("") || '<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
+// Original cooking ideas assembled from fixed USDA SR28 entries.
+const recipeStarters=[
+  {name:"Овсянка с бананом и миндалём",group:"Завтрак",items:[["08121",180],["09040",80],["12061",15]]},
+  {name:"Рис с курицей и морковью",group:"Горячее",items:[["20445",160],["05064",120],["11125",80]]},
+  {name:"Киноа с нутом и брокколи",group:"Горячее",items:[["20137",140],["16057",100],["11091",100]]},
+  {name:"Греческий йогурт с черникой",group:"Перекус",items:[["01287",180],["09050",80]]},
+];
+function recipeStarterCards() {
+  return `<details class="food-details"><summary>Заготовки рецептов</summary>
+    <p class="muted">Выберите идею, проверьте продукты и укажите фактический вес готового блюда.</p>
+    ${recipeStarters.map((starter,index)=>`<button class="btn secondary full" data-action="recipe-starter" data-index="${index}">${starter.name} · ${starter.group}</button>`).join("")}</details>`;
 }
+let recipesFilter={query:"",favorites:false};
+let recipePlanId=null;
+function recipeCards() {
+  const query=C.normalize(recipesFilter.query);
+  const recipes=(S.recipes||[]).filter(recipe=>
+    (!recipesFilter.favorites||S.favorites.includes(recipe.id))&&
+    (!query||C.normalize(recipe.name).includes(query)||recipe.items.some(item=>C.normalize(item.product.name).includes(query))));
+  if(!recipes.length)return '<p class="notice">Подходящих рецептов пока нет.</p>';
+  const datesByRecipe=new Map(recipes.map(recipe=>[recipe.id,new Set()]));
+  for(const {date,product} of S.food)datesByRecipe.get(product.id)?.add(date);
+  return recipes.map(recipe=>{
+    const favorite=S.favorites.includes(recipe.id);
+    const dates=datesByRecipe.get(recipe.id);
+    const last=[...dates].reduce((latest,date)=>date>latest?date:latest,"");
+    const product=recipeCalc(recipe).product;
+    return `<article class="entry"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
+      <p class="muted">${fmt(product.k,1)} ккал/100 г · порция ${num(product.portion,1)} г</p>
+      ${last?`<p class="muted">В дневнике: ${dates.size} дн. · последний раз ${dateLabel(last)}</p>`:""}</div>
+      <button class="iconbtn" data-action="recipe-star" data-id="${esc(recipe.id)}" aria-label="В избранном: ${esc(recipe.name)}" aria-pressed="${favorite}">${favorite?"★":"☆"}</button></div>
+      <div class="row wrap"><button class="btn plain" data-action="recipe-duplicate" data-id="${esc(recipe.id)}" aria-label="Копировать рецепт">Копия</button><button class="btn plain" data-action="recipe-edit" data-id="${esc(recipe.id)}" aria-label="Редактировать">Изменить</button>
+      <button class="btn secondary" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button><button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button></div></article>`;
+  }).join("");
+}
+function recipesPanel() {
+  return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
+    ${recipeStarterCards()}
+    ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
+}
+function scaleRecipeDraft(form) {
+  const original=recipeData();
+  const servings=Number(form.elements.batchServings.value);
+  if (!validRecipe(original) || !Number.isInteger(servings) || !finite(servings,1,1000)) {
+    notify("Укажите ингредиенты, готовый вес, исходное и новое число порций."); return;
+  }
+  const factor=servings/original.servings;
+  const cooked=Math.round(original.cooked*factor*10)/10;
+  const items=original.items.map(({product,grams})=>({product,grams:Math.round(grams*factor*1000)/1000}));
+  if (!validRecipe({...original,cooked,servings,items})) {
+    notify("Готовый вес или количество ингредиента вышли за пределы формы."); return;
+  }
+  recipeDraft=items;
+  recipeReplacement();
+  form.elements.cooked.value=String(cooked);
+  form.elements.servings.value=String(servings);
+  form.elements.batchServings.value="";
+  drawRecipe();
+}
+document.addEventListener("input",event=>{
+  if(event.target.id!=="recipeLibrarySearch")return;
+  recipesFilter.query=event.target.value;
+  $("#recipeLibraryCards").innerHTML=recipeCards();
+});
+document.addEventListener("click",async event=>{
+  const button=event.target.closest("button");
+  const action=button?.dataset.action;
+  if(action==="recipe-starter"){
+    const starter=recipeStarters[Number(button.dataset.index)];
+    if(!starter)return;
+    const items=starter.items.map(([id,grams])=>({product:C.products.find(p=>p.sourceId===id),grams}));
+    if(items.some(item=>!item.product)){notify("Справочная позиция недоступна.");return;}
+    recipeForm({name:starter.name,servings:1,items:items.map(item=>({...item,product:C.snapshot(item.product)}))});
+  }
+  if(action==="recipe-scale"&&button.form?.id==="recipeForm")scaleRecipeDraft(button.form);
+  if(action==="recipe-stars-only"){
+    recipesFilter.favorites=!recipesFilter.favorites;
+    button.setAttribute("aria-pressed",String(recipesFilter.favorites));
+    $("#recipeLibraryCards").innerHTML=recipeCards();
+  }
+  if(action==="recipe-star"&&S.recipes?.some(recipe=>recipe.id===button.dataset.id)){
+    const id=button.dataset.id;
+    if(await change(state=>{
+      state.favorites=state.favorites.includes(id)? state.favorites.filter(value=>value!==id) : [...state.favorites,id];
+    })){
+      const cards=$("#recipeLibraryCards");
+      if(!cards)return;
+      cards.innerHTML=recipeCards();
+      cards.querySelectorAll('[data-action="recipe-star"]').forEach(control=>{if(control.dataset.id===id)control.focus({preventScroll:true});});
+    }
+  }
+  if(action==="recipe-plan"&&S.recipes?.some(recipe=>recipe.id===button.dataset.id)){
+    recipePlanId=button.dataset.id;
+    openSheet("Добавить рецепт в план", `<form id="recipePlanForm">
+      <label>Дата<input name="date" type="date" min="${today()}" value="${day>=today()?day:today()}" required></label>
+      ${mealSelect(mealGuess())}<button class="btn full">Открыть приём пищи</button></form>`);
+  }
+});
+document.addEventListener("submit",event=>{
+  const form=event.target;
+  if(form.id!=="recipePlanForm")return;
+  event.preventDefault();
+  const {date,meal}=Object.fromEntries(new FormData(form));
+  const product=S.custom.find(item=>item.id===recipePlanId&&item.source==="Мой рецепт");
+  if(!product||!validDate(date)||date<today()||!MEALS.includes(meal))return;
+  const slot=planState().slots.find(item=>item.id===Plan.slotId(date,meal));
+  if(slot?.logged){notify("Этот план уже внесён в дневник. Выберите другой приём.");return;}
+  foodPicker(meal,product,false,{date,meal,slot});
+  if(slot){
+    cart.push(newFoodItem(product));
+    renderCart();
+  }
+});
 
 const archiveAttempts=new WeakSet();
 function updateArchiveButton(){

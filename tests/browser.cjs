@@ -289,6 +289,50 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     } finally {await context.close();}
   });
 
+  await t.test("Nutrition Intelligence: recipe starter, scaling, plan and recurring meal",async()=>{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});
+    try {
+      const page=await context.newPage(),errors=[];
+      page.on("pageerror",error=>errors.push(String(error)));
+      await start(page,url);
+      await page.evaluate(async()=>{
+        await change(s=>{
+          for(const [n,ids] of [[4,["oats","pear"]],[3,["oats","pear"]],[1,["apple"]]])for(const key of ids){
+            s.food.push({id:"recurring-"+n+key,date:shift(day,-n),meal:"Завтрак",grams:120,product:{id:key,name:key,k:95,p:2,f:1,c:20,fib:null}});
+          }
+        });render();
+      });
+      await page.locator('.evo-meals [data-action="addfood"][data-meal="Завтрак"]').last().click();
+      await click(page,"repeat-combination");
+      assert.equal(await page.locator("#cartRows input[type=number]").count(),2);
+      await click(page,"close");
+      await page.locator('#nav [data-page="food"]').click();
+      await page.getByText("Заготовки рецептов",{exact:true}).click();
+      await page.getByRole("button",{name:"Овсянка с бананом и миндалём · Завтрак",exact:true}).click();
+      assert.equal(await page.locator("#recipeRows input[type=number]").count(),3);
+      assert.equal(await page.locator("#recipeForm [name=cooked]").inputValue(),"");
+      await fill(page,"recipeForm",{cooked:275,servings:1});
+      await page.getByText("Пересчитать на другое число порций",{exact:true}).click();
+      await fill(page,"recipeForm",{batchServings:2});
+      await click(page,"recipe-scale");
+      assert.equal(await page.locator("#recipeForm [name=cooked]").inputValue(),"550");
+      assert.equal(await page.locator("#recipeRows input[type=number]").first().inputValue(),"360");
+      await formSubmit(page,"recipeForm");await stable(page);
+      await page.locator("#recipeLibrarySearch").fill("банан");
+      await click(page,"recipe-star");
+      await click(page,"recipe-stars-only");
+      assert.match(await page.locator("#recipeLibraryCards").innerText(),/Овсянка/);
+      await click(page,"recipe-plan");
+      await page.locator("#recipePlanForm button[type=submit], #recipePlanForm button:not([type])").click();
+      await page.locator("#cartRows").getByText("Овсянка с бананом и миндалём",{exact:true}).waitFor();
+      await formSubmit(page,"batchForm");await stable(page);
+      const snapshot=await page.evaluate(()=>S.nutritionPlan.slots[0].items[0]);
+      assert.equal(snapshot.grams,275);
+      assert.deepEqual(snapshot.ingredients.map(item=>item.grams),[180,80,15]);
+      assert.deepEqual(errors,[]);
+    } finally {await context.close();}
+  });
+
   if(process.env.SYTO_NUTRITION_ONLY==="1")return;
 
   await t.test("Evolution: repeat a meal without changing its history, then search with a typo", async () => {

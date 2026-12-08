@@ -711,13 +711,13 @@ document.addEventListener("click", (event) => {
     productForm(S.custom.find((x) => x.id === id));
   }
   if (action === "back-to-meal") restoreMealDraft();
-  if (!["repeat-meal", "copy-meal"].includes(action)) return;
+  if (!["repeat-meal", "repeat-combination", "copy-meal"].includes(action)) return;
   const form = $("#batchForm");
   const selected = form.elements.meal.value;
   const previous =
     action === "copy-meal"
       ? form.elements.copyFrom.value
-      : recentMealDates().get(selected);
+      : action === "repeat-combination" ? recurringMeal(selected)?.date : recentMealDates().get(selected);
   const items = dayFood(previous).filter((x) => x.meal === selected);
   if (!items.length) {
     notify("На выбранную дату нет записей для этого приёма пищи.");
@@ -2451,6 +2451,32 @@ function adaptationPanel() {
     ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><div class="row wrap"><button class="btn" data-action="adapt-target">Подтвердить изменение</button><button class="btn secondary" data-action="decline-target">Оставить текущую цель</button></div></section>`
     : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
 }
+function reviewActivityContext(length,end,minimum) {
+  const source=healthSource(), dates=dates22(length,end);
+  const recovery=SytoRecoveryAnalytics;
+  const current=recovery.rows(dates,source,shift(dates[0],-1));
+  const priorDates=dates22(length,shift(end,-length));
+  const prior=recovery.rows(priorDates,source,shift(priorDates[0],-1));
+  const fatigue=recovery.reference(current,prior,"fatigue");
+  const body=SytoBodySport.bodyTrend([...priorDates,...dates].map(date=>({
+    date,values:{weight:source.weight(date),fat:source.measure(date)?.bodyFat}
+  })),{end,days:length});
+  const fat=body.metrics.fat;
+  const fatigueText=fatigue.difference===null ? "разница пока не рассчитана"
+    : signed22(fatigue.difference,1)+" балла к предыдущему периоду";
+  const canCompareFat=fat.current.count>=minimum&&fat.previous.count>=minimum;
+  const fatText=canCompareFat ? signed22(fat.delta,1)+" п. п. к предыдущему периоду" : "разница пока не рассчитана";
+  const sessions=S.sport.filter(workout=>workout.date>=dates[0]&&workout.date<=end);
+  const training=SytoBodySport.training(sessions);
+  return `<section class="entry"><h3>Состав тела, нагрузка и самочувствие</h3>
+    <p>Доля жира · ${fatText} (${fat.current.count} и ${fat.previous.count} изм.).</p>
+    <p>Субъективная усталость · ${fatigueText} (${fatigue.currentCount} и ${fatigue.previousCount} дн.).</p>
+    ${training.workSets!==null?`<p>Силовая работа · ${training.workSets} подходов без разминки.</p>`:""}
+    <div class="row wrap">
+      ${[["body","Состав тела"],["sport","Нагрузка"],["recovery","Восстановление"]].map(([key,label])=>`<button class="btn plain" data-action="intelligence-detail" data-section="${key}" data-end="${end}">${label}</button>`).join("")}
+    </div></section>`;
+}
+
 function foodHabitsPanel(length, end, summary, previousSummary) {
   const rows = dates22(length, end).map(date => ({
     date, complete: completeDay(date), food: dayFood(date), supplements: daySupp(date),
@@ -2504,7 +2530,7 @@ function intelligenceWeekPanel(expanded = false) {
     <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
     <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
     <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/${length})</b></div>
-    ${expanded ? foodHabitsPanel(length,end,w,previous) : '<div data-nutrition-habits></div>'}${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
+    ${expanded ? foodHabitsPanel(length,end,w,previous)+reviewActivityContext(length,end,minimum) : '<div data-nutrition-habits></div>'}${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
 document.addEventListener("toggle", event => {
   const panel = event.target;
@@ -2515,7 +2541,7 @@ document.addEventListener("toggle", event => {
   const end = day >= today() ? shift(today(), -1) : day;
   const summary = SytoIntelligence.review(intelligenceRows(length, end), length);
   const previous = SytoIntelligence.review(intelligenceRows(length, shift(end, -length)), length);
-  if (summary) placeholder.outerHTML = foodHabitsPanel(length, end, summary, previous);
+  if (summary) placeholder.outerHTML = foodHabitsPanel(length, end, summary, previous)+reviewActivityContext(length,end,summary.minimum);
 }, true);
 document.addEventListener("click", event => {
   const button = event.target.closest('#intelligenceReview [data-action="intelligence-review-period"]');
@@ -2525,6 +2551,18 @@ document.addEventListener("click", event => {
   intelligenceReviewDays = next;
   $("#intelligenceReview").outerHTML = intelligenceWeekPanel(true);
   $('#intelligenceReview [aria-pressed="true"]').focus({ preventScroll: true });
+});
+document.addEventListener("click",event=>{
+  const button=event.target.closest('#intelligenceReview [data-action="intelligence-detail"]');
+  if(!button||!["body","sport","recovery"].includes(button.dataset.section)||!validDate(button.dataset.end))return;
+  day=button.dataset.end;
+  page="progress";
+  periodDays22=intelligenceReviewDays;
+  customPeriod=null;
+  render();
+  const target=document.getElementById("progress-"+button.dataset.section);
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:"start",behavior:"auto"});
 });
 function recommendationHistoryPanel(){
   const records=S.recommendations||[];
