@@ -202,36 +202,41 @@ function exerciseNutritionText(date) {
   if (![coverage.k, coverage.p, coverage.c].every((c) => c.complete)) return "";
   return `<p class="muted">Подтверждённое питание в этот день · ${num(coverage.k.total)} ккал · Б ${num(coverage.p.total)} г · У ${num(coverage.c.total)} г</p>`;
 }
+let musclePeriod=7;
 function athleteStrengthPanel() {
-  const end = day,
-    start = shift(day, -29);
-  const recent = S.sport.filter(
-    (w) => w.date >= start && w.date <= end && w.exercises?.length,
-  );
-  const counts = new Map();
-  for (const w of recent)
-    for (const e of w.exercises) {
-      if (!e.muscle) continue;
-      counts.set(
-        e.muscle,
-        (counts.get(e.muscle) || 0) +
-          e.sets.filter((s) => s.kind !== "warmup").length,
-      );
-    }
-  return `<section class="card"><h2>Силовой прогресс</h2><p class="muted">Последние 30 дней до выбранной даты · занятий: ${recent.length}</p>
-    ${
-      [...counts]
-        .sort((a, b) => b[1] - a[1])
-        .map(
-          ([muscle, count]) =>
-            `<div class="row between"><span>${esc(muscle)}</span><b>${count} подх.</b></div>`,
-        )
-        .join("") ||
-      '<p class="empty">Добавьте занятие, чтобы увидеть распределение подходов.</p>'
-    }
-    <p class="notice">Подход учитывается по основной группе мышц. Это показатель нагрузки, без оценки восстановления отдельных мышц.</p>
+  const recovery=Array.from({length:musclePeriod},(_,i)=>typeof recoveryDay==="function"?recoveryDay(shift(day,-i)):Athlete.state(S).recovery.find(r=>r.date===shift(day,-i))||{date:shift(day,-i)});
+  const a=Athlete.muscleAnalytics(S.sport,{end:day,days:musclePeriod,custom:Athlete.state(S).custom,recovery});
+  if(!a)return "";
+  const max=Math.max(1,...a.groups.map(g=>g.sets));
+  const delta=(now,prev)=>now===prev?"без изменения":(now>prev?"+":"")+num(now-prev,1);
+  const groupRows=a.groups.filter(g=>g.sets||g.timedSets||g.secondary||g.previous.sets||g.previous.timedSets).map(g=>`<section class="entry"><div class="row between wrap"><b>${esc(g.name)}</b><span>${g.sets} подх. · ${g.frequency} дн.</span></div>
+    <meter min="0" max="${max}" value="${g.sets}" aria-label="Подходы: ${esc(g.name)}"></meter>
+    <p class="muted">Предыдущий период: ${g.previous.sets} · изменение ${delta(g.sets,g.previous.sets)}${g.light?" · облегчённых "+g.light:""}</p>
+    ${g.secondary?`<p class="muted">Вспомогательное участие: ${g.secondary} подх. · ${g.secondaryFrequency} дн. (оценка каталога)</p>`:""}
+    ${g.timedSets?`<p>Упражнения на время: ${g.timedSets} подх. · ${num(g.seconds/60,1)} мин</p>`:""}
+    ${g.weightedSets?`<p class="muted">Учтённый внешний объём: ${num(g.tonnage,1)} кг·повт. · ${g.weightedSets} подх.</p>`:""}</section>`).join("");
+  const rows=a.timeline.map(t=>`<div class="entry"><b>${dateLabel(t.date)}</b><p>${t.sets} подх.${t.timedSets?" · "+t.timedSets+" на время":""}${t.sleep!==null?" · сон "+num(t.sleep,1)+" ч":""}${t.readiness!==null?" · готовность "+t.readiness+"/5":""}${t.fatigue!==null?" · усталость "+t.fatigue+"/5":""}</p></div>`).join("");
+  const weeks=Array.from({length:a.days/7},(_,i)=>{const d=a.timeline.slice(i*7,i*7+7);return {start:d[0].date,end:d.at(-1).date,sets:d.reduce((n,t)=>n+t.sets,0),timedSets:d.reduce((n,t)=>n+t.timedSets,0)}});
+  const weekMax=Math.max(1,...weeks.map(w=>w.sets));
+  const t=a.totals;
+  return `<section class="card" id="muscle-analytics"><h2>Нагрузка по мышцам</h2>
+    <label>Период<select id="athlete-muscle-period">${athleteOptions({"7":"7 дней","14":"14 дней","28":"28 дней"},String(musclePeriod))}</select></label>
+    <p class="muted">${dateLabel(a.start)} — ${dateLabel(a.end)} · сравнение с ${dateLabel(a.priorStart)} — ${dateLabel(a.priorEnd)}</p>
+    <div class="grid"><div class="entry"><small>Подходы с повторениями</small><h3>${t.sets}</h3><small class="muted">Изменение: ${delta(t.sets,a.previous.sets)}</small></div><div class="entry"><small>Тренировочных дней</small><h3>${t.frequency}</h3><small class="muted">Занятий: ${a.sessions}</small></div><div class="entry"><small>Подходы на время</small><h3>${t.timedSets}</h3><small class="muted">${num(t.seconds/60,1)} мин</small></div><div class="entry"><small>Внешний объём</small><h3>${t.weightedSets?num(t.tonnage,1):"—"}</h3><small class="muted">кг·повт. · ${t.weightedSets} подх.</small></div></div>
+    ${t.effortSets?`<p>Усилие записано: ${t.effortSets} рабочих подх. · близко к отказу: ${t.hardSets} (RIR 0–1 или RPE 9–10).</p>`:"<p class=\"muted\">Нет записанных RIR/RPE для обычных рабочих подходов.</p>"}
+    ${weeks.length>1?`<details><summary>Динамика по семидневным отрезкам</summary>${weeks.map(w=>`<div class="entry"><div class="row between"><span>${dateLabel(w.start)} — ${dateLabel(w.end)}</span><b>${w.sets}</b></div><meter min="0" max="${weekMax}" value="${w.sets}" aria-label="Подходы за неделю"></meter><small class="muted">На время: ${w.timedSets} подх.</small></div>`).join("")}</details>`:""}
+    ${groupRows||'<p class="empty">В выбранном и предыдущем периодах нет подтверждённых подходов.</p>'}
+    <details><summary>Нагрузка и восстановление по дням</summary>${rows}</details>
+    <p class="notice">Учитываются отмеченные выполненные подходы без разминки. Основная группа берётся из сохранённой записи, вторичные мышцы — из справочника и не суммируются с прямыми подходами. Внешний объём не учитывает вес тела и противовес. Это описательная статистика, не оценка эффективности, безопасности или восстановления мышц.${a.skipped?" Пропущено неподтверждённых или несовместимых подходов: "+a.skipped+".":""}</p>
     <button class="btn secondary" data-action="athlete-library">Рекорды и история упражнений</button></section>`;
 }
+document.addEventListener("change",ev=>{
+  if(ev.target.id==="athlete-muscle-period"&&[7,14,28].includes(Number(ev.target.value))){
+    musclePeriod=Number(ev.target.value);
+    const panel=document.getElementById("muscle-analytics");
+    if(panel)panel.outerHTML=athleteStrengthPanel();
+  }
+});
 document.addEventListener("input", (ev) => {
   const t = ev.target;
   if (t.id === "athlete-template-query") templateSearch();
