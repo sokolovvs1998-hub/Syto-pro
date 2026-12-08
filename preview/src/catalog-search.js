@@ -110,6 +110,10 @@
           options.category !== category)
       )
         continue;
+      const sourceFilter=options.sourceFilter||"all";
+      if(sourceFilter==="regional"&&product.source!=="Open Food Facts · ODbL")continue;
+      if(sourceFilter==="branded"&&!product.brand)continue;
+      if(sourceFilter==="reference"&&(product.brand||product.barcode))continue;
       const fav = favorite.has(product.id);
       const last = recent.get(product.id) ?? recent.get(name) ?? 0;
       const used = frequency.get(product.id) ?? frequency.get(name) ?? 0;
@@ -144,6 +148,7 @@
         }
       }
       if (!matched || (allowTypo && !typoUsed)) continue;
+      if (!q && options.mode==="all" && !used && !last && !fav && /^USDA Branded/.test(product.source||"")) score-=30;
       if (q) {
         if (name === q) score += 160;
         else if (name.startsWith(q)) score += 50;
@@ -160,7 +165,8 @@
         Math.min(7, used) +
         (last ? 3 : 0);
       // Favor known regional sales markets for similarly matching text, never override exact GTIN.
-      if(q&&!barcode&&product.source==="Open Food Facts · ODbL"&&Array.isArray(product.market)&&product.market.length)score+=product.market.includes("en:russia")?16:12;
+      if(q&&!barcode&&product.source==="Open Food Facts · ODbL")score+=product.market?.includes("en:russia")?40:product.market?.length?32:20;
+      if(q&&!barcode&&/[а-я]/i.test(q)&&/^USDA Branded/.test(product.source||""))score-=35;
       if (!q || options.mode === "recent") score += Math.min(30, last / 2);
       if (options.mode === "frequent") score += Math.min(500, used) * 2;
       hits.push({ row, score });

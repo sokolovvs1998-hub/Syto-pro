@@ -202,3 +202,5 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 
 /* Dedicated sections: no anchor jumps or competing visible panels. */
 #main > [hidden]{display:none!important}.ux-header-actions{display:flex;align-items:center;gap:6px}.ux-header-actions .iconbtn{flex:none}.ux-section-back{margin:6px 0 12px;min-height:44px}.evo-section-nav [aria-pressed="true"],.signature-action[aria-pressed="true"]{border-color:var(--accent);font-weight:750}.ux-food-section>section{margin-bottom:12px}
+
+.ux-recipe-library{margin:12px 0 24px}.ux-recipe-library>label{margin:10px 0}.ux-recipe-library input{font-size:16px;min-height:44px}.ux-recipe-library details{margin:8px 0}.ux-food-filters{margin:6px 0}.ux-food-filters>summary{font-size:.85rem;cursor:pointer;padding:8px 0}
