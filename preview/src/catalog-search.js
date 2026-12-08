@@ -51,6 +51,44 @@
     return { byId, rows };
   }
 
+  // Immutable catalog packs are indexed once; user foods retain first-source priority.
+  // A layered view avoids copying or re-normalizing tens of thousands of records.
+  function combine(primary, reference) {
+    const byId = {
+      get(id) { return primary.byId.has(id) ? primary.byId.get(id) : reference.byId.get(id); },
+      has(id) { return primary.byId.has(id) || reference.byId.has(id); },
+    };
+    const rows = {
+      *[Symbol.iterator]() {
+        yield* primary.rows;
+        for (const row of reference.rows) {
+          if (!primary.byId.has(row.product.id)) yield row;
+        }
+      },
+    };
+    return { byId, rows };
+  }
+
+  function catalogCache(category) {
+    let references, referenceIndex, customKey, customIndex, combined;
+    return (custom, ...packs) => {
+      const changed = !references || packs.length !== references.length ||
+        packs.some((pack, i) => pack !== references[i]);
+      const key = JSON.stringify(custom);
+      const customChanged = !customIndex || key !== customKey;
+      if (changed) {
+        referenceIndex = index(packs.flat(), category);
+        references = packs;
+      }
+      if (customChanged) {
+        customIndex = index(custom, category);
+        customKey = key;
+      }
+      if (changed || customChanged) combined = combine(customIndex, referenceIndex);
+      return combined;
+    };
+  }
+
   function ranked(catalog, input, options, allowTypo = false) {
     const q = C.normalize(input).slice(0, 120);
     const codeMatch=/^(?:sr28 )?(\d{5})$/.exec(q);
@@ -173,5 +211,5 @@
     rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
     return recent;
   }
-  root.SytoSearch = { index, search, searchDetailed, recentEntries };
+  root.SytoSearch = { index, combine, catalogCache, search, searchDetailed, recentEntries };
 })(globalThis);
