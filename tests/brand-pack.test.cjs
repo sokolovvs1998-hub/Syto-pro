@@ -51,7 +51,7 @@ test("brand category and bilingual aliases do not change food values",()=>{
  assert.equal(classify("Пицца с сыром","Тест"),"dishes");
  assert.equal(classify("Danone Йогурт","Danone"),"dairy");
  assert.equal(classify("Молоко","Кофе"),"dairy");
- assert.equal(classify("Неизвестный продукт","Danone"),"other");
+ assert.equal(classify("Неизвестный продукт","Danone"),"unclassified");
  assert.equal(classify("Сывороточный протеин","Тест"),"sport");
  assert.match(brandAliases("Danone"),/данон/);
  assert.match(brandAliases("Данон"),/danone/);
@@ -64,4 +64,19 @@ test("brand category and bilingual aliases do not change food values",()=>{
  const index=SytoSearch.index([p],x=>x.category23);
  assert.equal(SytoSearch.search(index,"йогурт данон",{category:"dairy"})[0].id,p.id);
  assert.equal(SytoSearch.search(index,"йогурт данон",{category:"custom"}).length,0);
+});
+
+test("specific categories and optional OFF source taxonomy are backward compatible",()=>{
+ const B=SytoBrands;
+ for(const [name,expected] of [["Пломбир ванильный","sweets"],["Чипсы картофельные","snacks"],["Чесночный соус","condiments"],["Творожный мусс","dairy"],["Филе лосося","fish"],["Сардельки с телятиной","meat"],["Протеиновый батончик","sport"],["Мука пшеничная","groats"],["Неизвестное название","unclassified"]])
+  assert.equal(B.classify(name,"Тест"),expected,name);
+ assert.equal(B.classify("Название не раскрывает тип","Тест",["en:dairies","en:yogurts"]),"dairy");
+ assert.equal(B.classify("Название не раскрывает тип","Тест",["en:salty-snacks","en:crisps"]),"snacks");
+ assert.equal(B.classify("Мороженое","Тест",["en:dairies"]),"sweets");
+ const body="460701000001";let code;
+ for(let i=0;i<10;i++)if(SytoScan.validBarcode(body+i))code=body+i;
+ const base=[code.padStart(14,"0"),code,"Тестовый продукт","Тест","g",[80,4,2,11,null],{},["en:russia"]];
+ assert.equal(B.parse({...pack,foods:[base]})[0].category23,"unclassified");
+ assert.equal(B.parse({...pack,foods:[[...base,["en:fish"]]]})[0].category23,"fish");
+ assert.throws(()=>B.parse({...pack,foods:[[...base,[123]]]}));
 });
