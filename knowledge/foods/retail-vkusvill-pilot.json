@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "source": "ВкусВилл, публичные карточки товаров",
+  "retrievedAt": "2026-12-08",
+  "status": "small factual research sample; no bulk republication permission confirmed; not for runtime or APK; not label-verified; GTIN unknown",
+  "productCount": 6,
+  "variantCount": 14,
+  "products": [
+    {
+      "retailerId": "44305",
+      "sourceUrl": "https://vkusvill.ru/goods/syrniki-44305/",
+      "name": "Сырники запечённые",
+      "netWeightG": 210,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "Вкусная еда",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 266.5,
+            "protein": 15.6,
+            "fat": 10.5,
+            "carbs": 27.4,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "80863",
+      "sourceUrl": "https://vkusvill.ru/goods/tvorog-zernenyy-5-80863/",
+      "name": "Творог зернёный 5%",
+      "netWeightG": 130,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "ГК Росмол",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 99.4,
+            "protein": 10.8,
+            "fat": 5,
+            "carbs": 2.8,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "51256",
+      "sourceUrl": "https://vkusvill.ru/goods/tvorog-5-200-g-51256/",
+      "name": "Творог 5%",
+      "netWeightG": 200,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "Савушкин продукт",
+          "countryOfManufacture": "BY",
+          "nutritionPer100g": {
+            "kcal": 117,
+            "protein": 16.5,
+            "fat": 5,
+            "carbs": 1.5,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "55502",
+      "sourceUrl": "https://vkusvill.ru/goods/syrniki-s-malinovoy-nachinkoy-55502/",
+      "name": "Сырники с малиновой начинкой, замороженные",
+      "netWeightG": 360,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "Корона-Фуд",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 238.1,
+            "protein": 14.1,
+            "fat": 10.5,
+            "carbs": 21.8,
+            "sugars": 16.5,
+            "salt": 0.4,
+            "addedSugar": 12.1
+          }
+        },
+        {
+          "manufacturer": "Со вкусом",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 237.3,
+            "protein": 10.4,
+            "fat": 11.3,
+            "carbs": 23.5,
+            "sugars": 10.1,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "80319",
+      "sourceUrl": "https://vkusvill.ru/goods/syrniki-s-vishnevoy-nachinkoy-80319/",
+      "name": "Сырники с вишнёвой начинкой, замороженные",
+      "netWeightG": 600,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "Со вкусом",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 213.5,
+            "protein": 11.5,
+            "fat": 7.5,
+            "carbs": 25,
+            "sugars": 11.8,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "Сектор",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 203.2,
+            "protein": 9.9,
+            "fat": 10,
+            "carbs": 18.4,
+            "sugars": 10.4,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    },
+    {
+      "retailerId": "27695",
+      "sourceUrl": "https://vkusvill.ru/goods/tvorog-5-27695/",
+      "name": "Творог 5%",
+      "netWeightG": 180,
+      "market": "RU",
+      "gtin": null,
+      "variants": [
+        {
+          "manufacturer": "Лебедяньмолоко",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 121,
+            "protein": 16,
+            "fat": 5,
+            "carbs": 3,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "Курское молоко",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 116.2,
+            "protein": 16,
+            "fat": 5,
+            "carbs": 1.8,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "ТМК",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 125,
+            "protein": 17.3,
+            "fat": 5,
+            "carbs": 2.7,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "ЗСМ Можайский",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 117.4,
+            "protein": 15,
+            "fat": 5,
+            "carbs": 3.1,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "Милкэкспресс",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 117,
+            "protein": 15,
+            "fat": 5,
+            "carbs": 3,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "Калория",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 117,
+            "protein": 15,
+            "fat": 5,
+            "carbs": 3,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        },
+        {
+          "manufacturer": "Молочная ферма",
+          "countryOfManufacture": "RU",
+          "nutritionPer100g": {
+            "kcal": 121,
+            "protein": 16,
+            "fat": 5,
+            "carbs": 3,
+            "sugars": null,
+            "salt": null,
+            "addedSugar": null
+          }
+        }
+      ]
+    }
+  ]
+}
