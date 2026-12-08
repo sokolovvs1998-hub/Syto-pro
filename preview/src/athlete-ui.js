@@ -139,12 +139,16 @@ function drawLive() {
   );
   const catalog=new Map(Exercises.search("",{custom:Athlete.state(S).custom}).map(e=>[e.id,e]));
   const keys=new Set(liveWorkout.exercises.map(e=>JSON.stringify([e.exerciseId,e.mode,e.unit])));
-  const last=new Map();
+  const last=new Map(), progressionHistory=new Map();
   for(const w of S.sport){
     if(w.date>liveWorkout.date)continue;
     for(const e of w.exercises||[]){
       const key=JSON.stringify([e.exerciseId||"legacy:"+e.name,e.mode||"implement",e.unit||"reps"]);
-      if(keys.has(key)&&(!last.has(key)||last.get(key).date<=w.date))last.set(key,{date:w.date,sets:e.sets});
+      if(keys.has(key)){
+        if(!last.has(key)||last.get(key).date<=w.date)last.set(key,{date:w.date,sets:e.sets});
+        if(!progressionHistory.has(key))progressionHistory.set(key,[]);
+        progressionHistory.get(key).push({date:w.date,sets:e.sets});
+      }
     }
   }
   root.innerHTML =
@@ -152,10 +156,12 @@ function drawLive() {
       .map((e, i) => {
         const prior = last.get(JSON.stringify([e.exerciseId,e.mode,e.unit]));
         const exercise = catalog.get(e.exerciseId);
+        const advice=Athlete.progression(progressionHistory.get(JSON.stringify([e.exerciseId,e.mode,e.unit]))||[],{mode:e.mode,unit:e.unit,asOf:liveWorkout.date,recovery:Athlete.state(S).recovery});
         return `<section class="entry athlete-exercise" data-ex-index="${i}"><div class="row between wrap"><h3>${esc(e.name)}</h3><span class="muted">${e.sets.filter(s=>s.done).length}/${e.sets.length} подх.</span></div>
       <p class="muted">${prior ? "Прошлый раз · " + dateLabel(prior.date) + " · " + prior.sets.slice(0,4).map((s) => s.reps + (e.unit === "seconds" ? " с" : " повт.") + (s.load ? " × " + num(s.load, 1) + " кг" : "")).join(" · ") + (prior.sets.length>4?" · ещё "+(prior.sets.length-4):"") : "Для этого варианта пока нет истории"}</p>
+      <details data-detail="${i}-progression" ${openSets.has(i+"-progression")?"open":""}><summary>Прогрессия · ${esc(advice.title)}</summary><p>${esc(advice.reason)}</p><p class="muted">Ориентир ${advice.min}–${advice.max} повторений для обычных рабочих подходов. Вес не изменяется автоматически.</p></details>
       <div class="row wrap"><button class="btn plain" data-action="athlete-replace">Заменить</button><button class="iconbtn" data-action="athlete-up" aria-label="Поднять упражнение" ${i === 0 ? "disabled" : ""}>↑</button><button class="iconbtn" data-action="athlete-down" aria-label="Опустить упражнение" ${i === liveWorkout.exercises.length - 1 ? "disabled" : ""}>↓</button><button class="iconbtn" data-action="athlete-remove" aria-label="Удалить упражнение">×</button></div>
-      ${exercise?.technique ? `<details data-detail="${i}-tech" ${openSets.has(i + "-tech") ? "open" : ""}><summary>Техника</summary><p>${esc(exercise.technique)}</p></details>` : ""}
+      ${(exercise?.techniqueRu||exercise?.technique) ? `<details data-detail="${i}-tech" ${openSets.has(i + "-tech") ? "open" : ""}><summary>Техника</summary><p>${esc(exercise.techniqueRu||exercise.technique)}</p></details>` : ""}
       <div class="grid"><label>Учёт веса<select data-athlete-row="mode">${athleteOptions(Athlete.loadModes, e.mode)}</select></label><label>Группа суперсета<select data-athlete-row="group">${athleteOptions({ "": "Нет", A: "A", B: "B", C: "C", D: "D" }, e.group)}</select></label></div>
       ${e.sets
         .map(
