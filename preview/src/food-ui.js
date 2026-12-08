@@ -312,13 +312,13 @@ function foodPicker(m, f, editing = false, plan = null) {
       : editing
         ? "Изменить приём пищи"
         : "Собрать приём пищи",
-    `<form id="batchForm"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button><div class="signature-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К выбранным</button></div><label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
+    `<form id="batchForm"><div class="ux-meal-header"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}</div><div id="uxSearchPane"><label class="ux-food-search">Поиск продукта или бренда<input id="foodSearch" type="search" autocomplete="off" placeholder="Например, гречка Мистраль"></label><div class="ux-food-tools"><button type="button" class="btn secondary" data-action="scan-food">Штрихкод</button><button type="button" class="btn secondary" data-action="label-food">Свой продукт</button>${!plan ? '<button type="button" class="btn secondary" data-action="food-photo-cart">Фото блюда</button>' : ""}</div>${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button><div class="signature-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К выбранным</button></div><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><label>Категория<select id="foodCategory23">${Object.entries(
       catLabels23,
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button><div class="row wrap"><button type="button" class="btn secondary" data-action="label-food">С этикетки</button><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button><button type="button" class="btn plain" data-action="ocr-open">Сканировать этикетку</button>${!plan ? '<button type="button" class="btn plain" data-action="food-photo-cart">Фото блюда</button>' : ""}</div><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><p class="muted ux-catalog-state" role="status" data-catalog-state></p><details class="ux-food-more"><summary>Другие способы добавления</summary><button type="button" class="btn plain full" data-action="ocr-open">Сканировать этикетку</button></details></div><div id="uxCartPane" hidden><button type="button" class="btn plain full" data-action="cart-search">← К поиску продуктов</button><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details></div><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="button" data-action="cart-review" id="uxReviewSave">Проверить порции</button><button class="btn full" type="submit" id="uxCommitSave" hidden>${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
   filterFood("");
   renderCart();
@@ -347,8 +347,8 @@ function filterFood(q) {
         (f) =>
           `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]} · ${esc(f.source || "Мой продукт")}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details></div>`,
       )
-      .join("") || '<p class="empty">Нет подходящих продуктов. Попробуйте другое название, сбросьте фильтры или откройте расширенный каталог.</p>';
-  if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
+      .join("") || '<p class="empty">Нет подходящих продуктов. Уточните название или бренд либо добавьте продукт с этикетки.</p>';
+  loadArchiveForForm($("#batchForm"),false);
 }
 function renderCart() {
   const r = $("#cartRows");
@@ -371,7 +371,7 @@ function cartTotals() {
   const energy=invalid?"Проверьте количество":!cart.length?"Нет продуктов":t.k===null?"Калорийность неполная":num(t.k)+" ккал";
   $("#cartDate").textContent=dateLabel(cartDay)+(cartPlan?" · План питания":" · Дневник питания");
   $("#cartOverview").textContent=cart.length?"Выбрано: "+cart.length+" · "+energy:"Продукты пока не выбраны";
-  $("#cartReview").disabled=!cart.length;
+  $("#cartReview").disabled=!cart.length;$("#uxReviewSave").disabled=!cart.length;
   const emptyNew=!cart.length&&!editedMeal;
   const footer=$("#batchForm .meal-save");
   footer.dataset.empty=String(emptyNew);
@@ -397,7 +397,7 @@ function recipeForm(r, copying = false) {
   recipeDraft = clone21(r?.items || []);
   openSheet(
     copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><details class="food-details"><summary>Пересчитать на другое число порций</summary><label>Новое число порций<input name="batchServings" type="number" min="1" max="1000" step="1" inputmode="numeric"></label><button type="button" class="btn secondary" data-action="recipe-scale">Пересчитать ингредиенты</button></details><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+    `<form id="recipeForm"><label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><p class="muted ux-catalog-state" role="status" data-catalog-state></p><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><details class="food-details"><summary>Пересчитать на другое число порций</summary><label>Новое число порций<input name="batchServings" type="number" min="1" max="1000" step="1" inputmode="numeric"></label><button type="button" class="btn secondary" data-action="recipe-scale">Пересчитать ингредиенты</button></details><p class="notice">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><p class="advice" id="recipeTotal"></p><button class="btn full">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
   );
   recipeSearch("");
   drawRecipe();
@@ -414,7 +414,7 @@ function recipeSearch(q) {
           `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span></button>`,
       )
       .join("") || '<p class="empty">Ничего не найдено</p>';
-  if(q.trim().length>=3)loadArchiveForForm($("#recipeForm"),false);
+  loadArchiveForForm($("#recipeForm"),false);
 }
 function drawRecipe() {
   if (!$("#recipeRows")) return;
@@ -804,24 +804,22 @@ function updateArchiveButton(){
   }
 }
 async function loadArchiveForForm(form,manual){
-  if(!form||(SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady())||(!manual&&archiveAttempts.has(form)))return;
-  const button=form.querySelector('[data-action="load-archive"]');
-  if(!button||button.disabled)return;
+  if(!form||(!manual&&archiveAttempts.has(form)))return;
   archiveAttempts.add(form);
-  button.disabled=true;button.textContent="Загружаем локальный каталог…";
-  try{
-    const results = await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadUsda()]);
+  const status=form.querySelector("[data-catalog-state]");
+  if(status)status.textContent="Подключаем каталог…";
+  const refresh=()=>{
     if(!form.isConnected)return;
-    updateArchiveButton();
     if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
     if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
-    if(results.some(r=>r.status==="rejected"))throw Error("incomplete catalog");
-  }catch{
-    if(!form.isConnected)return;
-    button.disabled=false;button.textContent="Расширенная библиотека продуктов";
-    if(manual)notify("Каталог не загрузился. Повторите после первого запуска с интернетом.");
-  }
+  };
+  const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadUsda()]);
+  refresh();
+  const extra=await Promise.allSettled([SytoBrands.loadUsdaExtra()]);
+  refresh();
+  if(status&&form.isConnected)status.textContent=[...primary,...extra].some(r=>r.status==="rejected")?"Часть каталога недоступна. Доступные продукты показаны в поиске.":"";
 }
+
 document.addEventListener("click",event=>{
   const button=event.target.closest('button[data-action="load-archive"]');
   if(button)loadArchiveForForm(button.closest("form"),true);
@@ -839,10 +837,9 @@ document.addEventListener("click",event=>{
     }
     filterFood($("#foodSearch").value);
   }
+  if(action==="cart-search"){ $("#uxSearchPane").hidden=false;$("#uxCartPane").hidden=true;$("#uxReviewSave").hidden=false;$("#uxCommitSave").hidden=true;$("#sheetbody").scrollTop=0;$("#foodSearch").focus({preventScroll:true}); }
   if(action==="cart-review"){
-    const heading=$("#cartHeading");
-    heading.focus({preventScroll:true});
-    heading.scrollIntoView({block:"start",behavior:"auto"});
+    if(!cart.length)return;$("#uxSearchPane").hidden=true;$("#uxCartPane").hidden=false;$("#uxReviewSave").hidden=true;$("#uxCommitSave").hidden=false;$("#cartHeading").focus({preventScroll:true});$("#sheetbody").scrollTop=0;
   }
 });
 

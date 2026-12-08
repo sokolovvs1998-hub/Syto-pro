@@ -196,7 +196,7 @@ function home() {
   const progress = target && calories !== null
     ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, calories)}" aria-label="Доля дневного ориентира калорий"></meter>`
     : "";
-  return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div>${datebar()}</div>
+  return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="ux-home-date"><label class="date-field" aria-label="Выбрать дату"><span aria-hidden="true">Календарь</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day!==today()?'<button class="btn secondary ux-today" data-action="today">Сегодня</button>':""}</div></div>
     ${adaptiveWeek()}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
@@ -213,7 +213,7 @@ function home() {
     </section>`:""}
     ${adaptiveMetrics(day)}
     <section class="card meal-overview evo-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
-    ${dayWorkspace(day)}
+    <details class="card ux-day-more"><summary>План, рекомендации и состояние</summary>${dayWorkspace(day)}</details>
     </div>`;
 }
 

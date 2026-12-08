@@ -196,3 +196,6 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
  .evo-day-layout {grid-template-columns:minmax(0,1fr);}
  .adaptive-food-glyph {flex-basis:30px;width:30px;height:30px;}
 }
+
+/* Adaptive UX: compact search and dedicated review screen. */
+#batchForm [hidden]{display:none!important} .ux-meal-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}.ux-meal-header label{margin:0;flex:1;min-width:9rem}.ux-meal-header .signature-meal-date{margin:0}.ux-food-search{display:block;margin:.65rem 0}.ux-food-search input{min-height:48px;width:100%;font-size:16px}.ux-food-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:.5rem 0}.ux-food-tools .btn{padding:8px;min-height:44px;font-size:.8rem}.ux-catalog-state:empty{display:none}.ux-food-more{margin:.5rem 0}.ux-home-date{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0}.ux-home-date .date-field,.ux-today{min-height:44px;white-space:nowrap;margin:0}.ux-home-date .date-field{min-width:88px}.ux-today{flex:none;padding:8px 12px}.ux-day-more>summary{cursor:pointer;padding:.4rem 0}.ux-day-more>section,.ux-day-more>details{margin-top:12px}.ux-day-more:not([open]){padding:12px 16px}
