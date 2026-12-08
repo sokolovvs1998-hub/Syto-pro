@@ -70,3 +70,7 @@ CI 48076915102 passed previous integration. Imported actual 880 source records f
 ## Large branded food library
 
 Added separate licensed OFF regional pack parser, exact barcode lookup before existing remote fallback, integration into food/recipe search, pinned official Parquet extraction workflow, quality/GTIN/macro/unit validation and provenance. Limit 100k rows; actual count unknown until CI completes. OFF pack initially empty. No claim of Russian retail availability or independent label review. Dataset import CI and combined targeted CI pending; no mobile builds.
+
+## Regional pack and catalog localization — checkpoint
+
+OFF import 48085305400 succeeded after staging the pinned 7.3 GB Parquet locally. Commit 13f01b8 includes 8,155 validated GTIN rows from 46,967 regional source records; 22,358 total source cards across SR28, FNDDS and OFF, not necessarily distinct foods. Pack SHA-256 f7257dcc9e9c126a1a87c22758dea02faa0c8c96455c5fb78ab9465141c6e8cb. PR #1 merged at a747d43: reference index cache, conservative branded food classification, 25 bilingual brand groups, 128 FNDDS Russian titles, 63 reference exercise Russian titles. Direct checks against actual data confirmed 8,155 unique OFF IDs, 5,413 FNDDS rows, unchanged localized macros, and unchanged exercise tracking semantics. 5,391 OFF rows remain in general 'other'; category quality and coverage need further work. English exercise instructions remain unchanged. Targeted CI on integrated branch pending; no physical tests or release.
