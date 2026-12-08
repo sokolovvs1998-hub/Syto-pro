@@ -6,6 +6,9 @@ on:
       - 'scripts/generate-off-ru.py'
       - '.github/workflows/syto-off-import.yml'
   workflow_dispatch:
+concurrency:
+  group: syto-regional-import-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -51,4 +54,6 @@ jobs:
           git add -- preview/catalog/off-ru.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Data: append validated Russia and CIS labels (ODbL)"
+          git fetch origin develop/regional-first
+          git rebase origin/develop/regional-first
           git push origin HEAD:refs/heads/develop/regional-first
