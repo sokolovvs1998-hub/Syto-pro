@@ -5,7 +5,7 @@ require("../preview/src/athlete.js");
 require("../preview/src/body-sport-analytics.js");
 const C=SytoExercises,A=SytoAthlete;
 test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
- assert.equal(C.exercises.length,320);
+ assert.equal(C.exercises.length,340);
  assert.equal(new Set(C.exercises.map(x=>x.id)).size,C.exercises.length);
  assert.equal(new Set(C.exercises.map(x=>x.name)).size,C.exercises.length);
  for(const e of C.exercises){
@@ -246,4 +246,14 @@ test("body trends use real measurements, robust weekly median and same-day compo
  assert.equal(empty.metrics.leanMass.current.count,0);
  assert.equal(B.bodyTrend(rows,{end:"2026-02-30"}),null);
  assert.equal(B.bodyTrend(rows,{end:"2026-12-08",days:367}),null);
+});
+
+test("regional exercises use correct equipment, units and workout semantics",()=>{
+ const ids=["kb-snatch","kb-jerk","double-kb-jerk","double-kb-long-cycle","kb-clean-press","double-kb-clean","kb-turkish-getup","kb-windmill","kb-rack-squat-one","kb-rack-hold","bar-muscle-up","ring-muscle-up","bar-support-hold","parallel-bar-walk","hockey-lateral-shuffle","hockey-crossover-step","skater-single-squat","ski-band-double-pole","ski-band-alternating-pole","rope-skip-alternating"];
+ for(const key of ids){const e=C.exercises.find(x=>x.id===key);assert.ok(e,key);assert.ok(A.validRow(A.exerciseRow(e)),key);}
+ assert.equal(C.exercises.find(e=>e.id==="kb-rack-hold").unit,"seconds");
+ assert.equal(C.exercises.find(e=>e.id==="kb-jerk").loadMode,"implement");
+ assert.equal(C.exercises.find(e=>e.id==="hockey-lateral-shuffle").loadMode,"body");
+ assert.ok(C.search("длинный цикл").some(e=>e.id==="double-kb-long-cycle"));
+ assert.ok(C.search("лыжная имитация").some(e=>e.id==="ski-band-alternating-pole"));
 });
