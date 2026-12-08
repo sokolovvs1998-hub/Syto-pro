@@ -5,7 +5,7 @@ require("../preview/src/athlete.js");
 require("../preview/src/body-sport-analytics.js");
 const C=SytoExercises,A=SytoAthlete;
 test("expanded library has unique identifiers, supported units, muscle and equipment references",()=>{
- assert.equal(C.exercises.length,340);
+ assert.equal(C.exercises.length,379);
  assert.equal(new Set(C.exercises.map(x=>x.id)).size,C.exercises.length);
  assert.equal(new Set(C.exercises.map(x=>x.name)).size,C.exercises.length);
  for(const e of C.exercises){
