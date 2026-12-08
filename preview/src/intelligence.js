@@ -23,6 +23,66 @@
     return {minimum,logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=minimum?mean(weight):null},sleep:{count:sleep.length,mean:sleep.length>=minimum?mean(sleep):null},sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
   }
 
+  function foodHabits(days, length, mealNames) {
+    if (![7, 30].includes(length) || !validDates(days, length)) return null;
+    const C = root.SytoCatalog, Food = root.SytoFoodDetail;
+    const confirmed = days.filter(day => day.complete && (day.food.length || day.supplements.length));
+    const minimum = length === 7 ? 3 : 12;
+    const keys = ["k", "p", "fib", ...Object.keys(Food.fields)];
+    const nutrients = Object.fromEntries(keys.map(key => [key, { days: 0, total: 0, known: 0, entries: 0 }]));
+    const products = new Map(), categories = new Map();
+    const meals = Object.fromEntries(mealNames.map(meal => [meal, { k: [], p: [], recorded: 0 }]));
+    const groups = { training: { days: 0, k: [], p: [] }, other: { days: 0, k: [], p: [] } };
+    for (const day of confirmed) {
+      const cover = Food.coverage(day.food, day.supplements);
+      const group = groups[day.training ? "training" : "other"];
+      group.days++;
+      for (const key of keys) {
+        const input = cover[key], output = nutrients[key];
+        output.known += input.known;
+        output.entries += input.count;
+        if (input.complete) {
+          output.days++;
+          output.total += input.total;
+          if (key === "k" || key === "p") group[key].push(input.total);
+        }
+      }
+      const seen = new Set();
+      for (const {product} of day.food) {
+        const id = product.id || C.normalize(product.name);
+        if (!seen.has(id)) {
+          const row = products.get(id) || {name: product.name, days: 0};
+          row.days++;
+          products.set(id, row);
+          seen.add(id);
+        }
+        const category = product.category23 || "unclassified";
+        if (!categories.has(category)) categories.set(category, new Set());
+        categories.get(category).add(day.date);
+      }
+      for (const meal of mealNames) {
+        const lines = day.food.filter(item => item.meal === meal);
+        const local = Food.coverage(lines);
+        if (lines.length) meals[meal].recorded++;
+        for (const key of ["k", "p"]) {
+          if (cover[key].complete && cover[key].total > 0) meals[meal][key].push(lines.length ? local[key].total / cover[key].total : 0);
+        }
+      }
+    }
+    const result = row => ({ count: row.length, mean: row.length >= minimum ? mean(row) : null });
+    return {
+      days: confirmed.length, minimum, distinct: products.size,
+      products: [...products.values()].sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, "ru")).slice(0, 5),
+      categories: [...categories].map(([key, dates]) => ({key, days: dates.size})).sort((a, b) => b.days - a.days),
+      nutrients: Object.fromEntries(Object.entries(nutrients).map(([key, n]) => [key, {
+        days: n.days, known: n.known, entries: n.entries,
+        mean: n.days >= minimum ? n.total / n.days : null,
+      }])),
+      meals: mealNames.map(meal => ({meal, k: result(meals[meal].k), p: result(meals[meal].p), recorded: meals[meal].recorded})),
+      groups: Object.fromEntries(Object.entries(groups).map(([key, g]) => [key, {days: g.days, k: result(g.k), p: result(g.p)}])),
+    };
+  }
+
   const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
@@ -104,5 +164,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);

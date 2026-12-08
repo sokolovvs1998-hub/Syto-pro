@@ -83,3 +83,32 @@ test("30-day report counts missing observations without imputing values", () => 
   assert.equal(result.sleep.mean, 7);
   assert.equal(I.review(month.slice(1), 30), null);
 });
+
+require("../preview/src/catalog-data.js");
+require("../preview/src/catalog.js");
+require("../preview/src/food-detail.js");
+
+test("food habits separate confirmed days, complete nutrients, recorded training and meal shares", () => {
+  const meals = ["Завтрак", "Ужин"];
+  const food = (id, meal, extras) => ({meal, grams: 100, product: {id, name: id, category23: "veg", k:100, p:10, fib:2, extras}});
+  const rows = days.slice(0,7).map((d,i)=>({
+    date: d.date, training: i<3, complete: i<6, supplements: [],
+    food: [food("morning", meals[0], {sodium:120}), food("morning", meals[0], {sodium:120}),
+           food(i<6 ? "dinner" : "unconfirmed", meals[1], i<3 ? {sodium:0} : {})],
+  }));
+  const report = I.foodHabits(rows, 7, meals);
+  assert.equal(report.days, 6);
+  assert.equal(report.distinct, 2);
+  assert.equal(report.products.find(p=>p.name==="morning").days, 6);
+  assert.deepEqual(report.categories, [{key:"veg",days:6}]);
+  assert.equal(report.nutrients.sodium.days, 3);
+  assert.equal(report.nutrients.sodium.known, 15);
+  assert.equal(report.nutrients.sodium.entries, 18);
+  assert.equal(report.nutrients.sodium.mean, 240);
+  assert.equal(report.nutrients.vitD.mean, null);
+  assert.equal(report.meals[0].k.mean, 2/3);
+  assert.equal(report.groups.training.k.mean, 300);
+  assert.equal(report.groups.other.days, 3);
+  rows[3].food[0].product.p = null;
+  assert.equal(I.foodHabits(rows, 7, meals).groups.other.p.mean, null);
+});

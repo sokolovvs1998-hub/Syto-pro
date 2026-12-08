@@ -2451,6 +2451,37 @@ function adaptationPanel() {
     ? `<section class="card"><h2>Обновление ориентира</h2><p>За четыре недели подтверждено ${p.observedDays} дней питания. Масса менялась в среднем на ${signed22(p.weeklyChange * 100, 2)}% в неделю при сопоставимой записанной нагрузке.</p><p>Текущий ориентир: ${num(baseGoalsAt(today()).k)} ккал. Предложение: ${num(p.targets.k)} ккал (${signed22(p.targets.k-baseGoalsAt(today()).k,0)} ккал) с ${dateLabel(adaptationDate())}. Прошлые дни не изменятся. Сегодняшний отдельный тренировочный ориентир сохранится.</p><p class="muted">Средние по подтверждённым дням: факт ${num(p.meanActual)} / цель ${num(p.meanGoal)} ккал. Учитываются индивидуальные ориентиры каждого дня.</p><p class="notice">Это осторожное предложение по дневнику, а не измеренный расход энергии или медицинское назначение.</p><div class="row wrap"><button class="btn" data-action="adapt-target">Подтвердить изменение</button><button class="btn secondary" data-action="decline-target">Оставить текущую цель</button></div></section>`
     : `<section class="card compact"><h2>Адаптация ориентиров</h2><p class="muted">${esc(adaptationReasons[a.code] || "Недостаточно данных.")}</p></section>`;
 }
+function foodHabitsPanel(length, end, summary, previousSummary) {
+  const rows = dates22(length, end).map(date => ({
+    date, complete: completeDay(date), food: dayFood(date), supplements: daySupp(date),
+    training: daySport(date).length > 0,
+  }));
+  const report = SytoIntelligence.foodHabits(rows, length, MEALS);
+  const value = (n, unit) => n.mean === null ? "—" : num(n.mean,1) + " " + unit;
+  const share = metric => metric.mean === null ? "—" : num(metric.mean * 100,1) + "%";
+  const periodChange = key => {
+    const before = previousSummary?.nutrients[key], now = summary.nutrients[key];
+    if (before?.paired < report.minimum || now.paired < report.minimum || !before) return "мало сопоставимых дней";
+    return signed22((now.actual - now.target) - (before.actual - before.target), 1) + (key === "k" ? " ккал" : " г");
+  };
+  const labels = {fib:["Клетчатка","г"], ...Food.fields};
+  const missing = Object.entries(report.nutrients).filter(([key, n]) => ["fib","sugar","sodium","calcium","iron","vitD"].includes(key) && n.entries > n.known)
+    .sort((a, b) => a[1].known - b[1].known).slice(0, 3);
+  return `<details class="entry nutrition-habits"><summary>Структура рациона и полнота данных</summary>
+    <p class="muted">Основа обзора — ${report.days} подтверждённых дней из ${length}. Среднее рассчитано при наличии хотя бы ${report.minimum} полных дней по показателю.</p>
+    <h3>Приёмы пищи</h3><p class="muted">Средняя доля от количества за день. Добавки входят в дневной итог.</p>
+    ${report.meals.map(({meal,k,p,recorded})=>`<p><b>${meal}</b> · записано в ${recorded} дн.<br>Калории ${share(k)} (${k.count} дн.) · белок ${share(p)} (${p.count} дн.)</p>`).join("")}
+    <h3>Продукты в дневнике</h3><p>Разных карточек: ${report.distinct}. Один продукт может встречаться под разными названиями.</p>
+    ${report.products.map(product=>`<p>${esc(product.name)} · ${product.days} дн.</p>`).join("")}
+    ${report.categories.length ? `<p class="muted">Группы продуктов: ${report.categories.map(({key,days})=>esc(catLabels23[key] || "Категория не указана")+" — "+days+" дн.").join(", ")}.</p>` : ""}
+    <h3>Дни с разной нагрузкой</h3><p class="muted">Группы определены по фактически записанным тренировкам. Сравнение описывает дневник.</p>
+    ${Object.entries(report.groups).map(([key,g])=>`<p><b>${key==="training"?"С записанной тренировкой":"Без записанной тренировки"}</b> · ${g.days} дн.<br>${value(g.k,"ккал")} (${g.k.count} дн.) · белок ${value(g.p,"г")} (${g.p.count} дн.)</p>`).join("")}
+    <h3>Изменение отклонения от цели</h3><p>К предыдущему такому же периоду: калории — ${periodChange("k")}, белок — ${periodChange("p")}.</p>
+    <h3>Нутриенты</h3>${Object.entries(labels).map(([key,[label,unit]])=>{const n=report.nutrients[key];return `<p><b>${label}</b> · ${value(n,unit)}<br><span class="muted">Полные дни ${n.days}/${report.days} · состав известен у ${n.known}/${n.entries} позиций</span></p>`;}).join("")}
+    ${missing.length ? `<p class="notice">Для более точного отчёта проверьте этикетки или выберите карточки, где указаны: ${missing.map(([key])=>labels[key][0].toLowerCase()).join(", ")}.</p>` : ""}
+    </details>`;
+}
+
 let intelligenceReviewDays = 7;
 function intelligenceWeekPanel(expanded = false) {
   const length = intelligenceReviewDays;
@@ -2473,8 +2504,19 @@ function intelligenceWeekPanel(expanded = false) {
     <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
     <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
     <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/${length})</b></div>
-    ${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
+    ${expanded ? foodHabitsPanel(length,end,w,previous) : '<div data-nutrition-habits></div>'}${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
+document.addEventListener("toggle", event => {
+  const panel = event.target;
+  if (panel.id !== "intelligenceReview" || !panel.open) return;
+  const placeholder = panel.querySelector("[data-nutrition-habits]");
+  if (!placeholder) return;
+  const length = intelligenceReviewDays;
+  const end = day >= today() ? shift(today(), -1) : day;
+  const summary = SytoIntelligence.review(intelligenceRows(length, end), length);
+  const previous = SytoIntelligence.review(intelligenceRows(length, shift(end, -length)), length);
+  if (summary) placeholder.outerHTML = foodHabitsPanel(length, end, summary, previous);
+}, true);
 document.addEventListener("click", event => {
   const button = event.target.closest('#intelligenceReview [data-action="intelligence-review-period"]');
   if (!button) return;
