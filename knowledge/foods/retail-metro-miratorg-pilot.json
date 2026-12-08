@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "retrievedAt": "2026-12-08",
+  "count": 10,
+  "products": [
+    {
+      "sourceType": "metro",
+      "sourceUrl": "https://online.metro-cc.ru/products/cezar-taezhnye-600-g",
+      "brand": "Цезарь",
+      "name": "Пельмени Таёжные",
+      "netWeightG": 600,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "100g",
+        "kcal": 324.5,
+        "protein": 10.5,
+        "fat": 18.5,
+        "carbs": 29
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "metro",
+      "sourceUrl": "https://online.metro-cc.ru/products/osobye-so-slivkami-sibirskaya-kollekciya-700-g",
+      "brand": "Сибирская коллекция",
+      "name": "Пельмени особые со сливками",
+      "netWeightG": 700,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "100g",
+        "kcal": 260,
+        "protein": 11,
+        "fat": 13,
+        "carbs": 25
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni-halal/",
+      "brand": "Мираторг",
+      "name": "Пельмени Халяль",
+      "netWeightG": null,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 250,
+        "protein": 12,
+        "fat": 9,
+        "carbs": 30
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni_semya/",
+      "brand": "Мираторг",
+      "name": "Пельмени Семейные",
+      "netWeightG": null,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 360,
+        "protein": 9,
+        "fat": 23,
+        "carbs": 30
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni_mini/",
+      "brand": "Мираторг",
+      "name": "Пельмени Мини",
+      "netWeightG": 700,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 320,
+        "protein": 10,
+        "fat": 18,
+        "carbs": 29
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni_clasic/",
+      "brand": "Мираторг",
+      "name": "Пельмени Классические",
+      "netWeightG": null,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 320,
+        "protein": 10,
+        "fat": 18,
+        "carbs": 29
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni-chef/",
+      "brand": "Мираторг",
+      "name": "Пельмени От шефа",
+      "netWeightG": null,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 240,
+        "protein": 8,
+        "fat": 13,
+        "carbs": 23
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni-vagyu/",
+      "brand": "Мираторг",
+      "name": "Пельмени из мраморной говядины Wagyu",
+      "netWeightG": 500,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 230,
+        "protein": 12,
+        "fat": 8,
+        "carbs": 28
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/brand/pelmeni-qr/pelmeni_loving/",
+      "brand": "Мираторг",
+      "name": "Пельмени Нежные",
+      "netWeightG": 800,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 250,
+        "protein": 10,
+        "fat": 11,
+        "carbs": 28
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    },
+    {
+      "sourceType": "manufacturer",
+      "sourceUrl": "https://miratorg.ru/products/catalog/produkty_dlya_detey/pelmeni_detskie_/",
+      "brand": "Мираторг",
+      "name": "Пельмени Детские",
+      "netWeightG": 500,
+      "gtin": null,
+      "category": "замороженные полуфабрикаты",
+      "nutrition": {
+        "basis": "unspecified",
+        "kcal": 270,
+        "protein": 11,
+        "fat": 12,
+        "carbs": 30
+      },
+      "status": "research-only; verify label and reuse rights before integration"
+    }
+  ]
+}
