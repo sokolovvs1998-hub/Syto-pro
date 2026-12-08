@@ -43,3 +43,25 @@ test("large reference catalog is indexed once across cloned diary states",()=>{
  const more=[...refs,{id:"new",name:"Новый продукт",syn:"",category23:"custom"}];
  assert.equal(cached([],more).byId.get("new").name,"Новый продукт");
 });
+
+test("brand category and bilingual aliases do not change food values",()=>{
+ const {classify,brandAliases}=SytoBrands;
+ assert.equal(classify("Йогурт натуральный · Danone","Danone"),"dairy");
+ assert.equal(classify("Сок яблочный","Тест"),"drinks");
+ assert.equal(classify("Пицца с сыром","Тест"),"dishes");
+ assert.equal(classify("Danone Йогурт","Danone"),"dairy");
+ assert.equal(classify("Молоко","Кофе"),"dairy");
+ assert.equal(classify("Неизвестный продукт","Danone"),"other");
+ assert.equal(classify("Сывороточный протеин","Тест"),"sport");
+ assert.match(brandAliases("Danone"),/данон/);
+ assert.match(brandAliases("Данон"),/danone/);
+ assert.match(brandAliases("Nestlé"),/нестле/);
+ const body="460701000001";let code;
+ for(let i=0;i<10;i++)if(SytoScan.validBarcode(body+i))code=body+i;
+ const fixture={...pack,foods:[[code.padStart(14,"0"),code,"Йогурт натуральный","Danone","g",[80,4,2,11,null],{},["en:russia"]]]};
+ const [p]=SytoBrands.parse(fixture);
+ assert.equal(p.category23,"dairy");assert.equal(p.k,80);assert.equal(p.fib,null);
+ const index=SytoSearch.index([p],x=>x.category23);
+ assert.equal(SytoSearch.search(index,"йогурт данон",{category:"dairy"})[0].id,p.id);
+ assert.equal(SytoSearch.search(index,"йогурт данон",{category:"custom"}).length,0);
+});
