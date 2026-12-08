@@ -46,6 +46,28 @@ def convert(p,expanded=False):
  basis=p.get("nutrition_data_per")
  volume=str(p.get("product_quantity_unit") or "").lower() in {"ml","cl","dl","l","fl oz"}
  categories=p.get("categories_tags") or []
+ # OFF exports normalized 100g nutrients even when the original label is per serving.
+ # Accept only unequivocally weight-based solids, and for serving labels verify the normalization.
+ # See https://openfoodfacts.github.io/documentation/docs/Product-Opener/dev/explain-nutrition-data/
+ if expanded and basis in {None,"","serving"} and not volume and "en:beverages" not in categories:
+  weight_unit=str(p.get("product_quantity_unit") or "").lower()
+  if weight_unit not in {"g","kg","mg"}:return None,"basis"
+  if basis=="serving":
+   serving=re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:g|г)\s*",str(p.get("serving_size") or ""),flags=re.I)
+   if not serving:return None,"basis"
+   grams=float(serving[1].replace(",","."))
+   try:normalized=float(p.get("serving_quantity") or 0)
+   except (ValueError,TypeError):return None,"basis"
+   if not math.isfinite(grams) or not 0<grams<=3000 or abs(grams-normalized)>0.01:return None,"basis"
+   required={"energy-kcal","proteins","fat","carbohydrates"}
+   verified=set()
+   for n in p.get("nutriments") or []:
+    if not isinstance(n,dict) or n.get("name") not in required:continue
+    a,b=n.get("100g"),n.get("serving")
+    if type(a) not in (int,float) or type(b) not in (int,float) or not math.isfinite(a) or not math.isfinite(b) or abs(a*grams/100-b)>max(.15,abs(b)*.02):return None,"basis"
+    verified.add(n["name"])
+   if verified!=required:return None,"basis"
+  basis="100g"
  if basis not in {"100g","100ml"} or (basis=="100g" and (volume or "en:beverages" in categories)):return None,"basis"
  fields={n["name"]:n.get("100g") for n in p.get("nutriments") or [] if isinstance(n,dict) and isinstance(n.get("name"),str)}
  def value(key,maxval):
@@ -78,7 +100,7 @@ def generate(output,local=None,expanded=False,revision=REVISION):
  src=str(local) if local else source
  # Project only needed columns and filter before bringing rows into Python.
  query="""SELECT code, product_name, brands, categories_tags, countries_tags, lang,
-  nutrition_data_per, product_quantity_unit, nutriments, obsolete, no_nutrition_data,
+  nutrition_data_per, product_quantity_unit, serving_size, serving_quantity, nutriments, obsolete, no_nutrition_data,
   data_quality_errors_tags, last_modified_t, popularity_key
   FROM read_parquet(?)
   WHERE (list_has_any(countries_tags, ?) OR {language_filter})
