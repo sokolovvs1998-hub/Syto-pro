@@ -1,0 +1,388 @@
+{
+  "source": "TempoLife Food Nutrition Dataset",
+  "sourceBlobSha": "69c27882ca23a933f80087632e4d45932fc8fe0a",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Food nutrition data from TempoLife (tempolife.app), CC-BY-4.0.",
+  "modified": "Russian editorial name translations only; nutrition values remain in separate source pack",
+  "status": "reference candidates only; translations not proof of market or verified nutrient composition",
+  "count": 94,
+  "entries": [
+    {
+      "originalName": "Baked potato",
+      "nameRu": "Картофель печёный"
+    },
+    {
+      "originalName": "Baltic sprat sauce",
+      "nameRu": "Соус с балтийской килькой"
+    },
+    {
+      "originalName": "Barley groat porridge",
+      "nameRu": "Каша из ячневой крупы"
+    },
+    {
+      "originalName": "Berry jam",
+      "nameRu": "Ягодное варенье"
+    },
+    {
+      "originalName": "Blood dumpling",
+      "nameRu": "Клёцки с кровью"
+    },
+    {
+      "originalName": "Blood sausage",
+      "nameRu": "Кровяная колбаса"
+    },
+    {
+      "originalName": "Blood sausage in sauce",
+      "nameRu": "Кровяная колбаса в соусе"
+    },
+    {
+      "originalName": "Boiled potato",
+      "nameRu": "Картофель отварной"
+    },
+    {
+      "originalName": "Borscht",
+      "nameRu": "Борщ"
+    },
+    {
+      "originalName": "Braised cabbage",
+      "nameRu": "Капуста тушёная"
+    },
+    {
+      "originalName": "Bread cutlet",
+      "nameRu": "Хлебная котлета"
+    },
+    {
+      "originalName": "Buckwheat patty (veggie)",
+      "nameRu": "Гречневая котлета (овощная)"
+    },
+    {
+      "originalName": "Buckwheat porridge",
+      "nameRu": "Гречневая каша"
+    },
+    {
+      "originalName": "Cabbage pie",
+      "nameRu": "Пирог с капустой"
+    },
+    {
+      "originalName": "Chicken cutlet",
+      "nameRu": "Куриная котлета"
+    },
+    {
+      "originalName": "Chicken fillet grilled",
+      "nameRu": "Куриное филе на гриле"
+    },
+    {
+      "originalName": "Chicken soup",
+      "nameRu": "Куриный суп"
+    },
+    {
+      "originalName": "Chocolate glazed curd snack",
+      "nameRu": "Творожный сырок в шоколадной глазури"
+    },
+    {
+      "originalName": "Cold smoked sausage",
+      "nameRu": "Колбаса холодного копчения"
+    },
+    {
+      "originalName": "Curd cake (cheesecake)",
+      "nameRu": "Творожный пирог (чизкейк)"
+    },
+    {
+      "originalName": "Curd cookie",
+      "nameRu": "Творожное печенье"
+    },
+    {
+      "originalName": "Curd cream",
+      "nameRu": "Творожный крем"
+    },
+    {
+      "originalName": "Curd pancakes",
+      "nameRu": "Сырники"
+    },
+    {
+      "originalName": "Dark wheat bread",
+      "nameRu": "Тёмный пшеничный хлеб"
+    },
+    {
+      "originalName": "Estonian barley flatbread",
+      "nameRu": "Эстонская ячменная лепёшка"
+    },
+    {
+      "originalName": "Estonian beet and herring salad",
+      "nameRu": "Эстонский салат со свёклой и сельдью"
+    },
+    {
+      "originalName": "Estonian caraway curd cheese",
+      "nameRu": "Эстонский творожный сыр с тмином"
+    },
+    {
+      "originalName": "Estonian cottage cheese",
+      "nameRu": "Эстонский зернёный творог"
+    },
+    {
+      "originalName": "Estonian curd cheese (quark)",
+      "nameRu": "Эстонский творог (кварк)"
+    },
+    {
+      "originalName": "Estonian fruit pudding (kissel)",
+      "nameRu": "Эстонский фруктовый кисель"
+    },
+    {
+      "originalName": "Estonian pancakes",
+      "nameRu": "Эстонские блины"
+    },
+    {
+      "originalName": "Estonian potato salad",
+      "nameRu": "Эстонский картофельный салат"
+    },
+    {
+      "originalName": "Estonian sweet braid bread",
+      "nameRu": "Эстонская сладкая плетёнка"
+    },
+    {
+      "originalName": "Fermented milk",
+      "nameRu": "Кисломолочный напиток"
+    },
+    {
+      "originalName": "Fish bread (open sandwich)",
+      "nameRu": "Открытый бутерброд с рыбой"
+    },
+    {
+      "originalName": "Fish cutlet",
+      "nameRu": "Рыбная котлета"
+    },
+    {
+      "originalName": "Fried Baltic sprat",
+      "nameRu": "Жареная балтийская килька"
+    },
+    {
+      "originalName": "Fried egg",
+      "nameRu": "Яичница"
+    },
+    {
+      "originalName": "Fried potatoes",
+      "nameRu": "Картофель жареный"
+    },
+    {
+      "originalName": "Fruit kissel",
+      "nameRu": "Фруктовый кисель"
+    },
+    {
+      "originalName": "Gingerbread cookies",
+      "nameRu": "Имбирное печенье"
+    },
+    {
+      "originalName": "Glazed curd snack (plain)",
+      "nameRu": "Глазированный творожный сырок без добавок"
+    },
+    {
+      "originalName": "Home-style meat salad",
+      "nameRu": "Домашний мясной салат"
+    },
+    {
+      "originalName": "Kalev chocolate bar",
+      "nameRu": "Шоколадный батончик Kalev"
+    },
+    {
+      "originalName": "Kama with kefir",
+      "nameRu": "Кама с кефиром"
+    },
+    {
+      "originalName": "Kama with milk",
+      "nameRu": "Кама с молоком"
+    },
+    {
+      "originalName": "Kefir 2.5% fat",
+      "nameRu": "Кефир 2,5%"
+    },
+    {
+      "originalName": "Marinated eel",
+      "nameRu": "Маринованный угорь"
+    },
+    {
+      "originalName": "Marinated mushrooms",
+      "nameRu": "Маринованные грибы"
+    },
+    {
+      "originalName": "Mashed potatoes",
+      "nameRu": "Картофельное пюре"
+    },
+    {
+      "originalName": "Meatballs in sauce",
+      "nameRu": "Фрикадельки в соусе"
+    },
+    {
+      "originalName": "Meat jelly / brawn",
+      "nameRu": "Холодец (зельц)"
+    },
+    {
+      "originalName": "Meat pie",
+      "nameRu": "Пирог с мясом"
+    },
+    {
+      "originalName": "Meat sauce with rice",
+      "nameRu": "Мясной соус с рисом"
+    },
+    {
+      "originalName": "Meat soup",
+      "nameRu": "Мясной суп"
+    },
+    {
+      "originalName": "Milk 2.5% fat",
+      "nameRu": "Молоко 2,5%"
+    },
+    {
+      "originalName": "Milk 3.5% fat",
+      "nameRu": "Молоко 3,5%"
+    },
+    {
+      "originalName": "Milk soup with pasta",
+      "nameRu": "Молочный суп с макаронами"
+    },
+    {
+      "originalName": "Mulgi cabbage with pork",
+      "nameRu": "Капуста по-мульгиски со свининой"
+    },
+    {
+      "originalName": "Mulgi potato and barley porridge",
+      "nameRu": "Картофельно-ячменная каша по-мульгиски"
+    },
+    {
+      "originalName": "Oat cookies",
+      "nameRu": "Овсяное печенье"
+    },
+    {
+      "originalName": "Oatmeal porridge",
+      "nameRu": "Овсяная каша"
+    },
+    {
+      "originalName": "Oven-roasted chicken",
+      "nameRu": "Курица запечённая"
+    },
+    {
+      "originalName": "Pea soup",
+      "nameRu": "Гороховый суп"
+    },
+    {
+      "originalName": "Pelmeni dumplings",
+      "nameRu": "Пельмени"
+    },
+    {
+      "originalName": "Pelmeni with sour cream",
+      "nameRu": "Пельмени со сметаной"
+    },
+    {
+      "originalName": "Pickled cucumber",
+      "nameRu": "Маринованный огурец"
+    },
+    {
+      "originalName": "Pickled pumpkin",
+      "nameRu": "Маринованная тыква"
+    },
+    {
+      "originalName": "Pork cutlet",
+      "nameRu": "Свиная котлета"
+    },
+    {
+      "originalName": "Pork noodle soup",
+      "nameRu": "Суп со свининой и лапшой"
+    },
+    {
+      "originalName": "Pork roast",
+      "nameRu": "Запечённая свинина"
+    },
+    {
+      "originalName": "Rice pie",
+      "nameRu": "Пирог с рисом"
+    },
+    {
+      "originalName": "Roasted meat",
+      "nameRu": "Запечённое мясо"
+    },
+    {
+      "originalName": "Rye bread",
+      "nameRu": "Ржаной хлеб"
+    },
+    {
+      "originalName": "Rye bread porridge",
+      "nameRu": "Каша из ржаного хлеба"
+    },
+    {
+      "originalName": "Salt-cured salmon",
+      "nameRu": "Лосось солёный"
+    },
+    {
+      "originalName": "Salted mushrooms",
+      "nameRu": "Солёные грибы"
+    },
+    {
+      "originalName": "Sandwich with ham",
+      "nameRu": "Бутерброд с ветчиной"
+    },
+    {
+      "originalName": "Sauerkraut soup",
+      "nameRu": "Щи из квашеной капусты"
+    },
+    {
+      "originalName": "Semolina porridge",
+      "nameRu": "Манная каша"
+    },
+    {
+      "originalName": "Shrovetide bun",
+      "nameRu": "Булочка на Масленицу"
+    },
+    {
+      "originalName": "Smoked fish",
+      "nameRu": "Копчёная рыба"
+    },
+    {
+      "originalName": "Smoked sausage",
+      "nameRu": "Копчёная колбаса"
+    },
+    {
+      "originalName": "Solyanka soup",
+      "nameRu": "Суп-солянка"
+    },
+    {
+      "originalName": "Sour cream",
+      "nameRu": "Сметана"
+    },
+    {
+      "originalName": "Soured milk",
+      "nameRu": "Кислое молоко"
+    },
+    {
+      "originalName": "Sprat pies",
+      "nameRu": "Пирожки с килькой"
+    },
+    {
+      "originalName": "Sprat sandwich",
+      "nameRu": "Бутерброд с килькой"
+    },
+    {
+      "originalName": "Stewed fruit compote",
+      "nameRu": "Компот из фруктов"
+    },
+    {
+      "originalName": "Toast",
+      "nameRu": "Тост"
+    },
+    {
+      "originalName": "Typical Estonian breakfast plate",
+      "nameRu": "Типичный эстонский завтрак"
+    },
+    {
+      "originalName": "Typical Estonian lunch plate",
+      "nameRu": "Типичный эстонский обед"
+    },
+    {
+      "originalName": "Vanilla curd snack",
+      "nameRu": "Ванильный творожный сырок"
+    },
+    {
+      "originalName": "White bread rolls",
+      "nameRu": "Булочки из белого хлеба"
+    }
+  ]
+}
