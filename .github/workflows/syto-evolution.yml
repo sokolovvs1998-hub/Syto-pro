@@ -1,7 +1,7 @@
 name: SYTO Product Evolution targeted checks
 on:
   push:
-    branches: [develop/product-evolution]
+    branches: [develop/product-evolution, develop/regional-expansion]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,8 +17,10 @@ jobs:
           cache: npm
       - run: git show --format= --check HEAD
       - run: npm ci
-      - run: node --test tests/plan-transfer.test.cjs tests/product-quality.test.cjs tests/archive-localization.test.cjs tests/athlete.test.cjs tests/athlete-evolution.test.cjs tests/signature-athlete.test.cjs tests/food-packs.test.cjs tests/exercise-reference.test.cjs tests/brand-pack.test.cjs
+      - run: node --test tests/plan-transfer.test.cjs tests/product-quality.test.cjs tests/archive-localization.test.cjs tests/athlete.test.cjs tests/athlete-evolution.test.cjs tests/signature-athlete.test.cjs tests/food-packs.test.cjs tests/exercise-reference.test.cjs tests/brand-pack.test.cjs tests/recipe-library.test.cjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
+      - run: SYTO_NUTRITION_ONLY=1 npm run test:web
       - run: SYTO_EVOLUTION_ONLY=1 npm run test:web
+      - run: SYTO_NUTRITION_ONLY=1 SYTO_BROWSER=webkit npm run test:web
       - run: SYTO_EVOLUTION_ONLY=1 SYTO_BROWSER=webkit npm run test:web
