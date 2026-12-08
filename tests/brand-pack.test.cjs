@@ -80,3 +80,30 @@ test("specific categories and optional OFF source taxonomy are backward compatib
  assert.equal(B.parse({...pack,foods:[[...base,["en:fish"]]]})[0].category23,"fish");
  assert.throws(()=>B.parse({...pack,foods:[[...base,[123]]]}));
 });
+
+test("released USDA branded shards are valid, globally unique and disjoint from OFF", () => {
+ const zlib = require("node:zlib");
+ const manifest = require("../preview/catalog/usda-branded.json");
+ const keys = new Set(pack.foods.map(row => row[0]));
+ const ids = new Set(), products = [];
+ for (const {name,first,last} of manifest.files) {
+   const rows = JSON.parse(zlib.gunzipSync(fs.readFileSync(require.resolve("../preview/catalog/" + name))));
+   assert.equal(rows[0][0],first);
+   assert.equal(rows.at(-1)[0],last);
+   for(const row of rows) {
+     assert.equal(keys.has(row[0]),false);
+     assert.equal(ids.has(row[2]),false);
+     keys.add(row[0]); ids.add(row[2]);
+   }
+   products.push(...SytoBrands.parseUsda(rows));
+ }
+ assert.equal(products.length, 30000);
+ assert.equal(products.length, manifest.count);
+ assert.ok(products.some(p=>p.fib === null));
+ const candidate=products.find(p=>p.extras.calcium!==undefined);
+ assert.ok(candidate);
+ assert.equal(candidate.unit,"g");
+ assert.equal(candidate.source,SytoBrands.usdaSource);
+ const index=SytoSearch.index(products,p=>p.category23);
+ assert.equal(SytoSearch.search(index,candidate.barcode)[0].id,candidate.id);
+});

@@ -6,17 +6,18 @@ let searchState;
 const cachedFoodCatalog = Search.catalogCache(product => category23(product));
 
 function foodSearchState() {
-  const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current();
+  const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current(), usda=SytoBrands.usda();
   const asOf=today();
-  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.asOf===asOf)
+  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.usda===usda && searchState.asOf===asOf)
     return searchState;
-  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands);
+  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands, usda);
   const recent = Search.recentEntries(S.food,asOf);
   searchState = {
     state: S,
     archive,
     packs,
     brands,
+    usda,
     asOf,
     catalog,
     recent,
@@ -408,24 +409,25 @@ function recipesPanel() {
 const archiveAttempts=new WeakSet();
 function updateArchiveButton(){
   const button=document.querySelector('#batchForm [data-action="load-archive"],#recipeForm [data-action="load-archive"]');
-  if(button&&SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()){
+  if(button&&SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady()){
     button.disabled=true;
     button.textContent="Расширенный каталог подключён";
-    button.title="Доступно "+num(SytoArchive.current().length+SytoFoodPacks.current().length+SytoBrands.current().length)+" дополнительных позиций · USDA и Open Food Facts (ODbL). Проверяйте брендовые данные по упаковке.";
+    button.title="Доступно "+num(SytoArchive.current().length+SytoFoodPacks.current().length+SytoBrands.current().length+SytoBrands.usda().length)+" дополнительных позиций · USDA и Open Food Facts (ODbL). Проверяйте брендовые данные по упаковке.";
   }
 }
 async function loadArchiveForForm(form,manual){
-  if(!form||(SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready())||(!manual&&archiveAttempts.has(form)))return;
+  if(!form||(SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady())||(!manual&&archiveAttempts.has(form)))return;
   const button=form.querySelector('[data-action="load-archive"]');
   if(!button||button.disabled)return;
   archiveAttempts.add(form);
   button.disabled=true;button.textContent="Загружаем локальный каталог…";
   try{
-    await Promise.all([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load()]);
+    const results = await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadUsda()]);
     if(!form.isConnected)return;
     updateArchiveButton();
     if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
     if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
+    if(results.some(r=>r.status==="rejected"))throw Error("incomplete catalog");
   }catch{
     if(!form.isConnected)return;
     button.disabled=false;button.textContent="Расширенная библиотека продуктов";

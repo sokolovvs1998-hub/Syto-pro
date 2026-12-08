@@ -100,6 +100,93 @@
   })().catch(e=>{request=null;throw e;});
   return request;
  }
- function lookup(code){const key=root.SytoScan.canonical(code)?.padStart(14,"0");return key?byCode.get(key):undefined;}
- root.SytoBrands={parse,load,lookup,classify,sourceCategory,brandAliases,current:()=>rows,ready:()=>loaded};
+ const usdaSource = "USDA Branded · этикетка";
+ const usdaAliases = [[/\b(?:protein bar|protein powder|whey protein|sports drink)\b/i,"спортивное питание протеин"],
+  [/\b(?:pizza|lasagna|sandwich|soup|burrito)\b/i,"готовое блюдо"],
+  [/\b(?:burger|hamburger)\b/i,"бургер гамбургер"],[/\b(?:yogurt|yoghurt)\b/i,"йогурт"],
+  [/\b(?:milk|cheese)\b/i,"молочное"],[/\bcheese\b/i,"сыр"],[/\bchicken\b/i,"курица"],
+  [/\bchocolate\b/i,"шоколад"],[/\bfrozen\b/i,"замороженный"],[/\bpasta\b/i,"макароны паста"],
+  [/\b(?:oats|oatmeal)\b/i,"овсянка"],[/\b(?:bread|toast)\b/i,"хлеб"]];
+ const usdaCategories=new Set([...tagGroups.map(([category])=>category),"unclassified"]);
+ function parseUsda(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length>3000) throw Error("USDA branded pack");
+  let previous = "";
+  return rows.map(row => {
+   if (!Array.isArray(row) || row.length!==9) throw Error("USDA branded row");
+   const [key,code,fdc,name,brand,baseCategory,values,extras,market]=row;
+   if (typeof key!=="string" || key<=previous || root.SytoScan.canonical(code)?.padStart(14,"0")!==key ||
+     typeof fdc!=="string" || !/^\d+$/.test(fdc) || typeof name!=="string" || !name.trim() || name.length>120 ||
+     typeof brand!=="string" || !brand.trim() || brand.length>100 || typeof market!=="string" || market.length>100 ||
+     !usdaCategories.has(baseCategory) || !Array.isArray(values) || values.length!==5 ||
+     !values.slice(0,4).every(Number.isFinite) || !values.every((v,i)=>v===null||(Number.isFinite(v)&&v>=0&&v<=(i===0?1000:100))) ||
+     !root.SytoFoodDetail.validExtras(extras)) throw Error("USDA branded fields");
+   previous=key;
+   const [k,p,f,c,fib]=values;
+   const inferred=classify(name,brand);
+   const category23=baseCategory==="unclassified" || inferred==="sport" ? inferred : baseCategory;
+   const syn=[brandAliases(brand),code,...usdaAliases.filter(([pattern])=>pattern.test(name)).map(([,alias])=>alias)].join(" ");
+   return {id:"usda-branded-"+key,source:usdaSource,sourceId:fdc,barcode:code,name,brand,unit:"g",category23,syn,k,p,f,c,fib,extras};
+  });
+ }
+ let usdaRows=[], usdaRequest, usdaManifest;
+ const usdaByCode=new Map(), shardRequests=new Map();
+ async function brandManifest(){
+  usdaManifest??=(async()=>{
+   const response=await fetch("./catalog/usda-branded.json");
+   if(!response.ok)throw Error("USDA branded unavailable");
+   const {version,files,count}=await response.json();
+   if(version!==1||!Array.isArray(files)||!files.length||files.length>17||!Number.isInteger(count)||count<1||count>50000||
+     new Set(files.map(file=>file?.name)).size!==files.length||
+     !files.every((file,i)=>/^usda-branded-\d{2}\.bin$/.test(file?.name)&&/^\d{14}$/.test(file.first)&&
+       /^\d{14}$/.test(file.last)&&file.first<=file.last&&(!i||files[i-1].last<file.first)))throw Error("USDA branded manifest");
+   return {files,count};
+  })().catch(error=>{usdaManifest=null;throw error;});
+  return usdaManifest;
+ }
+ function brandShard(file){
+  if(!shardRequests.has(file.name)){
+   const request=(async()=>{
+    const res=await fetch("./catalog/"+file.name);
+    if(!res.ok||!res.body)throw Error("USDA branded shard unavailable");
+    const unpacked=new Response(res.body.pipeThrough(new DecompressionStream("gzip")));
+    const rows=parseUsda(await unpacked.json());
+    const key=product=>root.SytoScan.canonical(product.barcode).padStart(14,"0");
+    if(key(rows[0])!==file.first||key(rows.at(-1))!==file.last)throw Error("USDA branded shard bounds");
+    for(const row of rows)usdaByCode.set(key(row),row);
+    return rows;
+   })().catch(error=>{shardRequests.delete(file.name);throw error;});
+   shardRequests.set(file.name,request);
+  }
+  return shardRequests.get(file.name);
+ }
+ async function loadUsda(){
+  usdaRequest??=(async()=>{
+   const {files,count}=await brandManifest();
+   const products=[];
+   // Bound parallel allocations on mobile and preserve deterministic file order.
+   for(let i=0;i<files.length;i+=3){
+    const packs=await Promise.all(files.slice(i,i+3).map(brandShard));
+    for(const pack of packs)products.push(...pack);
+   }
+   if(usdaByCode.size!==count||products.length!==count)throw Error("USDA branded count");
+   usdaRows=products;
+   return usdaRows;
+  })().catch(error=>{usdaRequest=null;throw error;});
+  return usdaRequest;
+ }
+ async function lookupUsda(code){
+  const key=root.SytoScan.canonical(code)?.padStart(14,"0");
+  if(!key)return undefined;
+  if(usdaByCode.has(key))return usdaByCode.get(key);
+  const {files}=await brandManifest();
+  const file=files.find(part=>part.first<=key&&key<=part.last);
+  if(file)await brandShard(file);
+  return usdaByCode.get(key);
+ }
+ function lookup(code){
+  const key=root.SytoScan.canonical(code)?.padStart(14,"0");
+  return key ? byCode.get(key) || usdaByCode.get(key) : undefined;
+ }
+ root.SytoBrands={parse,parseUsda,load,loadUsda,lookup,lookupUsda,classify,sourceCategory,brandAliases,
+  current:()=>rows,usda:()=>usdaRows,ready:()=>loaded,usdaReady:()=>usdaRows.length>0,usdaSource};
 })(globalThis);
