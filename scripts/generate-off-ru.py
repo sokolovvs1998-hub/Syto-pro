@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 REVISION="268043bd839cfc5a8f8ca318ebbfb7596f196f8d"
-SOURCE="https://huggingface.co/datasets/openfoodfacts/product-database/resolve/"+REVISION+"/food.parquet"
+SOURCE_BASE="https://huggingface.co/datasets/openfoodfacts/product-database/resolve/"
 REGIONS={"en:russia","en:belarus","en:kazakhstan","en:kyrgyzstan","en:armenia","en:uzbekistan"}
 EXPANDED_REGIONS=REGIONS | {"en:azerbaijan","en:tajikistan","en:turkmenistan"}
 LIMIT=100000
@@ -55,7 +55,9 @@ def convert(p,expanded=False):
  market=sorted(countries & regions)
  return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market,sorted({t for t in categories if isinstance(t,str) and 0<len(t)<=200})[:100]],None
 
-def generate(output,local=None,expanded=False):
+def generate(output,local=None,expanded=False,revision=REVISION):
+ if not re.fullmatch(r"[0-9a-f]{40}",revision) or (revision!=REVISION and not expanded):
+  raise ValueError("A new snapshot requires append-only expansion and a pinned revision")
  import duckdb
  db=duckdb.connect()
  db.execute("SET threads=4")
@@ -63,7 +65,8 @@ def generate(output,local=None,expanded=False):
   db.execute("INSTALL httpfs"); db.execute("LOAD httpfs")
   db.execute("SET http_timeout=120000")
   db.execute("SET http_retries=5")
- src=str(local) if local else SOURCE
+ source=SOURCE_BASE+revision+"/food.parquet"
+ src=str(local) if local else source
  # Project only needed columns and filter before bringing rows into Python.
  query="""SELECT code, product_name, brands, categories_tags, countries_tags, lang,
   nutrition_data_per, product_quantity_unit, nutriments, obsolete, no_nutrition_data,
@@ -75,17 +78,20 @@ def generate(output,local=None,expanded=False):
  cursor=db.execute(query,[src,sorted(EXPANDED_REGIONS if expanded else REGIONS)]); keys=[x[0] for x in cursor.description]
  rows=[]; seen=set(); skipped=Counter(); scanned=0
  # Append-only expansion: keep old rows byte-for-byte and avoid overlap with shipped USDA shards.
- previous=json.loads(output.read_text(encoding="utf-8")) if output.exists() else None
+ previous_bytes=output.read_bytes() if output.exists() else None
+ previous=json.loads(previous_bytes) if previous_bytes else None
  if expanded:
-  if not previous or previous.get("revision")!=REVISION:raise ValueError("Expansion requires existing pinned pack")
+  if not previous or previous.get("version")!=1 or previous.get("source")!="Open Food Facts · ODbL" or not previous.get("foods"):raise ValueError("Expansion requires existing OFF pack")
   rows=list(previous["foods"]);seen={r[0] for r in rows}
   usda=set()
-  for part in sorted(output.parent.glob("usda-branded-*.bin")):
-   with gzip.open(part,"rt",encoding="utf-8") as fp:usda.update(r[0] for r in json.load(fp))
+  for manifest_path in sorted(output.parent.glob("usda-*.json")):
+   manifest=json.loads(manifest_path.read_bytes())
+   for file in manifest["files"]:
+    with gzip.open(output.parent/file["name"],"rt",encoding="utf-8") as fp:usda.update(r[0] for r in json.load(fp))
   if not usda:raise ValueError("Expansion requires existing USDA branded shards")
   if seen & usda:raise ValueError("Existing overlap")
  else:usda=set()
- while True:
+ while len(rows)<LIMIT:
   batch=cursor.fetchmany(2048)
   if not batch:break
   for record in batch:
@@ -96,22 +102,22 @@ def generate(output,local=None,expanded=False):
    if row[0] in seen:skipped["duplicate-gtin"]+=1;continue
    seen.add(row[0]);rows.append(row)
    if len(rows)>=LIMIT:break
-  if len(rows)>=LIMIT:break
  if len(rows)<1000:raise ValueError("Too few usable products: "+str(len(rows)))
- pack={"version":1,"source":"Open Food Facts · ODbL","revision":REVISION,"url":SOURCE,"license":"https://opendatacommons.org/licenses/odbl/1-0/","scanned":scanned,"skipped":dict(skipped),"foods":sorted(rows,key=lambda x:x[0])}
+ pack={"version":1,"source":"Open Food Facts · ODbL","revision":revision,"url":source,"license":"https://opendatacommons.org/licenses/odbl/1-0/","scanned":scanned,"skipped":dict(skipped),"foods":sorted(rows,key=lambda x:x[0])}
  # A taxonomy-only refresh of this pinned dataset must not silently change
  # previously imported GTINs, source values, units or product names.
- if previous:
-  if previous.get("revision")==REVISION and previous.get("foods"):
-   old={r[0]:r[:8] for r in previous["foods"]}
-   new={r[0]:r[:8] for r in pack["foods"]}
-   if expanded:
-    if any(new.get(key)!=value for key,value in old.items()):raise ValueError("Expansion changed existing products")
-    if len(new)<=len(old):raise ValueError("Expansion added no products")
-   elif old!=new:raise ValueError("Pinned taxonomy refresh changed existing products")
  if expanded:
+  old_rows={r[0]:r for r in previous["foods"]}
+  new_rows={r[0]:r for r in pack["foods"]}
+  if any(new_rows.get(key)!=value for key,value in old_rows.items()):raise ValueError("Expansion changed existing products")
+  if len(new_rows)<=len(old_rows):raise ValueError("Expansion added no products")
   pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows)}
+  pack["previous_pack"]={"revision":previous["revision"],"url":previous["url"],"sha256":hashlib.sha256(previous_bytes).hexdigest()}
+ elif previous and previous.get("revision")==revision and previous.get("foods"):
+  old={r[0]:r[:8] for r in previous["foods"]}
+  new={r[0]:r[:8] for r in pack["foods"]}
+  if old!=new:raise ValueError("Pinned taxonomy refresh changed existing products")
  output.write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
  print(json.dumps({"included":len(rows),"scanned":scanned,"skipped":dict(skipped),"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"bytes":output.stat().st_size}))
 if __name__=="__main__":
- p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");a=p.parse_args();generate(a.output,a.parquet,a.expand_regional)
+ p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");p.add_argument("--revision",default=REVISION);a=p.parse_args();generate(a.output,a.parquet,a.expand_regional,a.revision)

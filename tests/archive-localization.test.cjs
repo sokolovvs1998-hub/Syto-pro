@@ -10,7 +10,7 @@ test("localized archive names match existing source descriptors and do not dupli
  const byCode=new Map(data.foods.map(row=>[row[0],row[1]]));
  const primary=new Set(SytoCatalog.products.map(p=>p.sourceId));
  const entries=SytoArchive.localizedEntries();
- assert.equal(entries.length,55);
+ assert.equal(entries.length,73);
  assert.equal(new Set(entries.map(x=>x.code)).size,entries.length);
  for(const {code,source,name} of entries){
   assert.equal(byCode.get(code),source,code);

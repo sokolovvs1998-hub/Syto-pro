@@ -308,6 +308,17 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await click(page,"close");
       await page.locator('#nav [data-page="food"]').click();
       await page.getByText(/^Заготовки рецептов · \d+$/).click();
+      const starterSearch=page.locator("#recipeStarterSearch");
+      await starterSearch.fill("свежая выпечка");
+      await page.getByText("Подходящих заготовок нет.").waitFor();
+      await starterSearch.fill("рис перец");
+      await page.getByRole("button",{name:/Перец, фаршированный говядиной и рисом/}).click();
+      await page.locator("#recipeForm").waitFor();
+      assert.equal(await page.locator("#recipeRows input[type=number]").count(),5);
+      assert.match(await page.locator("#recipeRows").innerText(),/Перец сладкий красный сырой/);
+      assert.equal(await page.locator("#recipeForm [name=cooked]").inputValue(),"");
+      await click(page,"close");
+      await starterSearch.clear();
       await page.getByText(/^Завтрак · \d+$/).click();
       await page.getByRole("button",{name:"Овсянка с бананом и миндалём",exact:true}).click();
       assert.equal(await page.locator("#recipeRows input[type=number]").count(),3);

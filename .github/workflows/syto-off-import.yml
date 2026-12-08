@@ -1,7 +1,7 @@
 name: SYTO Russia and CIS regional bulk expansion
 on:
   push:
-    branches: [develop/regional-expansion]
+    branches: [develop/massive-library-expansion]
     paths:
       - 'scripts/generate-off-ru.py'
       - '.github/workflows/syto-off-import.yml'
@@ -10,9 +10,11 @@ permissions:
   contents: write
 jobs:
   import-off:
-    if: github.ref == 'refs/heads/develop/regional-expansion'
+    if: github.ref == 'refs/heads/develop/massive-library-expansion'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      OFF_REVISION: a4ccac3722863287c6240acf99d0c51ad24d8855
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,19 +26,17 @@ jobs:
       - run: pip install duckdb==1.4.3
       - run: python3 tests/off_generator_test.py
       - name: Download pinned bulk dataset locally
-        env:
-          OFF_REVISION: 268043bd839cfc5a8f8ca318ebbfb7596f196f8d
         run: |
           df -h "$RUNNER_TEMP"
           curl --fail --location --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 3600 --output "$RUNNER_TEMP/off-food.parquet" "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/${OFF_REVISION}/food.parquet"
           ls -lh "$RUNNER_TEMP/off-food.parquet"
       - name: Extract regional products from local pinned dataset
-        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional
+        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional --revision "$OFF_REVISION"
       - name: Remove bulk source after extraction
         if: always()
         run: rm -f "$RUNNER_TEMP/off-food.parquet"
-      - run: node --test tests/brand-pack.test.cjs tests/athlete-evolution.test.cjs tests/exercise-reference.test.cjs
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
@@ -51,4 +51,4 @@ jobs:
           git add -- preview/catalog/off-ru.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Data: append validated Russia and CIS labels (ODbL)"
-          git push origin HEAD:refs/heads/develop/regional-expansion
+          git push origin HEAD:refs/heads/develop/massive-library-expansion
