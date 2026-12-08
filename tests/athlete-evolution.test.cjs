@@ -146,3 +146,35 @@ test("personal targets and light weeks preserve original templates and history",
  assert.equal(A.progression(history,{asOf:"2026-12-08",...A.repRange(row)}).status,"load");
  assert.equal(A.progression(history,{asOf:"2026-12-08"}).status,"hold");
 });
+
+test("muscle analytics separates direct sets, secondary involvement, timed work and comparable periods",()=>{
+ const row=(key,sets)=>({...A.exerciseRow(C.exercises.find(e=>e.id===key)),sets});
+ const set=(reps,load=0,kind="work",done=true,extra={})=>({...A.blankSet(),reps,load,kind,done,...extra});
+ const sport=[
+  {date:"2026-12-02",exercises:[row("bench-press",[set(10,60,"work",true,{rir:1}),set(8,60,"work",true,{rir:3}),set(5,20,"warmup"),set(10,60,"work",false)])]},
+  {date:"2026-12-02",exercises:[row("plank",[set(30)])]},
+  {date:"2026-12-05",exercises:[row("bench-press",[set(10,50,"light")]),row("push-up",[set(12)]),row("assisted-pull-up",[set(8,30)])]},
+  {date:"2026-11-29",exercises:[row("bench-press",[set(10,55)])]},
+  {date:"2026-12-09",exercises:[row("bench-press",[set(12,100)])]},
+  {date:"2026-11-20",exercises:[row("bench-press",[set(10,100)])]}
+ ];
+ const before=JSON.stringify(sport);
+ const report=A.muscleAnalytics(sport,{end:"2026-12-08",days:7,recovery:[{date:"2026-12-02",sleep:7,readiness:3},{date:"2026-12-09",sleep:4}]});
+ assert.equal(report.start,"2026-12-02");assert.equal(report.priorStart,"2026-11-25");assert.equal(report.priorEnd,"2026-12-01");
+ assert.equal(report.totals.sets,5);assert.equal(report.totals.light,1);assert.equal(report.totals.timedSets,1);assert.equal(report.totals.seconds,30);
+ assert.equal(report.totals.tonnage,1580);assert.equal(report.totals.weightedSets,3);
+ assert.equal(report.totals.frequency,2);assert.equal(report.sessions,3);assert.equal(report.skipped,1);
+ assert.equal(report.totals.effortSets,2);assert.equal(report.totals.hardSets,1);
+ assert.equal(report.previous.sets,1);assert.equal(report.previous.tonnage,550);
+ const chest=report.groups.find(g=>g.name==="Грудь"),triceps=report.groups.find(g=>g.name==="Трицепс");
+ assert.equal(chest.sets,4);assert.equal(chest.frequency,2);assert.equal(triceps.sets,0);assert.equal(triceps.secondary,4);assert.equal(triceps.secondaryFrequency,2);
+ assert.equal(report.timeline.length,7);assert.equal(report.timeline[0].sleep,7);assert.equal(report.timeline[1].sleep,null);
+ assert.equal(report.timeline.reduce((n,t)=>n+t.sets,0),report.totals.sets);
+ assert.equal(JSON.stringify(sport),before);
+ assert.equal(A.muscleAnalytics(sport,{end:"2026-02-30",days:7}),null);
+ assert.equal(A.muscleAnalytics(sport,{end:"2026-12-08",days:3}),null);
+ assert.equal(A.muscleAnalytics([],{end:"2026-12-08",days:28}).timeline.length,28);
+ const legacy={date:"2026-12-05",exercises:[{...row("bench-press",[set(10,60)]),muscle:"Неизвестное название"}]};
+ const old=A.muscleAnalytics([legacy],{end:"2026-12-08"});
+ assert.equal(old.groups[0].name,"Не классифицировано");assert.equal(old.totals.unknown,1);assert.equal(old.groups.length,1);
+});
