@@ -54,3 +54,32 @@ test("specialized equipment, new muscle groups and load modes are distinct",()=>
  assert.equal(C.exercises.find(e=>e.id==="wall-slide").type,"functional");
  assert.equal(C.exercises.find(e=>e.id==="sled-push").loadMode,"implement");
 });
+
+test("all six starter programs instantiate independent editable templates and valid calendars",()=>{
+ const presets=A.programPresets();
+ assert.equal(presets.length,6);
+ assert.equal(new Set(presets.map(p=>p.id)).size,6);
+ const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d));
+ const shiftDate=(d,n)=>{const date=new Date(d+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+n);return date.toISOString().slice(0,10)};
+ let counter=0;const makeId=()=>"preset-test-"+(++counter);
+ const state={};
+ for(const preset of presets){
+  const plan=A.instantiatePreset(preset.id,{start:"2026-12-14",weeks:preset.weeks,makeId,shiftDate});
+  assert.equal(plan.schedule.length,preset.weeks*7);
+  assert.equal(plan.schedule.filter(s=>s.template).length,preset.days.filter(x=>x!==null).length*preset.weeks);
+  assert.equal(plan.schedule[0].date,"2026-12-14");
+  assert.ok(plan.templates.every(t=>t.exercises.every(e=>A.validRow(e)&&e.sets.every(s=>s.load===0&&!s.done&&s.rir===null))));
+  assert.ok(plan.program.days.every(id=>id===null||plan.templates.some(t=>t.id===id)));
+  assert.equal(A.addPreset(state,plan,validDate),true);
+  assert.ok(A.validState(state,validDate));
+  const before=JSON.stringify(state);
+  assert.equal(A.addPreset(state,plan,validDate),false);
+  assert.equal(JSON.stringify(state),before);
+ }
+ assert.equal(state.athlete.programs.length,6);
+ const copy=A.presetPreview(presets[0].id);
+ copy.sessions[0].rows[0][1]=99;
+ assert.notEqual(A.presetPreview(copy.id).sessions[0].rows[0][1],99);
+ assert.equal(A.instantiatePreset("missing",{start:"2026-12-14",weeks:4,makeId,shiftDate}),null);
+ assert.equal(A.instantiatePreset(presets[0].id,{start:"2026-12-14",weeks:53,makeId,shiftDate}),null);
+});
