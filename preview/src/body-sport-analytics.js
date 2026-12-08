@@ -13,6 +13,40 @@
     const first=valid[0],last=valid.at(-1);
     return {count:valid.length,first:first?{date:first.date,value:first.values[key]}:null,last:last?{date:last.date,value:last.values[key]}:null,delta:valid.length>=2?last.values[key]-first.values[key]:null};
   }
+  // Daily measurements remain untouched. Median windows use actual dated records
+  // only; fat and lean mass require same-day weight and fat percentage.
+  function bodyTrend(rows,{end,days=28,target=null}={}){
+    const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
+    if(!validDate(end)||!Number.isInteger(days)||days<1||days>366)return null;
+    const offset=(d,k)=>new Date(Date.parse(d+"T00:00:00Z")+k*86400000).toISOString().slice(0,10);
+    const start=offset(end,1-days),priorStart=offset(start,-days),priorEnd=offset(start,-1);
+    const fields={weight:[15,500],fat:[3,70],waist:[10,300],hips:[10,300],chest:[10,300],arm:[10,300]};
+    const map=new Map();
+    for(const row of rows||[]){
+      if(!validDate(row?.date)||row.date>end||row.date<offset(priorStart,-6))continue;
+      const values=Object.fromEntries(Object.entries(fields).map(([k,[lo,hi]])=>[k,n(row.values?.[k],lo,hi)?row.values[k]:null]));
+      Object.assign(values,composition(values.weight,values.fat));
+      map.set(row.date,{date:row.date,values});
+    }
+    const list=[...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+    const median=values=>{const v=[...values].sort((a,b)=>a-b),i=Math.floor(v.length/2);return v.length%2?v[i]:(v[i-1]+v[i])/2;};
+    const summarize=(lo,hi,key)=>{
+      const data=list.filter(r=>r.date>=lo&&r.date<=hi&&Number.isFinite(r.values[key]));
+      return {count:data.length,median:data.length>=3?median(data.map(r=>r.values[key])):null,last:data.length?{date:data.at(-1).date,value:data.at(-1).values[key]}:null};
+    };
+    const metrics=Object.fromEntries([...Object.keys(fields),"fatMass","leanMass"].map(key=>{
+      const current=summarize(start,end,key),previous=summarize(priorStart,priorEnd,key);
+      return [key,{current,previous,delta:current.median!==null&&previous.median!==null?current.median-previous.median:null,measured:change(list.filter(r=>r.date>=start&&r.date<=end),key)}];
+    }));
+    const timeline=Array.from({length:days},(_,i)=>{
+      const date=offset(start,i),window=summarize(offset(date,-6),date,"weight");
+      return {date,weight:map.get(date)?.values.weight??null,median:window.median,count:window.count};
+    });
+    const latest=timeline.at(-1),targetWeight=n(target,25,400)?target:null;
+    const baseline=summarize(offset(end,-13),offset(end,-7),"weight");
+    const goalGap=targetWeight!==null&&latest.median!==null?latest.median-targetWeight:null;
+    return {start,end,days,priorStart,priorEnd,metrics,timeline,weekly:{current:{count:latest.count,median:latest.median},previous:baseline,delta:latest.median!==null&&baseline.median!==null?latest.median-baseline.median:null},target:{weight:targetWeight,gap:goalGap}};
+  }
   function training(sessions){
     const muscles=new Map(),exercises=new Map(),disciplines=new Map();
     const out={workSets:0,implementVolume:0,addedVolume:0,repSets:0,timedSets:0,classified:0,legacy:0,rpeSessions:0,rpeLoad:0,hasImplement:false,hasAdded:false,hasSets:false};
@@ -54,5 +88,5 @@
       exercises:[...exercises.values()].filter(e=>e.sets>0).map(e=>({...e,days:e.days.size,volume:e.hasVolume?e.volume:null})).sort((a,b)=>b.sets-a.sets||a.name.localeCompare(b.name)),
       disciplines:[...disciplines.values()].map(d=>({...d,distance:d.distanceCount?d.distance:null,pace:d.distanceCount?d.distanceMinutes/d.distance:null,ice:d.iceCount?d.ice:null})).sort((a,b)=>b.minutes-a.minutes)};
   }
-  root.SytoBodySport={composition,change,training};
+  root.SytoBodySport={composition,change,training,bodyTrend};
 })(globalThis);
