@@ -68,7 +68,7 @@ document.addEventListener("submit", async (event) => {
       state.profile.name = name;
     })
   ) {
-    page = "settings";
+    page = "profile";
     done("Профиль сохранён");
   }
 });

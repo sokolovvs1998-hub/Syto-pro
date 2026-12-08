@@ -371,7 +371,7 @@ function cartTotals() {
   const energy=invalid?"Проверьте количество":!cart.length?"Нет продуктов":t.k===null?"Калорийность неполная":num(t.k)+" ккал";
   $("#cartDate").textContent=dateLabel(cartDay)+(cartPlan?" · План питания":" · Дневник питания");
   $("#cartOverview").textContent=cart.length?"Выбрано: "+cart.length+" · "+energy:"Продукты пока не выбраны";
-  $("#cartReview").disabled=!cart.length;$("#uxReviewSave").disabled=!cart.length;
+  $("#cartReview").disabled=!cart.length&&!editedMeal;$("#uxReviewSave").disabled=!cart.length&&!editedMeal;
   const emptyNew=!cart.length&&!editedMeal;
   const footer=$("#batchForm .meal-save");
   footer.dataset.empty=String(emptyNew);
@@ -839,7 +839,7 @@ document.addEventListener("click",event=>{
   }
   if(action==="cart-search"){ $("#uxSearchPane").hidden=false;$("#uxCartPane").hidden=true;$("#uxReviewSave").hidden=false;$("#uxCommitSave").hidden=true;$("#sheetbody").scrollTop=0;$("#foodSearch").focus({preventScroll:true}); }
   if(action==="cart-review"){
-    if(!cart.length)return;$("#uxSearchPane").hidden=true;$("#uxCartPane").hidden=false;$("#uxReviewSave").hidden=true;$("#uxCommitSave").hidden=false;$("#cartHeading").focus({preventScroll:true});$("#sheetbody").scrollTop=0;
+    if(!cart.length&&!editedMeal)return;$("#uxSearchPane").hidden=true;$("#uxCartPane").hidden=false;$("#uxReviewSave").hidden=true;$("#uxCommitSave").hidden=false;$("#cartHeading").focus({preventScroll:true});$("#sheetbody").scrollTop=0;
   }
 });
 

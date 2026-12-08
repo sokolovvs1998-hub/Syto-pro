@@ -255,6 +255,7 @@ let storageProblem = "",
   db,
   revision = 0,
   busy = false;
+let uxSection = null, uxSectionOwner = null;
 let page = "home",
   day = today(),
   timer;
@@ -291,6 +292,7 @@ async function start() {
       "Не удалось открыть дневник. Можно восстановить данные из резервной копии в настройках.";
   }
   render();
+  if(!storageProblem&&!S.person.goal){try{if(!localStorage.getItem("syto-ux-profile-offered")){localStorage.setItem("syto-ux-profile-offered","1");profileStep(1);}}catch{}}
 }
 async function replaceData(next, keepPrevious) {
   if (!db || busy) return false;
@@ -464,20 +466,18 @@ function foodPage() {
       <button class="btn secondary" data-signature-target="food-journal">Записи</button>
       <button class="btn secondary" data-action="open-planner">План питания</button>
       <button class="btn secondary" data-signature-target="food-recipes">Рецепты</button>
-      <button class="btn secondary" data-signature-target="food-nutrients">Нутриенты</button>
+      <button class="btn secondary" data-signature-target="food-nutrients">Нутриенты</button><button class="btn secondary" data-signature-target="food-products">Мои продукты</button>
     </nav>` +
     resumeDraftPanel() +
-    summary() +
-    `<section class="card evo-section" id="food-journal" tabindex="-1"><h2>Дневник питания</h2><div class="evo-food-actions">
+    `<div class="ux-food-section" id="food-journal" tabindex="-1">`+summary()+
+    `<section class="card evo-section"><h2>Дневник питания</h2><div class="evo-food-actions">
       <button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button>
       <button class="btn secondary" data-action="ocr-open">Этикетка</button><button class="btn plain" data-action="copy-day">Скопировать рацион</button>
     </div></section>` +
-    meals() +
-    `<div class="evo-section" id="food-nutrients" tabindex="-1">${nutritionDetails(day)}${trainingPlan23()}${completion22()}</div>` +
-    suppPanel() +
-    sportsPlanPanel() +
+    meals() + `</div>` +
+    `<div class="evo-section" id="food-nutrients" tabindex="-1">${nutritionDetails(day)}${trainingPlan23()}${completion22()}${suppPanel()}${sportsPlanPanel()}</div>` +
     recipesPanel() +
-    `<section class="card"><div class="row between wrap"><h2>Мои продукты</h2><button class="btn secondary" data-action="newproduct">Свой продукт</button></div>${
+    `<section class="card" id="food-products" tabindex="-1"><div class="row between wrap"><h2>Мои продукты</h2><button class="btn secondary" data-action="newproduct">Свой продукт</button></div>${
       S.custom.some((x) => x.source !== "Мой рецепт")
         ? S.custom
             .filter((x) => x.source !== "Мой рецепт")
@@ -508,8 +508,8 @@ function settings() {
     `<label>${l}<input name="${k}" type="number" min="${min}" max="${max}" step="${step}" value="${p[k] ?? ""}"></label>`;
   return (
     heading(
-      "Мой профиль",
-      "Цели, оформление, здоровье и хранение данных.",
+      page==="profile"?"Мой профиль":"Настройки",
+      page==="profile"?"Личные данные, цели и расчёты.":"Оформление, источники и хранение данных.",
     ) +
     signatureSettingsIndex() +
     `<section class="card signature-section" id="settings-profile" tabindex="-1"><h2>Карточка человека</h2><form id="personForm"><label>Имя<input name="name" maxlength="80" value="${esc(S.profile.name)}"></label><label>Пол для расчёта<select name="sex">${options({ m: ["Мужской"], f: ["Женский"] }, p.sex)}</select></label><div class="grid">${field("age", "Возраст, лет", 13, 100)}${field("height", "Рост, см", 100, 250)}${field("weight", "Вес, кг", 25, 400, 0.1)}</div><label>Цель<select name="goal">${options(E.G, p.goal)}</select></label><label>Бытовая активность (без тренировок)<select name="pal">${options(E.PAL, p.pal)}</select></label><details><summary>Тренировки, замеры и предпочтения</summary><div class="grid">${field("targetWeight", "Желаемый вес, кг", 25, 400, 0.1)}${field("bodyFat", "Доля жира, %", 3, 70, 0.1)}${field("steps", "Обычное число шагов за день", 0, 100000)}${field("sessionMinutes", "Обычная длительность занятия, мин", 5, 720)}${field("trainFreq", "Тренировок в неделю", 0, 14)}</div><label>Опыт тренировок<select name="experience">${options({ new: ["Начинаю"], regular: ["Тренируюсь регулярно"], advanced: ["Опытный спортсмен"] }, p.experience)}</select></label><label>Рацион<select name="preference">${options({ any: ["Без ограничений"], vegetarian: ["Вегетарианский"], vegan: ["Растительный"] }, p.preference)}</select></label><label>Виды спорта<input name="sports" maxlength="200" value="${esc(p.sports)}"></label><label>Предпочтения<input name="prefs" maxlength="200" value="${esc(p.prefs)}"></label><label>Аллергии и ограничения питания<input name="allergies" maxlength="200" value="${esc(p.allergies)}"></label></details><label class="row"><input style="width:auto" type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Особые состояния / ограничения: отключить автоматические ориентиры</label><p class="notice">Автоматические оценки только для здоровых взрослых 19–78 лет. При беременности, кормлении, медицинских ограничениях или восстановлении включите режим наблюдения.</p><button class="btn full">Сохранить профиль</button></form></section><div class="signature-section" id="settings-energy" tabindex="-1"><section class="card"><h2>Расчёт энергии</h2>${calc ? `<div class="grid"><div><p class="muted">Обмен в покое</p><div class="big">${num(calc.bmr)}</div></div><div><p class="muted">Расход без спорта</p><div class="big">${num(calc.base)}</div></div></div><p class="notice">Расчёт Миффлина — Сан Жеора и выбранный уровень бытовой активности. Шаги отдельно не прибавляются. Тренировки считаются отдельно.${p.steps ? ` Обычная активность — ${num(p.steps)} шагов в день.` : ""}</p>${calc.target !== null ? `<p>Стартовый ориентир: <b>${num(calc.target)} ккал</b> без тренировок.</p>${macro ? `<p>Б ${macro.p} · Ж ${macro.f} · У ${macro.c} г; клетчатка ${macro.fib} г.</p><p class="muted">Справочный ориентир общей воды — ${num(macro.totalWater / 1000, 1)} л в сутки вместе с пищей и напитками. Цель для питьевой воды задаётся отдельно.</p><p class="notice">Стартовая оценка: белок ${macro.rate} г/кг расчётной массы ${macro.ref} кг, жиры ${macro.fatShare * 100}% калорий, остальное — углеводы. Это не индивидуальное медицинское назначение.</p>` : ""}<button class="btn secondary full" data-action="applyestimate">Применить с ${dateLabel(effectiveDate())}</button>` : "<p>Калорийная цель не назначается.</p>"}` : '<p class="notice">Заполните профиль или используйте режим наблюдения.</p>'}</section>${observedEnergyPanel()}${adaptationPanel()}${recommendationHistoryPanel()}</div><section class="card signature-section" id="settings-targets" tabindex="-1"><h2>Ручные ориентиры</h2><form id="profileForm"><input type="hidden" name="name" value="${esc(S.profile.name)}"><p class="notice">Ноль — нет цели. Дата начала — ${dateLabel(effectiveDate())}.</p><div class="grid">${[
@@ -572,8 +572,10 @@ function render() {
         sport: sportPage,
         progress: progress22,
         settings,
+        profile:settings,
       }[page] || home
     )();
+  applyUXSection();
 }
 let sheetTrigger, sheetTriggerKey;
 function openSheet(title, html) {
@@ -760,11 +762,13 @@ document.addEventListener("click", async (ev) => {
     i = b.dataset.id;
   switch (a) {
     case "nav":
+      uxSection=null;uxSectionOwner=null;
       page = b.dataset.page;
       render();
       window.scrollTo(0, 0);
       break;
     case "settings":
+      uxSection=null;uxSectionOwner=null;
       page = "settings";
       render();
       window.scrollTo(0, 0);

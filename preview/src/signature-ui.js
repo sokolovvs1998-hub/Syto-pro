@@ -17,8 +17,7 @@ document.addEventListener("click",event=>{
   if(!button)return;
   const target=document.getElementById(button.dataset.signatureTarget);
   if(!target)return;
-  target.focus({preventScroll:true});
-  target.scrollIntoView({block:"start",behavior:"auto"});
+  uxSection=target.id;uxSectionOwner=page;render();window.scrollTo(0,0);document.getElementById(uxSection)?.focus({preventScroll:true});
 });
 document.addEventListener("change",event=>{
   const field=event.target;
@@ -52,7 +51,8 @@ function signatureSettingsIndex(){
     ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
     ["settings-backup","Резервные копии","Сохранение и перенос"]
   ];
-  return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="signature-action-grid">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+  const visible=sections.filter(([id])=>page==="profile"?["settings-profile","settings-energy","settings-targets"].includes(id):!["settings-profile","settings-energy","settings-targets"].includes(id));
+  return '<section class="card signature-index"><h2>'+(page==="profile"?"Личная карточка":"Настройки приложения")+'</h2><nav aria-label="Разделы" class="signature-action-grid">'+visible.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
 }
 
 
@@ -62,3 +62,26 @@ function syncSignatureTheme(){
 }
 const signatureThemeMedia=matchMedia("(prefers-color-scheme: dark)");
 signatureThemeMedia.addEventListener?.("change",syncSignatureTheme);
+
+function applyUXSection(){
+ const main=$("#main");if(!main)return;
+ if(uxSectionOwner!==page){uxSection=null;uxSectionOwner=null;}
+ const menu=main.querySelector(".signature-index,.evo-section-nav");
+ if(!menu||!["food","progress","profile","settings"].includes(page))return;
+ const buttons=[...menu.querySelectorAll("[data-signature-target]")];
+ const ids=new Set(buttons.map(b=>b.dataset.signatureTarget));
+ const all=[...main.children].filter(el=>/^(food-|progress-|settings-)/.test(el.id));
+ if(!ids.has(uxSection))uxSection=null;
+ if(page==="food"&&!uxSection)uxSection="food-journal";
+ if(page==="profile"&&!uxSection)uxSection="settings-profile";
+ if(uxSection)uxSectionOwner=page;
+ for(const el of all)el.hidden=el.id!==uxSection;
+ for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.signatureTarget===uxSection));
+ // Profile is separate from application settings; only the requested page is visible.
+ if(uxSection&&page!=="food"&&page!=="profile"){
+   menu.hidden=true;
+   const back=document.createElement("button");back.className="btn plain ux-section-back";back.type="button";back.textContent=page==="profile"?"← Личная карточка":"← Все разделы";
+   back.onclick=()=>{uxSection=null;uxSectionOwner=page; if(page==="profile"){page="home";} render();window.scrollTo(0,0);};
+   main.insertBefore(back,menu);
+ }
+}
