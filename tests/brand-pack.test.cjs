@@ -107,3 +107,16 @@ test("released USDA branded shards are valid, globally unique and disjoint from 
  const index=SytoSearch.index(products,p=>p.category23);
  assert.equal(SytoSearch.search(index,candidate.barcode)[0].id,candidate.id);
 });
+
+test("regional markets are retained and similarly matching local labels rank first",()=>{
+ const body="460701000001";let code;
+ for(let i=0;i<10;i++)if(SytoScan.validBarcode(body+i))code=body+i;
+ const fixture={...pack,foods:[[code.padStart(14,"0"),code,"Йогурт натуральный","", "g",[80,4,2,11,null],{},["en:kazakhstan"],["en:yogurts"]]]};
+ const [local]=SytoBrands.parse(fixture);
+ assert.deepEqual(local.market,["en:kazakhstan"]);
+ assert.equal(local.brand,"");
+ const international={...local,id:"foreign",source:SytoBrands.usdaSource,market:["United States"],barcode:undefined};
+ assert.equal(SytoSearch.search(SytoSearch.index([international,local],p=>p.category23),"йогурт")[0].id,local.id);
+ assert.equal(SytoSearch.search(SytoSearch.index([international,local],p=>p.category23),code)[0].id,local.id);
+ assert.throws(()=>SytoBrands.parse({...fixture,foods:[fixture.foods[0].map((v,i)=>i===7?[]:v)]}));
+});
