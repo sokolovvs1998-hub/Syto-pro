@@ -318,7 +318,7 @@ function foodPicker(m, f, editing = false, plan = null) {
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><label>Источник<select id="uxFoodSource"><option value="all">Все продукты</option><option value="regional">Россия и СНГ</option><option value="branded">Товары с брендом</option><option value="reference">Справочные продукты</option></select></label></details><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><p class="muted ux-catalog-state" role="status" data-catalog-state></p><details class="ux-food-more"><summary>Другие способы добавления</summary><button type="button" class="btn plain full" data-action="ocr-open">Сканировать этикетку</button></details></div><div id="uxCartPane" hidden><button type="button" class="btn plain full" data-action="cart-search">← К поиску продуктов</button><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details></div><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="button" data-action="cart-review" id="uxReviewSave">Проверить порции</button><button class="btn full" type="submit" id="uxCommitSave" hidden>${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><label>Источник<select id="uxFoodSource"><option value="local-default">Россия, СНГ и справочник</option><option value="regional">Региональный каталог</option><option value="branded">Региональные бренды</option><option value="reference">Справочные продукты</option><option value="international">Международный архив</option></select></label></details><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><p class="muted ux-catalog-state" role="status" data-catalog-state></p><details class="ux-food-more"><summary>Другие способы добавления</summary><button type="button" class="btn plain full" data-action="ocr-open">Сканировать этикетку</button></details></div><div id="uxCartPane" hidden><button type="button" class="btn plain full" data-action="cart-search">← К поиску продуктов</button><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details></div><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="button" data-action="cart-review" id="uxReviewSave">Проверить порции</button><button class="btn full" type="submit" id="uxCommitSave" hidden>${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
   filterFood("");
   renderCart();
@@ -331,7 +331,7 @@ function filterFood(q) {
     category: foodCategory23,
     mode: foodMode,
     limit: 40,
-    sourceFilter:$("#uxFoodSource")?.value||"all",
+    sourceFilter:$("#uxFoodSource")?.value||"local-default",
   });
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
   for(const [action,mode] of Object.entries(modes)){
@@ -339,7 +339,7 @@ function filterFood(q) {
     b?.setAttribute("aria-pressed",String(foodMode===mode));
   }
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Показано продуктов: ")+a.length:"Нет совпадений";
-  $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all"&&($("#uxFoodSource")?.value||"all")==="all";
+  $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all"&&($("#uxFoodSource")?.value||"local-default")==="local-default";
   updateArchiveButton();
   $("#foodList").innerHTML =
     a
@@ -406,7 +406,7 @@ function recipeForm(r, copying = false) {
 function recipeSearch(q) {
   const root = $("#recipeResults");
   if (!root) return;
-  const matches=findFoods(q,{exclude:recipeId,limit:40}).filter(x=>x.source!=="Мой рецепт").slice(0,25);
+  const matches=findFoods(q,{exclude:recipeId,limit:40,sourceFilter:"local-default"}).filter(x=>x.source!=="Мой рецепт").slice(0,25);
   updateArchiveButton();
   root.innerHTML =
     matches
@@ -835,11 +835,9 @@ async function loadArchiveForForm(form,manual){
     if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
     if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
   };
-  const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadUsda()]);
+  const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load()]);
   refresh();
-  const extra=await Promise.allSettled([SytoBrands.loadUsdaExtra()]);
-  refresh();
-  if(status&&form.isConnected)status.textContent=[...primary,...extra].some(r=>r.status==="rejected")?"Часть каталога недоступна. Доступные продукты показаны в поиске.":"";
+  if(status&&form.isConnected)status.textContent=primary.some(r=>r.status==="rejected")?"Часть каталога недоступна. Доступные продукты показаны в поиске.":"";
 }
 
 document.addEventListener("click",event=>{
@@ -854,7 +852,7 @@ document.addEventListener("click",event=>{
     foodMode="all";
     if(action==="resetfoodfilter"){
       foodCategory23="all";
-      $("#foodCategory23").value="all";if($("#uxFoodSource"))$("#uxFoodSource").value="all";
+      $("#foodCategory23").value="all";if($("#uxFoodSource"))$("#uxFoodSource").value="local-default";
       $("#foodSearch").value="";
     }
     filterFood($("#foodSearch").value);
@@ -907,4 +905,4 @@ function recipeStillCurrent(){
   return !recipeId||Plan.sameSlot(recipeOriginal,(S.recipes||[]).find(r=>r.id===recipeId));
 }
 
-document.addEventListener("change",event=>{if(event.target.id==="uxFoodSource")filterFood($("#foodSearch").value);});
+document.addEventListener("change",async event=>{if(event.target.id!=="uxFoodSource")return;const form=event.target.form;filterFood($("#foodSearch").value);if(event.target.value!=="international")return;const status=form.querySelector("[data-catalog-state]");if(status)status.textContent="Подключаем международный архив…";const results=await Promise.allSettled([SytoBrands.loadUsda(),SytoBrands.loadUsdaExtra()]);if(!form.isConnected)return;filterFood(form.querySelector("#foodSearch").value);if(status)status.textContent=results.some(r=>r.status==="rejected")?"Часть международного архива недоступна.":"";});

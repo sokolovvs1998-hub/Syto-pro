@@ -1,7 +1,7 @@
-name: SYTO regional bulk recovery
+name: SYTO Russian and CIS market refresh
 on:
   push:
-    branches: [develop/regional-bulk-recovery]
+    branches: [develop/ru-market-catalog]
     paths:
       - 'scripts/generate-off-ru.py'
       - '.github/workflows/syto-off-import.yml'
@@ -10,11 +10,11 @@ permissions:
   contents: write
 jobs:
   import-off:
-    if: github.ref == 'refs/heads/develop/regional-bulk-recovery'
+    if: github.ref == 'refs/heads/develop/ru-market-catalog'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      OFF_REVISION: a4ccac3722863287c6240acf99d0c51ad24d8855
+      OFF_REVISION: ad4fac0b6fe881a333e5984388f4bbfb08fa4efa
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,4 +60,4 @@ jobs:
           git add -- preview/catalog/off-ru.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Data: append validated Russia and CIS labels (ODbL)"
-          git push origin HEAD:refs/heads/develop/regional-bulk-recovery
+          git push origin HEAD:refs/heads/develop/ru-market-catalog

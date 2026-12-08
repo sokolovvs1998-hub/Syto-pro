@@ -111,6 +111,9 @@
       )
         continue;
       const sourceFilter=options.sourceFilter||"all";
+      const foreignBrand=/^USDA Branded/.test(product.source||"");
+      if(sourceFilter==="international"&&!foreignBrand)continue;
+      if(["local-default","branded"].includes(sourceFilter)&&foreignBrand)continue;
       if(sourceFilter==="regional"&&product.source!=="Open Food Facts · ODbL")continue;
       if(sourceFilter==="branded"&&!product.brand)continue;
       if(sourceFilter==="reference"&&(product.brand||product.barcode))continue;
