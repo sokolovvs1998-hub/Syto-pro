@@ -1,13 +1,14 @@
 """Build a separate ODbL offline catalog from a pinned official OFF Parquet export.
 This is a bulk export, not mass API scraping. No user data or network runtime.
 """
-import argparse, json, math, re, hashlib
+import argparse, json, math, re, hashlib, gzip
 from collections import Counter
 from pathlib import Path
 
 REVISION="268043bd839cfc5a8f8ca318ebbfb7596f196f8d"
 SOURCE="https://huggingface.co/datasets/openfoodfacts/product-database/resolve/"+REVISION+"/food.parquet"
 REGIONS={"en:russia","en:belarus","en:kazakhstan","en:kyrgyzstan","en:armenia","en:uzbekistan"}
+EXPANDED_REGIONS=REGIONS | {"en:azerbaijan","en:tajikistan","en:turkmenistan"}
 LIMIT=100000
 def gtin(code):
  if not isinstance(code,str) or not re.fullmatch(r"(?:\d{8}|\d{12,14})",code) or set(code)=={"0"}: return None
@@ -16,18 +17,22 @@ def gtin(code):
  if code.zfill(13).startswith(("02","20","21","22","23","24","25","26","27","28","29")): return None
  return code.zfill(14)
 
-def convert(p):
+def convert(p,expanded=False):
  code=gtin(p.get("code"))
  if not code:return None,"barcode"
  if p.get("obsolete") or p.get("no_nutrition_data") or p.get("data_quality_errors_tags"):return None,"source-quality"
  countries=set(p.get("countries_tags") or [])
- if not (countries & REGIONS or p.get("lang")=="ru"):return None,"region"
+ regions=EXPANDED_REGIONS if expanded else REGIONS
+ if not (countries & regions or p.get("lang")=="ru"):return None,"region"
  names={x.get("lang"):x.get("text") for x in p.get("product_name") or [] if isinstance(x,dict) and isinstance(x.get("text"),str) and x["text"].strip()}
  name=names.get("ru") or names.get("main") or names.get(p.get("lang")) or names.get("en")
  if not name or len(name.strip())>105:return None,"name"
  name=name.strip()
  brand=(p.get("brands") or "").strip()[:100]
- if not brand:return None,"brand"
+ if not brand:
+  if not expanded or not (countries & regions) or not re.search(r"[А-Яа-яЁёA-Za-z]",name) or len(name)<4 or name.casefold() in {"product","продукт","еда","food","unknown","неизвестно"}:return None,"brand"
+  # Unknown brand is not a fabricated manufacturer. Require an actual product name and category.
+  if not any(isinstance(t,str) and t.startswith("en:") for t in p.get("categories_tags") or []):return None,"brand"
  # Only as-sold per-100 data with explicit basis; never convert grams to ml.
  basis=p.get("nutrition_data_per")
  volume=str(p.get("product_quantity_unit") or "").lower() in {"ml","cl","dl","l","fl oz"}
@@ -46,11 +51,11 @@ def convert(p):
  fiber=value("fiber",100); sodium=value("sodium",100)
  extras={"sugar":sugar,"saturated":saturated,"salt":value("salt",100),"sodium":None if sodium is None else sodium*1000}
  extras={k:v for k,v in extras.items() if v is not None}
- display=name if brand.casefold() in name.casefold() or len(name)+len(brand)+3>120 else name+" · "+brand
- market=sorted(countries & REGIONS)
+ display=name if not brand or brand.casefold() in name.casefold() or len(name)+len(brand)+3>120 else name+" · "+brand
+ market=sorted(countries & regions)
  return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market,sorted({t for t in categories if isinstance(t,str) and 0<len(t)<=200})[:100]],None
 
-def generate(output,local=None):
+def generate(output,local=None,expanded=False):
  import duckdb
  db=duckdb.connect()
  db.execute("SET threads=4")
@@ -64,18 +69,30 @@ def generate(output,local=None):
   nutrition_data_per, product_quantity_unit, nutriments, obsolete, no_nutrition_data,
   data_quality_errors_tags, last_modified_t, popularity_key
   FROM read_parquet(?)
-  WHERE (list_has_any(countries_tags, ['en:russia','en:belarus','en:kazakhstan','en:kyrgyzstan','en:armenia','en:uzbekistan']) OR lang='ru')
+  WHERE (list_has_any(countries_tags, ?) OR lang='ru')
   ORDER BY (CASE WHEN list_contains(countries_tags,'en:russia') THEN 1 ELSE 0 END) DESC,
   coalesce(popularity_key,0) DESC, coalesce(last_modified_t,0) DESC, code"""
- cursor=db.execute(query,[src]); keys=[x[0] for x in cursor.description]
+ cursor=db.execute(query,[src,sorted(EXPANDED_REGIONS if expanded else REGIONS)]); keys=[x[0] for x in cursor.description]
  rows=[]; seen=set(); skipped=Counter(); scanned=0
+ # Append-only expansion: keep old rows byte-for-byte and avoid overlap with shipped USDA shards.
+ previous=json.loads(output.read_text(encoding="utf-8")) if output.exists() else None
+ if expanded:
+  if not previous or previous.get("revision")!=REVISION:raise ValueError("Expansion requires existing pinned pack")
+  rows=list(previous["foods"]);seen={r[0] for r in rows}
+  usda=set()
+  for part in sorted(output.parent.glob("usda-branded-*.bin")):
+   with gzip.open(part,"rt",encoding="utf-8") as fp:usda.update(r[0] for r in json.load(fp))
+  if not usda:raise ValueError("Expansion requires existing USDA branded shards")
+  if seen & usda:raise ValueError("Existing overlap")
+ else:usda=set()
  while True:
   batch=cursor.fetchmany(2048)
   if not batch:break
   for record in batch:
    scanned+=1
-   row,reason=convert(dict(zip(keys,record)))
+   row,reason=convert(dict(zip(keys,record)),expanded)
    if row is None:skipped[reason]+=1;continue
+   if row[0] in usda:skipped["usda-overlap"]+=1;continue
    if row[0] in seen:skipped["duplicate-gtin"]+=1;continue
    seen.add(row[0]);rows.append(row)
    if len(rows)>=LIMIT:break
@@ -84,13 +101,17 @@ def generate(output,local=None):
  pack={"version":1,"source":"Open Food Facts · ODbL","revision":REVISION,"url":SOURCE,"license":"https://opendatacommons.org/licenses/odbl/1-0/","scanned":scanned,"skipped":dict(skipped),"foods":sorted(rows,key=lambda x:x[0])}
  # A taxonomy-only refresh of this pinned dataset must not silently change
  # previously imported GTINs, source values, units or product names.
- if output.exists():
-  previous=json.loads(output.read_text(encoding="utf-8"))
+ if previous:
   if previous.get("revision")==REVISION and previous.get("foods"):
    old={r[0]:r[:8] for r in previous["foods"]}
    new={r[0]:r[:8] for r in pack["foods"]}
-   if old!=new:raise ValueError("Pinned taxonomy refresh changed existing products")
+   if expanded:
+    if any(new.get(key)!=value for key,value in old.items()):raise ValueError("Expansion changed existing products")
+    if len(new)<=len(old):raise ValueError("Expansion added no products")
+   elif old!=new:raise ValueError("Pinned taxonomy refresh changed existing products")
+ if expanded:
+  pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows)}
  output.write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
  print(json.dumps({"included":len(rows),"scanned":scanned,"skipped":dict(skipped),"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"bytes":output.stat().st_size}))
 if __name__=="__main__":
- p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);a=p.parse_args();generate(a.output,a.parquet)
+ p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");a=p.parse_args();generate(a.output,a.parquet,a.expand_regional)
