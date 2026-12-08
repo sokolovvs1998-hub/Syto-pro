@@ -120,3 +120,28 @@ test("regional markets are retained and similarly matching local labels rank fir
  assert.equal(SytoSearch.search(SytoSearch.index([international,local],p=>p.category23),code)[0].id,local.id);
  assert.throws(()=>SytoBrands.parse({...fixture,foods:[fixture.foods[0].map((v,i)=>i===7?[]:v)]}));
 });
+
+test("international extension adds distinct GTINs without rewriting base labels", () => {
+ const {gunzipSync}=require("node:zlib");
+ const base=require("../preview/catalog/usda-branded.json");
+ const extra=require("../preview/catalog/usda-expansion.json");
+ const keys=new Set(pack.foods.map(row=>row[0]));
+ let expansionCount=0;
+ const already=new Set();
+ for(const manifest of [base,extra]){
+   for(const {name,first,last} of manifest.files){
+     const rows=JSON.parse(gunzipSync(fs.readFileSync(require.resolve("../preview/catalog/"+name))));
+     assert.equal(rows[0][0],first);
+     assert.equal(rows.at(-1)[0],last);
+     for(const row of rows){
+       assert.ok(!keys.has(row[0]),row[0]);
+       assert.ok(!already.has(row[2]),row[2]);
+       keys.add(row[0]);already.add(row[2]);
+     }
+     if(manifest===extra)expansionCount+=SytoBrands.parseUsda(rows,6000).length;
+   }
+ }
+ assert.equal(expansionCount,95000);
+ assert.equal(expansionCount,extra.count);
+ assert.equal(keys.size,pack.foods.length+base.count+extra.count);
+});

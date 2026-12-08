@@ -108,8 +108,8 @@
   [/\bchocolate\b/i,"шоколад"],[/\bfrozen\b/i,"замороженный"],[/\bpasta\b/i,"макароны паста"],
   [/\b(?:oats|oatmeal)\b/i,"овсянка"],[/\b(?:bread|toast)\b/i,"хлеб"]];
  const usdaCategories=new Set([...tagGroups.map(([category])=>category),"unclassified"]);
- function parseUsda(rows) {
-  if (!Array.isArray(rows) || !rows.length || rows.length>3000) throw Error("USDA branded pack");
+ function parseUsda(rows, limit=3000) {
+  if (!Array.isArray(rows) || !rows.length || rows.length>limit) throw Error("USDA branded pack");
   let previous = "";
   return rows.map(row => {
    if (!Array.isArray(row) || row.length!==9) throw Error("USDA branded row");
@@ -128,65 +128,73 @@
    return {id:"usda-branded-"+key,source:usdaSource,sourceId:fdc,barcode:code,name,brand,market:[market],unit:"g",category23,syn,k,p,f,c,fib,extras};
   });
  }
- let usdaRows=[], usdaRequest, usdaManifest;
- const usdaByCode=new Map(), shardRequests=new Map();
- async function brandManifest(){
-  usdaManifest??=(async()=>{
-   const response=await fetch("./catalog/usda-branded.json");
+ let usdaRows=[], extraRows=[], usdaRequest, extraRequest;
+ const usdaByCode=new Map(), shardRequests=new Map(), manifests=new Map();
+ const usdaPacks = {
+  base:{prefix:"usda-branded",pattern:/^usda-branded-\d{2}\.bin$/,files:17,rows:50000,part:3000},
+  extra:{prefix:"usda-expansion",pattern:/^usda-expansion-\d{2}\.bin$/,files:20,rows:120000,part:6000},
+ };
+ async function brandManifest(pack){
+  if(!manifests.has(pack.prefix))manifests.set(pack.prefix,(async()=>{
+   const response=await fetch("./catalog/"+pack.prefix+".json");
    if(!response.ok)throw Error("USDA branded unavailable");
    const {version,files,count}=await response.json();
-   if(version!==1||!Array.isArray(files)||!files.length||files.length>17||!Number.isInteger(count)||count<1||count>50000||
+   if(version!==1||!Array.isArray(files)||!files.length||files.length>pack.files||!Number.isInteger(count)||count<1||count>pack.rows||
      new Set(files.map(file=>file?.name)).size!==files.length||
-     !files.every((file,i)=>/^usda-branded-\d{2}\.bin$/.test(file?.name)&&/^\d{14}$/.test(file.first)&&
+     !files.every((file,i)=>pack.pattern.test(file?.name)&&/^\d{14}$/.test(file.first)&&
        /^\d{14}$/.test(file.last)&&file.first<=file.last&&(!i||files[i-1].last<file.first)))throw Error("USDA branded manifest");
    return {files,count};
-  })().catch(error=>{usdaManifest=null;throw error;});
-  return usdaManifest;
+  })().catch(error=>{manifests.delete(pack.prefix);throw error;}));
+  return manifests.get(pack.prefix);
  }
- function brandShard(file){
+ function brandShard(file,pack){
   if(!shardRequests.has(file.name)){
    const request=(async()=>{
     const res=await fetch("./catalog/"+file.name);
     if(!res.ok||!res.body)throw Error("USDA branded shard unavailable");
     const unpacked=new Response(res.body.pipeThrough(new DecompressionStream("gzip")));
-    const rows=parseUsda(await unpacked.json());
+    const rows=parseUsda(await unpacked.json(),pack.part);
     const key=product=>root.SytoScan.canonical(product.barcode).padStart(14,"0");
     if(key(rows[0])!==file.first||key(rows.at(-1))!==file.last)throw Error("USDA branded shard bounds");
-    for(const row of rows)usdaByCode.set(key(row),row);
+    for(const row of rows)if(!usdaByCode.has(key(row)))usdaByCode.set(key(row),row);
     return rows;
    })().catch(error=>{shardRequests.delete(file.name);throw error;});
    shardRequests.set(file.name,request);
   }
   return shardRequests.get(file.name);
  }
+ async function readUsdaPack(pack){
+  const {files,count}=await brandManifest(pack), products=[];
+  for(let i=0;i<files.length;i+=3){
+   const shards=await Promise.all(files.slice(i,i+3).map(file=>brandShard(file,pack)));
+   for(const shard of shards)products.push(...shard);
+  }
+  if(products.length!==count)throw Error("USDA branded count");
+  return products;
+ }
  async function loadUsda(){
-  usdaRequest??=(async()=>{
-   const {files,count}=await brandManifest();
-   const products=[];
-   // Bound parallel allocations on mobile and preserve deterministic file order.
-   for(let i=0;i<files.length;i+=3){
-    const packs=await Promise.all(files.slice(i,i+3).map(brandShard));
-    for(const pack of packs)products.push(...pack);
-   }
-   if(usdaByCode.size!==count||products.length!==count)throw Error("USDA branded count");
-   usdaRows=products;
-   return usdaRows;
-  })().catch(error=>{usdaRequest=null;throw error;});
+  usdaRequest??=readUsdaPack(usdaPacks.base).then(rows=>usdaRows=rows).catch(error=>{usdaRequest=null;throw error;});
   return usdaRequest;
+ }
+ async function loadUsdaExtra(){
+  extraRequest??=readUsdaPack(usdaPacks.extra).then(rows=>extraRows=rows).catch(error=>{extraRequest=null;throw error;});
+  return extraRequest;
  }
  async function lookupUsda(code){
   const key=root.SytoScan.canonical(code)?.padStart(14,"0");
   if(!key)return undefined;
-  if(usdaByCode.has(key))return usdaByCode.get(key);
-  const {files}=await brandManifest();
-  const file=files.find(part=>part.first<=key&&key<=part.last);
-  if(file)await brandShard(file);
+  for(const pack of Object.values(usdaPacks)){
+   if(usdaByCode.has(key))return usdaByCode.get(key);
+   const {files}=await brandManifest(pack);
+   const file=files.find(part=>part.first<=key&&key<=part.last);
+   if(file)await brandShard(file,pack);
+  }
   return usdaByCode.get(key);
  }
  function lookup(code){
   const key=root.SytoScan.canonical(code)?.padStart(14,"0");
   return key ? byCode.get(key) || usdaByCode.get(key) : undefined;
  }
- root.SytoBrands={parse,parseUsda,load,loadUsda,lookup,lookupUsda,classify,sourceCategory,brandAliases,
-  current:()=>rows,usda:()=>usdaRows,ready:()=>loaded,usdaReady:()=>usdaRows.length>0,usdaSource};
+ root.SytoBrands={parse,parseUsda,load,loadUsda,loadUsdaExtra,lookup,lookupUsda,classify,sourceCategory,brandAliases,
+  current:()=>rows,usda:()=>usdaRows,extra:()=>extraRows,ready:()=>loaded,usdaReady:()=>usdaRows.length>0,usdaSource};
 })(globalThis);
