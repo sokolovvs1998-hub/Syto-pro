@@ -17,4 +17,13 @@ class TestOFF(unittest.TestCase):
   f=self.fixture();f["categories_tags"]=["en:yogurts","en:dairies","en:yogurts",None,"x"*201]
   row,reason=off.convert(f);self.assertIsNone(reason)
   self.assertEqual(row[8],["en:dairies","en:yogurts"])
+ def test_regional_expansion(self):
+  f=self.fixture();f["countries_tags"]=["en:azerbaijan"];f["lang"]="az"
+  self.assertEqual(off.convert(f)[1],"region")
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[7],["en:azerbaijan"])
+  f["brands"]="";f["categories_tags"]=["en:yogurts"]
+  row,reason=off.convert(f,True);self.assertIsNone(reason);self.assertEqual(row[3],"");self.assertEqual(row[2],"Йогурт")
+  f["categories_tags"]=[];self.assertEqual(off.convert(f,True)[1],"brand")
+  f["categories_tags"]=["en:yogurts"];f["countries_tags"]=[];f["lang"]="ru";self.assertEqual(off.convert(f,True)[1],"brand")
+  f["countries_tags"]=["en:russia"];f["product_name"]=[{"lang":"ru","text":"продукт"}];self.assertEqual(off.convert(f,True)[1],"brand")
 if __name__=="__main__":unittest.main()
