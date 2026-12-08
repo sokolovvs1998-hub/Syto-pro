@@ -67,6 +67,27 @@
       typeof s.done === "boolean"
     );
   }
+  const validRepRange=r=>r&&Number.isInteger(r.min)&&Number.isInteger(r.max)&&r.min>=1&&r.max>=r.min&&r.max<=100;
+  const validCycle=c=>c&&Array.isArray(c.lightWeeks)&&c.lightWeeks.length<=52&&new Set(c.lightWeeks).size===c.lightWeeks.length&&c.lightWeeks.every(w=>Number.isInteger(w)&&w>=1&&w<=52)&&[50,60,70,80].includes(c.volume);
+  function cycleWeek(program,date){
+    const days=(Date.parse(date+"T00:00:00Z")-Date.parse(program.start+"T00:00:00Z"))/86400000;
+    return Number.isInteger(days)&&days>=0&&days<program.weeks*7?Math.floor(days/7)+1:null;
+  }
+  function plannedRows(rows,slot,program){
+    const copy=rows.map(rowFromLegacy);
+    const week=slot?.cycleWeek??(program&&slot?cycleWeek(program,slot.date):null);
+    if(!program||!validCycle(program.cycle)||!program.cycle.lightWeeks.includes(week))return {rows:copy,light:false,week};
+    for(const row of copy){
+      const work=row.sets.filter(s=>s.kind==="work");
+      const count=work.length?Math.max(1,Math.floor(work.length*program.cycle.volume/100)):0;
+      let used=0;
+      row.sets=row.sets.filter(s=>s.kind==="warmup"||(s.kind==="work"&&used++<count))
+        .map(s=>({...s,done:false,kind:s.kind==="work"?"light":s.kind,rir:null,rpe:null}));
+      if(!row.sets.length)row.sets=[{...blankSet(),kind:"light",reps:row.unit==="seconds"?20:8}];
+    }
+    return {rows:copy,light:true,week};
+  }
+  function repRange(row){return row.unit==="reps"&&validRepRange(row.repRange)?{...row.repRange}:{min:8,max:12};}
   function validRow(e, draft = false) {
     return (
       e &&
@@ -75,6 +96,7 @@
       typeof e.muscle === "string" &&
       e.muscle.length <= 80 &&
       ["seconds", "reps"].includes(e.unit) &&
+      (e.repRange===undefined||(e.unit==="reps"&&validRepRange(e.repRange))) &&
       Object.hasOwn(loadModes, e.mode) &&
       ["", "A", "B", "C", "D"].includes(e.group) &&
       arrays(e.sets, 100, (s) => validSet(s, draft)) &&
@@ -141,6 +163,7 @@
           Object.hasOwn(planKinds, p.kind) &&
           Number.isInteger(p.weeks) &&
           n(p.weeks, 1, 52) &&
+          (p.cycle===undefined||(validCycle(p.cycle)&&p.cycle.lightWeeks.every(w=>w<=p.weeks))) &&
           validDate(p.start) &&
           Array.isArray(p.days) &&
           p.days.length === 7 &&
@@ -156,6 +179,7 @@
           text(s.program) &&
           validDate(s.date) &&
           (s.template === null || text(s.template)) &&
+          (s.cycleWeek===undefined||(Number.isInteger(s.cycleWeek)&&n(s.cycleWeek,1,52))) &&
           (s.time === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time)),
       ) &&
       distinct(a.schedule) &&
@@ -248,11 +272,12 @@
     const p=programPresets.find(x=>x.id===key);
     return p?structuredClone(p):null;
   }
-  function instantiatePreset(key,{start,weeks,makeId,shiftDate}){
+  function instantiatePreset(key,{start,weeks,makeId,shiftDate,cycle}){
     const p=presetPreview(key);
     if(!p||typeof makeId!=="function"||typeof shiftDate!=="function"||
        typeof start!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(start)||
        !Number.isInteger(weeks)||weeks<1||weeks>52)return null;
+    if(cycle!==undefined&&(!validCycle(cycle)||cycle.lightWeeks.some(w=>w>weeks)))return null;
     const catalog=new Map(root.SytoExercises.exercises.map(e=>[e.id,e]));
     const templates=p.sessions.map(t=>({
       id:makeId(),name:t.name,exercises:t.rows.map(([key,count,reps,rest])=>{
@@ -260,11 +285,12 @@
         if(!e)throw Error("Unknown preset exercise: "+key);
         const row=exerciseRow(e);
         row.sets=Array.from({length:count},()=>({...blankSet(),reps,rest}));
+        if(e.unit==="reps")row.repRange={min:reps,max:Math.min(100,reps+2)};
         return row;
       })
     }));
-    const program={id:makeId(),name:p.name,kind:p.kind,start,weeks,days:p.days.map(i=>i===null?null:templates[i].id)};
-    const schedule=Array.from({length:weeks*7},(_,offset)=>({id:makeId(),date:shiftDate(start,offset),program:program.id,template:program.days[offset%7],time:""}));
+    const program={id:makeId(),name:p.name,kind:p.kind,start,weeks,days:p.days.map(i=>i===null?null:templates[i].id),...(cycle?{cycle:structuredClone(cycle)}:{})};
+    const schedule=Array.from({length:weeks*7},(_,offset)=>({id:makeId(),date:shiftDate(start,offset),program:program.id,template:program.days[offset%7],time:"",cycleWeek:Math.floor(offset/7)+1}));
     return {program,templates,schedule};
   }
   function addPreset(data,plan,validDate){
@@ -506,6 +532,11 @@
     completed,
     history,
     progression,
+    validRepRange,
+    repRange,
+    validCycle,
+    cycleWeek,
+    plannedRows,
     stats,
   };
 })(globalThis);
