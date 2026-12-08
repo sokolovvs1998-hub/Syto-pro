@@ -64,3 +64,13 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 .adaptive-context:focus-within {scroll-margin-top:5rem;}
 @media(max-width:365px){.adaptive-context button{font-size:.72rem}.evo-macros>div{padding:.4rem}.evo-energy-reading strong{font-size:2.35rem;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;scroll-behavior:auto!important;transition-duration:.01ms!important;}}
+
+.tabs .adaptive-fab {flex:0 0 54px;width:54px;height:54px;max-width:54px;min-height:54px;align-self:center;place-items:center;padding:0;border-radius:50%;background:var(--primary);color:var(--on-primary);box-shadow:0 3px 12px #0002;}
+.tabs .adaptive-fab .ico {width:26px;height:26px;}
+.adaptive-detail {font-size:.85rem;color:var(--evo-metric-muted);margin:.75rem 0;}
+.evo-food-result {padding-block:.7rem;}
+.evo-food-result .foodchoice {min-height:48px;text-align:left;}
+.evo-food-result .foodchoice b {overflow-wrap:anywhere;}
+.evo-food-result .foodchoice .muted {line-height:1.5;}
+.athlete-set-done .iconbtn[aria-pressed="true"] {background:var(--adaptive-green);color:var(--card);}
+:root[data-theme="dark"] .athlete-set-done .iconbtn[aria-pressed="true"] {color:#0F1B20;}
