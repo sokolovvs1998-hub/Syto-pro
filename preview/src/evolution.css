@@ -91,3 +91,22 @@
 @media (min-width: 720px) {
   .evo-day-layout { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); }
 }
+.evo-section-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: 0 .85rem; }
+.evo-section-nav .btn { flex: 1 1 auto; }
+.evo-section { scroll-margin-block-start: 5rem; }
+.evo-food-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+.evo-food-actions .btn { min-width: 0; white-space: normal; }
+.evo-meal-repeat {
+  display: grid; grid-template-columns: minmax(0,1fr) 1rem; text-align: left;
+  gap: .2rem .65rem; width: 100%; padding: .6rem .8rem; min-height: 44px;
+  margin-block: .45rem; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--soft); color: var(--ink); font: inherit; font-weight: 650;
+}
+.evo-meal-repeat small { grid-column: 1; grid-row: 2; color: var(--muted); font-weight: 450; }
+.evo-meal-repeat .ico { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 1rem; }
+.evo-meal-repeat[hidden] { display: none; }
+.evo-food-result .foodchoice { overflow-wrap: anywhere; }
+.evo-food-result details { margin: .15rem 0 0 .45rem; font-size: .82rem; }
+.evo-food-result summary { min-height: 32px; align-content: center; }
+.evo-food-result details p { margin: .2rem .45rem .45rem 0; }
+#mealVisualReference img { display: block; max-width: 100%; max-height: 16rem; object-fit: contain; margin-top: .5rem; border-radius: var(--radius-control); }

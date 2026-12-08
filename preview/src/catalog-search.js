@@ -21,6 +21,17 @@
     return rule ? [...new Set([token, ...aliases[rule].split(" ")])] : [token];
   };
 
+  function oneEdit(a, b) {
+    if (a.length < 4 || a.length > 32 || Math.abs(a.length - b.length) > 1 || a === b) return false;
+    let i = 0;
+    while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+    if (a.length === b.length) {
+      return a.slice(i + 1) === b.slice(i + 1)
+        || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    }
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+
   function index(products, category) {
     const byId = new Map();
     const rows = [];
@@ -33,13 +44,14 @@
         name,
         extra: C.normalize(product.syn),
         tokens: name.split(" "),
+        fuzzyTokens: [...new Set((name + " " + C.normalize(product.syn)).split(" "))],
         category: category(product),
       });
     }
     return { byId, rows };
   }
 
-  function search(catalog, input, options = {}) {
+  function ranked(catalog, input, options, allowTypo = false) {
     const q = C.normalize(input).slice(0, 120);
     const tokens = q ? q.split(" ") : [];
     const expanded = tokens.map(variants);
@@ -66,7 +78,8 @@
       )
         continue;
       let score = 0,
-        matched = true;
+        matched = true,
+        typoUsed = false;
       for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i],
           words = expanded[i];
@@ -77,12 +90,16 @@
           words.some((word) => name.includes(word) || extra.includes(word))
         )
           score += 7;
-        else {
+        else if (allowTypo && !typoUsed && /^[a-zа-я]+$/i.test(token) &&
+          row.fuzzyTokens.some((candidate) => oneEdit(token, candidate))) {
+          typoUsed = true;
+          score -= 18;
+        } else {
           matched = false;
           break;
         }
       }
-      if (!matched) continue;
+      if (!matched || (allowTypo && !typoUsed)) continue;
       if (q) {
         if (name === q) score += 160;
         else if (name.startsWith(q)) score += 50;
@@ -131,6 +148,18 @@
     return result;
   }
 
+  function searchDetailed(catalog, input, options = {}) {
+    const exact = ranked(catalog, input, options);
+    if (exact.length || !/[a-zа-я]{4}/i.test(C.normalize(input)))
+      return { items: exact, approximate: false };
+    const nearby = ranked(catalog, input, options, true);
+    return { items: nearby, approximate: nearby.length > 0 };
+  }
+
+  function search(catalog, input, options) {
+    return searchDetailed(catalog, input, options).items;
+  }
+
   // Editing or importing an old entry must not make it the latest meal.
   // Sort a bounded copy by calendar date, with stable array order for ties.
   function recentEntries(entries, asOf, limit=100){
@@ -140,5 +169,5 @@
     rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
     return recent;
   }
-  root.SytoSearch = { index, search, recentEntries };
+  root.SytoSearch = { index, search, searchDetailed, recentEntries };
 })(globalThis);

@@ -459,20 +459,25 @@ function meals() {
 }
 function foodPage() {
   return (
-    heading("Питание", "Продукты, порции и дневник") +
-    datebar() +
-    `<div class="row wrap nutrition-shortcuts"><button class="btn secondary" data-action="open-planner">План питания</button><button class="btn secondary" data-action="copy-day">Скопировать рацион</button></div>` +
+    `<div class="evo-day-heading"><h1>Питание</h1>${datebar()}</div>` +
+    `<nav class="evo-section-nav" aria-label="Разделы питания">
+      <button class="btn secondary" data-signature-target="food-journal">Записи</button>
+      <button class="btn secondary" data-action="open-planner">План питания</button>
+      <button class="btn secondary" data-signature-target="food-recipes">Рецепты</button>
+      <button class="btn secondary" data-signature-target="food-nutrients">Нутриенты</button>
+    </nav>` +
     resumeDraftPanel() +
     summary() +
-    nutritionDetails(day) +
-    trainingPlan23() +
-    completion22() +
-    `<section class="grid"><button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="newproduct">Свой продукт</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button><button class="btn secondary" data-action="ocr-open">Этикетка</button></section>` +
+    `<section class="card evo-section" id="food-journal" tabindex="-1"><h2>Дневник питания</h2><div class="evo-food-actions">
+      <button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button>
+      <button class="btn secondary" data-action="ocr-open">Этикетка</button><button class="btn plain" data-action="copy-day">Скопировать рацион</button>
+    </div></section>` +
     meals() +
+    `<div class="evo-section" id="food-nutrients" tabindex="-1">${nutritionDetails(day)}${trainingPlan23()}${completion22()}</div>` +
     suppPanel() +
     sportsPlanPanel() +
     recipesPanel() +
-    `<section class="card"><h2>Мои продукты</h2>${
+    `<section class="card"><div class="row between wrap"><h2>Мои продукты</h2><button class="btn secondary" data-action="newproduct">Свой продукт</button></div>${
       S.custom.some((x) => x.source !== "Мой рецепт")
         ? S.custom
             .filter((x) => x.source !== "Мой рецепт")
@@ -712,13 +717,7 @@ document.addEventListener("click", (event) => {
   const previous =
     action === "copy-meal"
       ? form.elements.copyFrom.value
-      : S.food.reduce(
-          (last, x) =>
-            x.meal === selected && x.date < cartDay && x.date > last
-              ? x.date
-              : last,
-          "",
-        );
+      : recentMealDates().get(selected);
   const items = dayFood(previous).filter((x) => x.meal === selected);
   if (!items.length) {
     notify("На выбранную дату нет записей для этого приёма пищи.");
