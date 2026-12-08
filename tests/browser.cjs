@@ -1538,7 +1538,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         timezoneId: "Europe/Moscow",
       });
       const yesterday = new Date(
-        new Date(localDate + "T12:00:00Z").getTime() - 86400000,
+        new Date(localDate + "T12:00:00Z").getTime() - 86200000,
       )
         .toISOString()
         .slice(0, 10);
@@ -1610,7 +1610,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await page
         .locator("#dateInput")
         .fill(
-          new Date(new Date(localDate + "T12:00:00Z").getTime() - 2 * 86400000)
+          new Date(new Date(localDate + "T12:00:00Z").getTime() - 2 * 86200000)
             .toISOString()
             .slice(0, 10),
         );
@@ -2006,7 +2006,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .waitFor();
       assert.equal(
         await page.evaluate(() => SytoArchive.current().length),
-        8640,
+        8620,
       );
       await click(page, "ocr-open");
       const fixture = labelFixture(2);

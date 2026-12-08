@@ -269,14 +269,14 @@ require("../preview/src/catalog-search.js");
 test("verified catalogue IDs, nutrients and household measures", () => {
   const catalogue = SytoCatalog.products;
   const food = SytoFoodDetail;
-  assert.equal(catalogue.length, 150);
+  assert.equal(catalogue.length, 170);
   assert.equal(new Set(catalogue.map((x) => x.id)).size, catalogue.length);
   assert.ok(
     catalogue.every(
       (x) => food.validExtras(x.extras) && food.validMeasures(x.portions),
     ),
   );
-  assert.equal(catalogue.filter((x) => x.portions.length).length, 86);
+  assert.equal(catalogue.filter((x) => x.portions.length).length, 96);
   assert.equal(
     catalogue.find((x) => x.id === "sr28-20009").extras.sugar,
     undefined,
@@ -501,8 +501,14 @@ test("real expanded catalogue and capacity benchmarks at 10k, 50k and 100k", (t)
       fs.readFileSync(require.resolve("../preview/catalog/sr28.json.gz")),
     ),
   );
-  assert.equal(source.foods.length, 8640);
-  assert.equal(new Set(source.foods.map((row) => row[0])).size, 8640);
+  assert.equal(source.foods.length, 8620);
+  assert.equal(new Set(source.foods.map((row) => row[0])).size, 8620);
+  const allIds = new Set(source.foods.map(row => row[0]));
+  for (const product of SytoCatalog.products) {
+    assert.equal(allIds.has(product.sourceId), false, product.sourceId);
+    allIds.add(product.sourceId);
+  }
+  assert.equal(allIds.size, 8790);
   for (const amount of [10000, 50000, 100000]) {
     const products = Array.from({ length: amount }, (_, i) => {
       const [code, name] = source.foods[i % source.foods.length];
