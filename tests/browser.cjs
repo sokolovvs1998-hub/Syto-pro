@@ -283,6 +283,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await page.getByRole("button",{name:"Записать еду",exact:true}).click();
       await page.locator("#foodSearch").fill(barcode);
       await page.locator('[data-action="cartadd"][data-id="usda-branded-'+id+'"]').click();
+      assert.equal(await page.evaluate(()=>SytoBrands.usdaReady()||SytoBrands.extra().length>0),false);
       await formSubmit(page,"batchForm");await stable(page);
       assert.deepEqual(await page.evaluate(()=>[S.food[0].product.sourceId,S.food[0].product.name]),[fdc,name]);
       assert.deepEqual(errors,[]);
@@ -395,7 +396,8 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       assert.equal(await page.locator("#cartRows input[type=number]").inputValue(), "135");
       assert.equal(await page.evaluate(() => S.food.length), 1);
       await page.locator("#foodSearch").fill("авоокадо");
-      await page.waitForFunction(()=>SytoBrands.usdaReady());
+      await page.waitForFunction(()=>SytoBrands.ready()&&SytoFoodPacks.ready()&&SytoArchive.current().length);
+      assert.equal(await page.evaluate(()=>SytoBrands.usdaReady()||SytoBrands.extra().length>0),false);
       await page.getByText(/^Возможные совпадения:/).waitFor();
       const firstResult=page.locator("#foodList details").first();
       await firstResult.locator("summary").click();
@@ -2309,7 +2311,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .click();
       await click(page, "load-archive");
       await page
-        .getByText("Расширенный каталог подключён", { exact: true })
+        .getByText("Основной каталог подключён", { exact: true })
         .waitFor();
       assert.equal(
         await page.evaluate(() => SytoArchive.current().length),
