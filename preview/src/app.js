@@ -1292,6 +1292,11 @@ document.addEventListener("submit", async (ev) => {
   const f = ev.target;
   if (!["batchForm", "personForm", "suppForm"].includes(f.id)) return;
   ev.preventDefault();
+  // Enter in search must never commit an unreviewed meal.
+  if(f.id==="batchForm" && !f.querySelector("#uxSearchPane").hidden){
+    setMealReview(true);
+    return;
+  }
   if (!f.reportValidity()) return;
   const d = Object.fromEntries(new FormData(f)),
     n = (k) => (d[k] === "" || d[k] === undefined ? null : Number(d[k]));
