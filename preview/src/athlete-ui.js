@@ -93,6 +93,7 @@ function athleteTime(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
+let highlightedSet=null;
 function refreshLiveClock() {
   const el = $("#athlete-clock");
   if (!el || !$("#sheet").open || !liveWorkout) return;
@@ -114,12 +115,13 @@ function refreshLiveClock() {
   $("#athlete-progress").textContent="Подходы: "+p.done+" / "+p.total;
   const meter=$("#athlete-progress-meter");
   meter.max=Math.max(1,p.total);meter.value=p.done;
-  const rows=$("#athlete-rows");
-  rows?.querySelectorAll(".athlete-set").forEach(el=>{
-    const active=!!p.next&&Number(el.dataset.setIndex)===p.next.j&&Number(el.closest("[data-ex-index]").dataset.exIndex)===p.next.i;
-    el.classList.toggle("everyday-next-set",active);
-    if(active)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current");
-  });
+  const active=p.next?$('#athlete-rows [data-ex-index="'+p.next.i+'"] [data-set-index="'+p.next.j+'"]'):null;
+  if(active!==highlightedSet){
+    highlightedSet?.classList.remove("everyday-next-set");
+    highlightedSet?.removeAttribute("aria-current");
+    if(active){active.classList.add("everyday-next-set");active.setAttribute("aria-current","step");}
+    highlightedSet=active;
+  }
   $('[data-action="athlete-next"]').disabled=p.next===null;
   $('[data-action="athlete-check-next"]').disabled = !p.next || liveWorkout.paused !== null;
   const label = $("#athlete-next-label");
