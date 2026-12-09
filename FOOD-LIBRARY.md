@@ -79,3 +79,8 @@
 ## Retail research and controlled bulk import
 
 VkusVill research run 48250960860: 13 547 discovered product URLs, 200 sampled, 72 accepted by numeric parser, 112 rejected for ambiguous or missing basis, 16 for missing nutrients. No automated publication, brand and GTIN remain unverified. Artifact: https://github.com/sokolovvs1998-hub/Syto-pro/actions/runs/48250960860/artifacts/16259473256. Independent small factual pass added 7 cards with per-100g source values, actual retailer and manufacturer where disclosed; no copied marketing copy, photos, or invented GTIN. The full research sample remains outside the runtime pack. Bulk CSV importer requires explicit offline redistribution rights and refuses incomplete or conflicting records. No new mass-distribution license has been obtained.
+
+
+## Бесплатная закрытая бета — правило проекта
+
+Никаких закупок или переговоров о сотрудничестве до подтверждения пользы закрытой беты. Использовать бесплатные разрешённые источники. Импорт 48266022221 завершён успешно; фактический OFF-пакет: 11911 карточек, новый прирост 510. Независимый пакет: 21 карточек. См. CLOSED-BETA-STRATEGY.md.
