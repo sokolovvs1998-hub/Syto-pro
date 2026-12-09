@@ -129,7 +129,13 @@
       let score = 0,
         matched = true,
         typoUsed = false;
-      if((barcode&&root.SytoScan.equivalent(product.barcode,barcode))||(codeMatch&&product.sourceId===codeMatch[1]&&product.id==="sr28-"+codeMatch[1])||(fnddsMatch&&product.sourceId===fnddsMatch[1]&&product.id==="fndds-"+fnddsMatch[1]))score+=300;
+      const exactBarcode=barcode&&root.SytoScan.equivalent(product.barcode,barcode);
+      const exactReference=(codeMatch&&product.sourceId===codeMatch[1]&&product.id==="sr28-"+codeMatch[1])||(fnddsMatch&&product.sourceId===fnddsMatch[1]&&product.id==="fndds-"+fnddsMatch[1]);
+      // A valid GTIN is an identity, not a substring of a name or alias.
+      // Eight-digit FNDDS identifiers may overlap EAN-8; keep an explicit
+      // reference match, but never show loosely matching numeric text.
+      if(barcode&&!exactBarcode&&!exactReference)continue;
+      if(exactBarcode||exactReference)score+=300;
       else for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i],
           words = expanded[i];
