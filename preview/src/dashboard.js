@@ -213,7 +213,7 @@ function home() {
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
     </section>`:""}
     ${adaptiveMetrics(day)}
-    <section class="card meal-overview evo-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
+    <section class="card meal-overview evo-meals"><div class="row between wrap"><h2>Приёмы пищи</h2><div class="row wrap"><button class="btn plain" data-action="open-planner">План питания</button><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div></div>${statuses}</section>
     <details class="card ux-day-more"><summary>План, рекомендации и состояние</summary>${dayWorkspace(day)}</details>
     </div>`;
 }
@@ -225,7 +225,6 @@ function dayWorkspace(date) {
   const minutes = training.reduce((sum, w) => sum + w.minutes, 0);
   return `<section class="card signature-quick evo-day-tasks"><h2>План и состояние</h2>
       <div class="evo-task-list">
-        <button class="evo-task" data-action="open-planner"><span>План питания</span><small>Меню и покупки</small>${icon("right")}</button>
         ${showWidget("sport") ? `<button class="evo-task" data-action="nav" data-page="sport"><span>Тренировки</span><small>${training.length ? num(minutes) + " мин" : "Открыть журнал"}</small>${icon("right")}</button>` : ""}
         ${date <= today() ? `<button class="evo-task" data-action="weight"><span>Вес</span><small>${weight ? num(weight.kg, 1) + " кг" : "Записать"}</small>${icon("right")}</button>` : ""}
         ${showWidget("recovery") && date <= today() ? `<button class="evo-task" data-action="athlete-recovery"><span>Восстановление</span><small>${r.sleep == null ? "Сон и состояние" : num(r.sleep, 1) + " ч сна"}</small>${icon("right")}</button>` : ""}
