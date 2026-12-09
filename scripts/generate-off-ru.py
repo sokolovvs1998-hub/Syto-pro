@@ -54,7 +54,8 @@ def convert(p,expanded=False,prefix_discovery=False,recover=False):
  # See https://openfoodfacts.github.io/documentation/docs/Product-Opener/dev/explain-nutrition-data/
  if expanded and basis in {None,"","serving"} and not volume and "en:beverages" not in categories:
   weight_unit=str(p.get("product_quantity_unit") or "").lower()
-  if weight_unit not in {"g","kg","mg"}:return None,"basis"
+  # A verified gram-based serving establishes mass normalization even if package weight is absent.
+  if weight_unit not in {"g","kg","mg"} and not (recover and basis=="serving" and not weight_unit):return None,"basis"
   if basis=="serving":
    serving=re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:g|г)\s*",str(p.get("serving_size") or ""),flags=re.I)
    if not serving:return None,"basis"

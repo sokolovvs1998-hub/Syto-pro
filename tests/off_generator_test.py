@@ -58,6 +58,13 @@ class TestOFF(unittest.TestCase):
   row,reason=off.convert(f,True,True,True);self.assertIsNone(reason);self.assertEqual(row[5][0],80)
   f["nutriments"]=[n for n in f["nutriments"] if n["name"]!="proteins"]
   self.assertEqual(off.convert(f,True,True,True)[1],"macros")
+ def test_recover_gram_serving_with_missing_package_unit(self):
+  f=self.fixture();f["nutrition_data_per"]="serving";f["product_quantity_unit"]=None;f["serving_size"]="50 g";f["serving_quantity"]="50"
+  for n in f["nutriments"]:n["serving"]=n["100g"]/2
+  self.assertEqual(off.convert(f,True)[1],"basis")
+  row,reason=off.convert(f,True,True,True);self.assertIsNone(reason);self.assertEqual(row[4],"g")
+  f["serving_size"]="50 ml";self.assertEqual(off.convert(f,True,True,True)[1],"basis")
+  f["serving_size"]="50 g";f["categories_tags"]=["en:beverages"];self.assertEqual(off.convert(f,True,True,True)[1],"basis")
  def test_long_name_no_truncation(self):
   f=self.fixture();f["product_name"]=[{"lang":"ru","text":"А"*115}]
   self.assertEqual(off.convert(f,True)[1],"name")
