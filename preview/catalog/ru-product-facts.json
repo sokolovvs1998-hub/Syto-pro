@@ -480,6 +480,96 @@
       "sourceUrl": "https://www.makfa.ru/catalog/makaronnaya-produktsiya/vostochnaya-seriya/",
       "sourceKind": "manufacturer",
       "checked": "2026-12-09"
+    },
+    {
+      "id": "ru-fact-prost-smetana-15-300",
+      "brand": "Простоквашино",
+      "name": "Сметана 15%, 300 г",
+      "category23": "dairy",
+      "unit": "g",
+      "k": 160,
+      "p": 2.7,
+      "f": 15,
+      "c": 3.6,
+      "fib": null,
+      "sourceUrl": "https://prostokvashino.ru/product/smetana-15-300-g/",
+      "sourceKind": "manufacturer",
+      "checked": "2026-12-09",
+      "market": [
+        "en:russia"
+      ]
+    },
+    {
+      "id": "ru-fact-prost-smetana-20-300",
+      "brand": "Простоквашино",
+      "name": "Сметана 20%, 300 г",
+      "category23": "dairy",
+      "unit": "g",
+      "k": 204,
+      "p": 2.5,
+      "f": 20,
+      "c": 3.4,
+      "fib": null,
+      "sourceUrl": "https://prostokvashino.ru/product/smetana-20-300-g/",
+      "sourceKind": "manufacturer",
+      "checked": "2026-12-09",
+      "market": [
+        "en:russia"
+      ]
+    },
+    {
+      "id": "ru-fact-prost-ryazhenka-32",
+      "brand": "Простоквашино",
+      "name": "Ряженка 3,2%, 930 мл (значения на 100 г)",
+      "category23": "dairy",
+      "unit": "g",
+      "k": 58,
+      "p": 3,
+      "f": 3.2,
+      "c": 4.2,
+      "fib": null,
+      "sourceUrl": "https://prostokvashino.ru/product/ryazhenka-3-2-930-ml/",
+      "sourceKind": "manufacturer",
+      "checked": "2026-12-09",
+      "market": [
+        "en:russia"
+      ]
+    },
+    {
+      "id": "ru-fact-prost-butter-82",
+      "brand": "Простоквашино",
+      "name": "Масло сливочное 82%, 180 г",
+      "category23": "dairy",
+      "unit": "g",
+      "k": 744,
+      "p": 0.6,
+      "f": 82,
+      "c": 0.9,
+      "fib": null,
+      "sourceUrl": "https://prostokvashino.ru/product/maslo-slivochnoe-82-180-g/",
+      "sourceKind": "manufacturer",
+      "checked": "2026-12-09",
+      "market": [
+        "en:russia"
+      ]
+    },
+    {
+      "id": "ru-fact-miratorg-chicken-proper-cutlets",
+      "brand": "Мираторг",
+      "name": "Правильные котлеты из куриного филе, полуфабрикат, 300 г",
+      "category23": "dishes",
+      "unit": "g",
+      "k": 108.4,
+      "p": 12.8,
+      "f": 4.8,
+      "c": 3.5,
+      "fib": null,
+      "sourceUrl": "https://miratorg.ru/products/brand/polufabrikaty/kotlety-iz-kurifile/",
+      "sourceKind": "manufacturer",
+      "checked": "2026-12-09",
+      "market": [
+        "en:russia"
+      ]
     }
   ]
 }
