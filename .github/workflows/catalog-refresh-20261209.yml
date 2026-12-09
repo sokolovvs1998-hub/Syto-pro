@@ -13,9 +13,11 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -42,7 +44,11 @@ jobs:
           OFF_REVISION: ${{ steps.snapshot.outputs.sha }}
         run: |
           cp preview/catalog/off-ru.json /tmp/off-before.json
-          python -B scripts/generate-off-ru.py preview/catalog/off-ru.json --expand-regional --prefix-discovery --recover-source-fields --revision "$OFF_REVISION"
+          # A single sequential download avoids the many HTTP range requests
+          # that triggered the provider's HTTP 429 response. Respect Retry-After;
+          # stop on persistent errors rather than publishing a partial snapshot.
+          curl --fail --location --retry 3 --retry-max-time 300 --connect-timeout 30 --max-time 900 --output /tmp/off-source.parquet "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/$OFF_REVISION/food.parquet"
+          python -B scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet /tmp/off-source.parquet --expand-regional --prefix-discovery --recover-source-fields --revision "$OFF_REVISION"
       - name: Check previous rows and new identities
         run: |
           python - <<'PY'
@@ -76,4 +82,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add preview/catalog/off-ru.json
           git commit -m 'Data: append validated regional OFF snapshot 2026-12-09'
+          git fetch origin develop/catalog-exact-identity
+          git rebase origin/develop/catalog-exact-identity || { git rebase --abort; exit 1; }
           git push origin HEAD:refs/heads/develop/catalog-exact-identity
