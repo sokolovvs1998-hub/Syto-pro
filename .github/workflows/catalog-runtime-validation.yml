@@ -1,0 +1,21 @@
+name: SYTO catalog runtime validation
+on:
+  push:
+    branches: [develop/catalog-exact-identity]
+    paths:
+      - 'preview/src/catalog-brands.js'
+      - 'preview/src/catalog-search.js'
+      - 'tests/catalog-*.test.cjs'
+      - 'preview/catalog/off-ru.json'
+      - '.github/workflows/catalog-runtime-validation.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/catalog-brandless-runtime.test.cjs tests/catalog-exact-identity.test.cjs
