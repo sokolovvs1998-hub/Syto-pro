@@ -76,6 +76,24 @@
   // Explicit product type before broad source ancestors; source beats fallback.
   return specific||source||basic||"unclassified";
  }
+ // Decode source display entities as plain text, never HTML. Raw source rows
+ // remain unchanged in the licensed pack and existing barcode IDs stay stable.
+ function displayText(value){
+  const entities={quot:'"',apos:"'",amp:"&",lt:"<",gt:">",nbsp:" ",laquo:"«",raquo:"»"};
+  return value.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi,(match,dec,hex,named)=>{
+   if(named)return entities[named.toLowerCase()]??match;
+   const cp=dec?Number(dec):parseInt(hex,16);
+   return cp>=32&&cp<=0x10ffff&&!(cp>=0x7f&&cp<=0x9f)&&!(cp>=0xd800&&cp<=0xdfff)?String.fromCodePoint(cp):match;
+  });
+ }
+ // Importer permits brandless candidates without market only when a regional
+ // allocation, a descriptive name and an explicit source category coexist.
+ // The prefix is not displayed as a country of sale or origin.
+ function brandlessCandidate(code,name,tags){
+  return /^(?:0)?(?:46[0-9]|481|487|470|485|478|476|488|483)[0-9]{10}$/.test(code)&&
+   name.length>=10&&(name.match(/\p{L}{3,}/gu)||[]).length>=2&&
+   tags.some(t=>typeof t==="string"&&t.startsWith("en:"));
+ }
  function parse(pack){
   if(pack?.version!==1||pack.source!==source||!Array.isArray(pack.foods)||pack.foods.length>100000)throw Error("OFF format");
   const seen=new Set(),out=[];
@@ -83,11 +101,12 @@
    if(!Array.isArray(row)||![8,9].includes(row.length))throw Error("OFF row");
    const [key,code,name,brand,unit,values,extras,market,tags=[]]=row;
    const canonical=root.SytoScan.canonical(code);
-   if(!canonical||canonical.padStart(14,"0")!==key||seen.has(key)||typeof name!=="string"||!name.trim()||name.length>120||typeof brand!=="string"||brand.length>100||(!brand&&!market?.length)||!["g","ml"].includes(unit)||!Array.isArray(values)||values.length!==5||!Array.isArray(market)||market.some(t=>typeof t!=="string"||!/^en:[a-z-]+$/.test(t))||!Array.isArray(tags)||tags.length>100||tags.some(t=>typeof t!=="string"||t.length>200))throw Error("OFF fields");
+   if(!canonical||canonical.padStart(14,"0")!==key||seen.has(key)||typeof name!=="string"||!name.trim()||name.length>120||typeof brand!=="string"||brand.length>100||(!brand&&!market?.length&&(!Array.isArray(tags)||!brandlessCandidate(code,name,tags)))||!["g","ml"].includes(unit)||!Array.isArray(values)||values.length!==5||!Array.isArray(market)||market.some(t=>typeof t!=="string"||!/^en:[a-z-]+$/.test(t))||!Array.isArray(tags)||tags.length>100||tags.some(t=>typeof t!=="string"||t.length>200))throw Error("OFF fields");
    const [k,p,f,c,fib]=values;
    if(![k,p,f,c].every(Number.isFinite)||!values.every((v,i)=>v===null||(Number.isFinite(v)&&v>=0&&v<=(i===0?1000:100)))||!root.SytoFoodDetail.validExtras(extras))throw Error("OFF nutrients");
    seen.add(key);
-   out.push({id:"off-"+key,source,sourceId:code,barcode:code,name,brand,market:[...market],unit,category23:classify(name,brand,tags),syn:brandAliases(brand)+" "+brand+" "+code,k,p,f,c,fib,extras});
+   const displayName=displayText(name),displayBrand=displayText(brand);
+   out.push({id:"off-"+key,source,sourceId:code,barcode:code,name:displayName,brand:displayBrand,market:[...market],unit,category23:classify(displayName,displayBrand,tags),syn:brandAliases(displayBrand)+" "+displayBrand+" "+code,k,p,f,c,fib,extras});
   }
   return out;
  }
