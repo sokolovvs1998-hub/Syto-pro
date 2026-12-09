@@ -64,6 +64,8 @@ function rememberScanDraft() {
             ids: [...editedProducts],
             day: cartDay,
             plan: cartPlan,
+            template: form.elements.template?.value || "",
+            review: !form.querySelector("#uxCartPane").hidden,
           }
         : returnToMeal,
     ocr: form.dataset.ocr === "1",
@@ -157,6 +159,9 @@ document.addEventListener("click", (event) => {
     [
       "cartadd",
       "cartdel",
+      "cart-review",
+      "cart-search",
+      "repeat-combination",
       "repeat-meal",
       "copy-meal",
       "recipe-add",
@@ -168,8 +173,13 @@ document.addEventListener("click", (event) => {
       "scan-manual",
     ].includes(action)
   )
-    rememberScanDraft();
+    queueMicrotask(rememberScanDraft);
 });
+// Capture the open form before the dialog closes, including Escape/back.
+document.addEventListener("click",event=>{
+  if(event.target.closest('#sheet [data-action="close"]'))rememberScanDraft();
+},true);
+$("#sheet").addEventListener("cancel",rememberScanDraft);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) rememberScanDraft();
 });
