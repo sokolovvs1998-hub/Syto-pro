@@ -33,6 +33,18 @@ class StagingTest(unittest.TestCase):
     def test_repeat_sku_conflict(self):
         result=self.run_rows([self.row,{**self.row,"name":"Другая позиция"}])
         self.assertEqual(result["exportable"],0)
+    def test_every_barcode_of_conflicting_sku_is_quarantined(self):
+        first=self.row
+        second=next("460701000002"+str(i) for i in range(10) if self.valid("460701000002"+str(i)))
+        third=next("460701000003"+str(i) for i in range(10) if self.valid("460701000003"+str(i)))
+        rows=[first,{**first,"sku":"alias1"},{**first,"gtin":second},
+              {**first,"sku":"alias2","gtin":second},{**first,"gtin":third},
+              {**first,"sku":"alias3","gtin":third},{**first,"sku":"safe","gtin":"","name":"Кефир"}]
+        result=self.run_rows(rows)
+        self.assertEqual(result["exportable"],1)
+        export(self.p/"stage.db",self.p/"out.csv",self.p/"out.json")
+        with (self.p/"out.csv").open(encoding="utf8") as f:
+            self.assertEqual([r["sku"] for r in csv.DictReader(f)],["safe"])
     def test_basis_and_missing_macros(self):
         result=self.run_rows([{**self.row,"basis":"serving"},{**self.row,"carbs":None},{**self.row,"kcal":"NaN"}])
         self.assertEqual(result["exportable"],0)
