@@ -647,6 +647,8 @@ function saveMealDraft() {
       ids: [...editedProducts],
       day: cartDay,
       plan: cartPlan,
+      template: form.elements.template?.value || "",
+      review: !form.querySelector("#uxCartPane").hidden,
     };
 }
 function restoreMealDraft(product) {
@@ -664,7 +666,10 @@ function restoreMealDraft(product) {
   editedMeal = draft.editing;
   editedProducts = draft.ids;
   if (product) cart.push(newFoodItem(product));
+  const form=$("#batchForm");
+  if(form?.elements.template)form.elements.template.value=draft.template || "";
   renderCart();
+  setMealReview(Boolean(product || draft.review || editedMeal));
 }
 function productForm(product, barcode, confirmOCR = false) {
   openSheet(
