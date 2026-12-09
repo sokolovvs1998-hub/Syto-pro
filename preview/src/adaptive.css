@@ -268,3 +268,35 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
  #batchForm .premium-portion-shortcuts {gap:.25rem;}
  #batchForm .premium-portion-shortcuts button {padding-inline:.4rem;}
 }
+
+/* Premium workout session: strong hierarchy, one obvious next action. */
+.premium-athlete-start {padding:1.15rem;}
+.premium-athlete-heading {display:flex;justify-content:space-between;align-items:center;gap:.65rem;margin-bottom:.85rem;}
+.premium-athlete-heading p,.premium-athlete-heading h2 {margin:0;}
+.premium-athlete-heading h2 {font-size:1.35rem;overflow-wrap:anywhere;}
+.premium-athlete-heading p {font-size:.78rem;margin-bottom:.25rem;}
+.athlete-live-status {color:var(--accent);background:var(--soft);border-radius:10px;padding:.4rem .6rem;font-size:.76rem;font-weight:700;white-space:nowrap;}
+.premium-athlete-start .premium-athlete-primary {flex:1 0 100%;min-height:50px;}
+.premium-athlete-start .btn.secondary {flex:1 1 auto;min-height:44px;}
+.athlete-start-progress {display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.35rem;margin:0 0 1rem;}
+.athlete-start-progress strong {font-size:1.45rem;font-variant-numeric:tabular-nums;}
+.athlete-start-progress small,.athlete-start-progress>span {font-size:.78rem;font-weight:500;color:var(--muted);}
+.athlete-start-progress meter {grid-column:1/-1;width:100%;height:8px;}
+.athlete-live-meter {flex:1 0 100%;width:100%;height:7px;}
+.athlete-live-meter[hidden],.athlete-next-values[hidden] {display:none!important;}
+.athlete-live-meter::-webkit-meter-bar,.athlete-start-progress meter::-webkit-meter-bar {background:var(--surface-raised);border:none;border-radius:5px;}
+.athlete-live-meter::-webkit-meter-optimum-value,.athlete-start-progress meter::-webkit-meter-optimum-value {background:var(--accent);border-radius:5px;}
+.athlete-live-meter::-moz-meter-bar,.athlete-start-progress meter::-moz-meter-bar {background:var(--accent);border-radius:5px;}
+.athlete-exercise {border:1px solid var(--line);border-radius:16px;padding:.85rem;margin:.7rem 0;}
+.athlete-exercise h3 {font-weight:720;font-size:1.08rem;letter-spacing:-.01em;}
+.athlete-set {border-radius:10px;padding:.45rem;min-width:0;}
+.athlete-set-next:not(.athlete-set-done) {box-shadow:inset 3px 0 var(--accent);background:var(--soft);}
+.athlete-set-main input {font-size:16px;font-variant-numeric:tabular-nums;min-height:44px;}
+.athlete-next-values {color:var(--ink);font-size:.95rem;font-weight:680;font-variant-numeric:tabular-nums;margin:.2rem 0 .6rem;}
+.athlete-live-footer .evo-next-set {background:var(--soft);padding:.7rem;border-radius:14px;}
+.premium-home-workout {display:flex;align-items:center;gap:.7rem;justify-content:space-between;}
+.premium-home-workout>div {min-width:0;flex:1;}
+.premium-home-workout h2 {margin:.15rem 0;font-size:1rem;overflow-wrap:anywhere;}
+.premium-home-workout p {margin:0;font-size:.78rem;}
+.premium-home-workout .btn {min-height:44px;flex-shrink:0;}
+@media(max-width:365px){.athlete-exercise{padding:.55rem}.athlete-set{padding:.3rem}.premium-home-workout{flex-wrap:wrap}.premium-home-workout .btn{flex:1 0 100%;}}
