@@ -150,7 +150,7 @@ document.addEventListener("submit", async (event) => {
   status.textContent = "Ищем продукт…";
   try {
     let local = S.custom.find((x) => SytoScan.equivalent(x.barcode, code));
-    if(!local){try{await SytoBrands.load();local=SytoBrands.lookup(code);}catch{}}
+    if(!local){await Promise.allSettled([SytoBrands.load(),SytoBrands.loadLocal()]);local=SytoBrands.lookup(code);}
     if (!local) {
       try {
         local = await SytoBrands.lookupUsda(code);
@@ -163,7 +163,7 @@ document.addEventListener("submit", async (event) => {
     scannedProduct = product;
     status.textContent =
       found.source === "local"
-        ? (product.source==="Open Food Facts · ODbL"?"Найден в офлайн-библиотеке Open Food Facts · ODbL. Сверьте упаковку.":product.source===SytoBrands.usdaSource?"Найден в офлайн-библиотеке USDA Branded. Сверьте упаковку.":"Найден в вашем каталоге")
+        ? (product.source==="Open Food Facts · ODbL"?"Найден в офлайн-библиотеке Open Food Facts · ODbL. Сверьте упаковку.":product.source===SytoBrands.usdaSource?"Найден в офлайн-библиотеке USDA Branded. Сверьте упаковку.":product.source==="Российская карточка товара"?"Найден в российском офлайн-каталоге. Сверьте упаковку.":"Найден в вашем каталоге")
         : found.source === "cache"
           ? "Сохранённый результат Open Food Facts · ODbL"
           : "Open Food Facts · ODbL. Сверьте данные с упаковкой.";

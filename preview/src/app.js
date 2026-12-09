@@ -292,7 +292,7 @@ async function start() {
       "Не удалось открыть дневник. Можно восстановить данные из резервной копии в настройках.";
   }
   render();
-  if(!storageProblem&&!S.person.goal){try{if(!localStorage.getItem("syto-ux-profile-offered")){localStorage.setItem("syto-ux-profile-offered","1");profileStep(1);}}catch{}}
+  // Offer an optional profile on the home screen, never block diary actions with a modal.
 }
 async function replaceData(next, keepPrevious) {
   if (!db || busy) return false;
@@ -2561,13 +2561,13 @@ document.addEventListener("click",event=>{
   const button=event.target.closest('#intelligenceReview [data-action="intelligence-detail"]');
   if(!button||!["body","sport","recovery"].includes(button.dataset.section)||!validDate(button.dataset.end))return;
   day=button.dataset.end;
-  page="progress";
+  page="progress";uxSectionOwner="progress";uxSection="progress-"+button.dataset.section;
   periodDays22=intelligenceReviewDays;
   customPeriod=null;
   render();
   const target=document.getElementById("progress-"+button.dataset.section);
   target?.focus({preventScroll:true});
-  target?.scrollIntoView({block:"start",behavior:"auto"});
+  window.scrollTo(0,0);
 });
 function recommendationHistoryPanel(){
   const records=S.recommendations||[];

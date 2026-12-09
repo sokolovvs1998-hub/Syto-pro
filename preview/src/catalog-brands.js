@@ -193,17 +193,19 @@
  }
  function lookup(code){
   const key=root.SytoScan.canonical(code)?.padStart(14,"0");
-  return key ? byCode.get(key) || usdaByCode.get(key) : undefined;
+  return key ? byCode.get(key) || localByCode.get(key) || usdaByCode.get(key) : undefined;
  }
- let localRows=[],localRequest;
+ let localRows=[],localRequest,localByCode=new Map();
  function parseLocal(pack){
   if(pack?.version!==1||!Array.isArray(pack.entries)||pack.entries.length>300000)throw Error("Regional factual pack");
-  const ids=new Set();return pack.entries.map(r=>{
+  const ids=new Set(),codes=new Set();return pack.entries.map(r=>{
    if(!/^ru-fact-[a-z0-9-]+$/.test(r.id)||ids.has(r.id)||typeof r.brand!=="string"||!r.brand.trim()||r.brand.length>100||typeof r.name!=="string"||!r.name.trim()||r.name.length+r.brand.length+3>120||!["g","ml"].includes(r.unit)||!["manufacturer","retailer","licensed"].includes(r.sourceKind)||!/^https:\/\//.test(r.sourceUrl)||![r.k,r.p,r.f,r.c].every(Number.isFinite)||r.k<0||r.k>1000||[r.p,r.f,r.c].some(v=>v<0||v>100)||r.p+r.f+r.c>105||Math.abs(r.k-(4*r.p+9*r.f+4*r.c))>Math.max(40,r.k*.2)||!(r.fib===null||Number.isFinite(r.fib)&&r.fib>=0&&r.fib<=100))throw Error("Regional fact fields: "+r.id);
-   ids.add(r.id);return {...r,name:r.name+" · "+r.brand,source:"Российская карточка товара",sourceId:r.id,syn:r.brand+" "+brandAliases(r.brand)+" "+(r.retailer||""),market:Array.isArray(r.market)&&r.market.length?r.market:["en:russia"]};
+   const code=r.gtin==null?null:root.SytoScan.canonical(r.gtin);
+   const key=code?.padStart(14,"0");if(r.gtin!=null&&(!key||codes.has(key)))throw Error("Regional GTIN conflict: "+r.id);
+   if(key)codes.add(key);ids.add(r.id);return {...r,...(code?{barcode:code}:{}),name:r.name+" · "+r.brand,source:"Российская карточка товара",sourceId:r.id,syn:r.brand+" "+brandAliases(r.brand)+" "+(r.retailer||""),market:Array.isArray(r.market)&&r.market.length?r.market:["en:russia"]};
   });
  }
- function loadLocal(){localRequest??=fetch("./catalog/ru-product-facts.json").then(r=>{if(!r.ok)throw Error("Regional facts unavailable");return r.json();}).then(pack=>localRows=parseLocal(pack)).catch(e=>{localRequest=null;throw e;});return localRequest;}
+ function loadLocal(){localRequest??=fetch("./catalog/ru-product-facts.json").then(r=>{if(!r.ok)throw Error("Regional facts unavailable");return r.json();}).then(pack=>{localRows=parseLocal(pack);localByCode=new Map(localRows.filter(r=>r.barcode).map(r=>[root.SytoScan.canonical(r.barcode).padStart(14,"0"),r]));return localRows;}).catch(e=>{localRequest=null;throw e;});return localRequest;}
  root.SytoBrands={parse,parseUsda,parseLocal,loadLocal,local:()=>localRows,load,loadUsda,loadUsdaExtra,lookup,lookupUsda,classify,sourceCategory,brandAliases,
   current:()=>rows,usda:()=>usdaRows,extra:()=>extraRows,ready:()=>loaded,usdaReady:()=>usdaRows.length>0,usdaSource};
 })(globalThis);

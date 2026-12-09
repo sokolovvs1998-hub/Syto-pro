@@ -72,3 +72,16 @@ document.addEventListener("submit", async (event) => {
     done("Профиль сохранён");
   }
 });
+
+function optionalProfilePrompt(){
+ if(S.person.goal)return "";
+ try{if(localStorage.getItem("syto-ux-profile-dismissed")==="1")return "";}catch{}
+ return '<section class="card ux-profile-prompt"><div class="row between"><div><b>Настроить личную карточку</b><p class="muted">Необязательно. Поможет рассчитать ориентиры питания.</p></div><button type="button" class="iconbtn" data-action="profile-dismiss" aria-label="Пропустить настройку профиля">×</button></div><button class="btn secondary full" data-action="profile-start">Заполнить профиль</button></section>';
+}
+document.addEventListener("click",event=>{
+ const action=event.target.closest("button")?.dataset.action;
+ if(!["profile-dismiss","profile-skip"].includes(action))return;
+ try{localStorage.setItem("syto-ux-profile-dismissed","1");}catch{}
+ if(action==="profile-skip")closeSheet();
+ render();
+});

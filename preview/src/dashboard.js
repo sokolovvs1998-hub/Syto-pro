@@ -198,6 +198,7 @@ function home() {
     : "";
   return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="ux-home-date"><label class="date-field" aria-label="Выбрать дату"><span aria-hidden="true">Календарь</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day!==today()?'<button class="btn secondary ux-today" data-action="today">Сегодня</button>':""}</div></div>
     ${adaptiveWeek()}
+    ${optionalProfilePrompt()}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
     ${adaptiveFocus==="fuel"?`<section class="evo-energy home-main-hero" aria-label="Питание за день" style="--adaptive-fill:${target > 0 && calories !== null ? Math.max(0,Math.min(100,calories/target*100)) : 0}%">
@@ -231,7 +232,6 @@ function dayWorkspace(date) {
       </div>
     </section>
 
-    ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     ${intelligenceWeekPanel()}
     ${showWidget("coach") ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
