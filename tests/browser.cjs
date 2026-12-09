@@ -132,12 +132,16 @@ const fill = async (page, form, values) => {
   for (const [field, value] of Object.entries(values))
     await page.locator(`#${form} [name=${field}]`).fill(String(value));
 };
-const formSubmit = (page, form) =>
-  page
-    .locator(`#${form} button`)
+const formSubmit = async (page, form) => {
+  if(form==="batchForm" && await page.locator("#uxReviewSave").isVisible()) {
+    await page.locator("#uxReviewSave").click();
+  }
+  await page
+    .locator(`#${form} button:visible`)
     .filter({ hasText: /^(Сохранить|Показать)/ })
     .first()
     .click();
+};
 const stable = (page) => page.locator("dialog").waitFor({ state: "hidden" });
 
 function eanImage(code) {
@@ -283,6 +287,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await page.getByRole("button",{name:"Записать еду",exact:true}).click();
       await page.locator("#foodSearch").fill(barcode);
       await page.locator('[data-action="cartadd"][data-id="usda-branded-'+id+'"]').click();
+      assert.equal(await page.evaluate(()=>SytoBrands.usdaReady()),false);
       await formSubmit(page,"batchForm");await stable(page);
       assert.deepEqual(await page.evaluate(()=>[S.food[0].product.sourceId,S.food[0].product.name]),[fdc,name]);
       assert.deepEqual(errors,[]);
