@@ -40,11 +40,16 @@ def convert(p,expanded=False,prefix_discovery=False,recover=False):
  if name.casefold() in PLACEHOLDERS:return None,"name"
  brand=(p.get("brands") or "").strip()[:100]
  if not brand:
-  if not expanded or not (countries & regions) or len(name)<4 or not any(c.isalpha() for c in name):return None,"brand"
-  # A named product with explicit local market may have no brand or taxonomy. Require a descriptive name in that case.
+  if not expanded or len(name)<4 or not any(c.isalpha() for c in name):return None,"brand"
   categorized=any(isinstance(t,str) and t.startswith("en:") for t in p.get("categories_tags") or [])
   words=re.findall(r"[^\W\d_]+",name,flags=re.UNICODE)
-  if not categorized and (len(name)<10 or len([w for w in words if len(w)>=3 and w.casefold() not in PLACEHOLDERS])<2):return None,"brand"
+  descriptive=len(name)>=10 and len([w for w in words if len(w)>=3 and w.casefold() not in PLACEHOLDERS])>=2
+  if countries & regions:
+   if not categorized and not descriptive:return None,"brand"
+  else:
+   # Recovery only: unknown market, regional GTIN allocation, explicitly local
+   # language, a descriptive name and category. Do not invent a market or brand.
+   if not (recover and prefix_candidate and localized and categorized and descriptive):return None,"brand"
  # Only as-sold per-100 data with explicit basis; never convert grams to ml.
  basis=p.get("nutrition_data_per")
  volume=str(p.get("product_quantity_unit") or "").lower() in {"ml","cl","dl","l","fl oz"}
@@ -86,6 +91,9 @@ def convert(p,expanded=False,prefix_discovery=False,recover=False):
    if abs(converted-(4*proteins+9*fat+4*carbs))<=max(35,converted*.25):k=converted
  if None in [k,proteins,fat,carbs]:return None,"macros"
  if proteins+fat+carbs>105:return None,"mass-balance"
+ # Additional guard for recovered brandless products without market evidence.
+ if not brand and not (countries & regions):
+  if abs(k-(4*proteins+9*fat+4*carbs))>max(35,k*.25):return None,"energy-balance"
  sugar=value("sugars",100); saturated=value("saturated-fat",100)
  if sugar is not None and sugar>carbs+2:return None,"sugar"
  if saturated is not None and saturated>fat+2:return None,"saturated"
