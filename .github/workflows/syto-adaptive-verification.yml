@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - run: python3 tests/licensed_regional_import_test.py
       - run: npm ci
       - run: npm test
       - run: npm run build
