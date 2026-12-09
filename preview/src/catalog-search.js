@@ -113,7 +113,7 @@
       const sourceFilter=options.sourceFilter||"all";
       const foreignBrand=/^USDA Branded/.test(product.source||"");
       if(sourceFilter==="international"&&!foreignBrand)continue;
-      if(["local-default","branded"].includes(sourceFilter)&&foreignBrand)continue;
+      if(["local-default","branded"].includes(sourceFilter)&&foreignBrand&&!(sourceFilter==="local-default"&&barcode&&root.SytoScan.equivalent(product.barcode,barcode)))continue;
       if(sourceFilter==="regional"&&!["Open Food Facts · ODbL","Российская карточка товара"].includes(product.source))continue;
       if(sourceFilter==="branded"&&!product.brand)continue;
       if(sourceFilter==="reference"&&(product.brand||product.barcode))continue;
