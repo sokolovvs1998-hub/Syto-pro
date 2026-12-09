@@ -206,3 +206,50 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 .ux-recipe-library{margin:12px 0 24px}.ux-recipe-library>label{margin:10px 0}.ux-recipe-library input{font-size:16px;min-height:44px}.ux-recipe-library details{margin:8px 0}.ux-food-filters{margin:6px 0}.ux-food-filters>summary{font-size:.85rem;cursor:pointer;padding:8px 0}
 
 .ux-profile-prompt{padding:12px 16px}.ux-profile-prompt p{margin:3px 0 8px}.ux-profile-prompt .iconbtn{flex:none}
+
+/* Premium daily hierarchy: restrained surfaces, precise numbers, predictable touch targets. */
+.adaptive-home {gap:1rem;}
+.adaptive-home .evo-meals,.adaptive-home .ux-day-more {grid-column:1/-1;min-width:0;}
+.adaptive-home .home-main-hero {padding:clamp(1rem,4.5vw,1.65rem);border-radius:24px;border:1px solid #ffffff16;}
+.adaptive-home .home-backdrop[data-preset="plain"] {background:linear-gradient(150deg,#263c3c 0%,#16282d 53%,#102126 100%);}
+.adaptive-home .evo-energy-reading {align-items:baseline;gap:.5rem;margin-block:.55rem .2rem;}
+.adaptive-home .evo-energy-reading strong {font-size:clamp(2.5rem,11vw,4rem);font-weight:740;font-variant-numeric:tabular-nums;line-height:1.05;}
+.adaptive-home .evo-energy-context {display:flex;flex-wrap:wrap;gap:.3rem .8rem;align-items:center;}
+.adaptive-home .evo-macros {background:#101e235c;border-color:#ffffff26;padding:.8rem .2rem;margin-block:1rem;}
+.adaptive-home .evo-macros>div {padding-inline:clamp(.35rem,2vw,.8rem);}
+.adaptive-home .evo-macros strong {font-size:clamp(.95rem,4.3vw,1.25rem);}
+.adaptive-home .hero-button {min-height:52px;letter-spacing:.005em;}
+.adaptive-home .premium-meal-row {display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:.65rem;padding-block:.55rem;min-height:66px;}
+.premium-meal-row .meal-open {display:flex;flex-direction:column;text-align:left;align-items:flex-start;justify-content:center;gap:.2rem;min-width:0;width:100%;min-height:44px;overflow:hidden;}
+.premium-meal-row .meal-open span {font-weight:700;}
+.premium-meal-row .meal-open small {display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.76rem;font-weight:450;}
+.premium-meal-row .meal-reading {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:1.02rem;font-weight:700;}
+.premium-meal-row .meal-reading small {font-size:.7rem;color:var(--muted);font-weight:500;}
+.premium-meal-row .iconbtn {width:44px;height:44px;border-radius:14px;}
+.adaptive-home .evo-meals>.row {gap:.3rem .6rem;}
+.adaptive-home .evo-meals>.row .btn {min-height:44px;padding-inline:.5rem;}
+.home-draft-resume {margin:.35rem 0 .75rem;}
+.home-draft-resume .btn {width:100%;min-height:44px;}
+.adaptive-home .adaptive-metric-grid {padding-inline:1rem;}
+.adaptive-water {min-height:92px;gap:.5rem;}
+.water-reading {display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:.15rem .5rem;}
+.water-reading>small:first-child {grid-column:1/-1;}
+.water-reading strong {font-size:1.25rem;}
+.water-reading strong span,.water-reading .water-target {font-size:.72rem;font-weight:500;color:var(--muted);}
+.water-reading meter {grid-column:1/-1;width:100%;max-width:12rem;height:8px;}
+.water-reading meter::-webkit-meter-bar {background:var(--surface-raised);border:0;border-radius:5px;}
+.water-reading meter::-webkit-meter-optimum-value {background:var(--accent);border-radius:5px;}
+.water-reading meter::-moz-meter-bar {background:var(--accent);border-radius:5px;}
+.adaptive-water .water-minus {width:44px;min-height:44px;}
+.adaptive-water .btn {min-height:44px;}
+.adaptive-week-days button,.adaptive-context button,.premium-meal-row .iconbtn,.adaptive-water button,.home-main-hero button {transition:background-color .16s ease,opacity .16s ease;}
+@media(max-width:365px){
+ .adaptive-home .premium-meal-row {gap:.4rem;}
+ .adaptive-home .evo-meals>.row {align-items:flex-start;}
+ .adaptive-home .evo-meals>.row>.row {gap:0;}
+ .water-reading {grid-template-columns:1fr;}
+ .adaptive-home .evo-energy-reading strong {font-size:2.5rem;}
+}
+@media(prefers-reduced-motion:reduce){
+ .adaptive-home button,.adaptive-week-days button {transition:none;}
+}
