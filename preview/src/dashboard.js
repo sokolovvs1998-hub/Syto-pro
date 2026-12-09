@@ -141,7 +141,10 @@ function adaptiveMetrics(date) {
   const minutes=workouts.reduce((sum,x)=>sum+(Number.isFinite(x.minutes)?x.minutes:0),0);
   const tiles=[];
   if(showWidget("sport")) tiles.push(adaptiveMetric("Тренировки",workouts.length?num(minutes)+" мин":"—",workouts.length?num(workouts.length)+" зан.":"Нет записей","nav",'data-page="sport"'));
-  if(showWidget("water")) tiles.push('<div class="adaptive-water"><div><small>Вода</small><strong>'+num(S.water[date]||0)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div>');
+  if(showWidget("water")){
+    const water=S.water[date]||0, goal=goalsAt(date).water;
+    tiles.push('<div class="adaptive-water"><div class="water-reading"><small>Вода</small><strong>'+num(water)+' <span>мл</span></strong>'+(goal>0?'<small class="water-target">из '+num(goal)+' мл</small><meter min="0" max="'+goal+'" value="'+Math.min(water,goal)+'" aria-label="Выполнение цели по питьевой воде"></meter>':'<small class="water-target">Цель не задана</small>')+'</div><button class="iconbtn water-minus" data-action="water" data-delta="-250" aria-label="Убрать 250 мл" '+(water===0?'disabled':'')+'>−</button><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button></div>');
+  }
   if(past&&showWidget("recovery"))tiles.push(adaptiveMetric("Сон",r.sleep==null?"—":num(r.sleep,1)+" ч","Записать состояние","athlete-recovery"));
   if(past)tiles.push(adaptiveMetric("Вес",w?num(w.kg,1)+" кг":"—","Записать измерение","weight"));
   return tiles.length?'<div class="adaptive-metric-grid">'+tiles.join("")+'</div>':"";
@@ -180,8 +183,9 @@ function home() {
   const statuses = MEALS.map((meal) => {
     const food = grouped.get(meal) || [];
     const energy = food.length ? E.sum(food).k : null;
-    return `<div class="meal-line"><button class="meal-open" data-action="${food.length ? "edit-meal" : "addfood"}" data-meal="${meal}">${meal}</button>
-      <span class="muted">${food.length ? (energy === null ? "Калории не указаны" : num(energy) + " ккал") : "Пока пусто"}</span>
+    const preview=food.slice(0,2).map(x=>x.product.name.split(" · ")[0]).join(", ");
+    return `<div class="meal-line premium-meal-row"><button class="meal-open" data-action="${food.length ? "edit-meal" : "addfood"}" data-meal="${meal}"><span>${meal}</span><small>${food.length?esc(preview)+(food.length>2?" и ещё "+(food.length-2):""):"Добавить продукты"}</small></button>
+      <span class="meal-reading">${food.length ? (energy === null ? "—" : num(energy) + " <small>ккал</small>") : "—"}</span>
       <button class="iconbtn" data-action="addfood" data-meal="${meal}" aria-label="Добавить продукты, ${meal}">${icon("plus")}</button></div>`;
   }).join("");
   const macros = [["p", "Белки"], ["f", "Жиры"], ["c", "Углеводы"]].map(([key, label]) => {
@@ -193,27 +197,30 @@ function home() {
   const energyHint = target && calories !== null
     ? (calories <= target ? "Осталось " + num(target - calories) : "Выше на " + num(calories - target)) + " ккал"
     : actual && calories === null ? "Часть калорий не указана" : target ? "Нет записей за день" : "";
-  const progress = target && calories !== null
-    ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, calories)}" aria-label="Доля дневного ориентира калорий"></meter>`
+  const noEntries=!actual;
+  const displayCalories=noEntries?0:calories;
+  const progress = target > 0 && displayCalories !== null
+    ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, displayCalories)}" aria-label="Доля дневного ориентира калорий"></meter>`
     : "";
   return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="ux-home-date"><label class="date-field" aria-label="Выбрать дату"><span aria-hidden="true">Календарь</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day!==today()?'<button class="btn secondary ux-today" data-action="today">Сегодня</button>':""}</div></div>
     ${adaptiveWeek()}
     ${optionalProfilePrompt()}
+    ${resumeDraftPanel()?`<div class="home-draft-resume">${resumeDraftPanel()}</div>`:""}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
     ${adaptiveFocus==="fuel"?`<section class="evo-energy home-main-hero" aria-label="Питание за день" style="--adaptive-fill:${target > 0 && calories !== null ? Math.max(0,Math.min(100,calories/target*100)) : 0}%">
       ${adaptiveBackdrop()}<div class="evo-energy-head"><h2>Питание за день</h2><div class="home-hero-actions"><button class="hero-link" data-action="scan-direct">Штрихкод</button><button class="hero-link" data-home-style aria-label="Настроить фон карточки">${icon("gear")}</button></div></div>
-      <div class="evo-energy-reading"><strong>${target > 0 && calories !== null ? num(Math.abs(target-calories)) : fmt(calories)}</strong><span>${target > 0 && calories !== null ? (calories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
+      <div class="evo-energy-reading"><strong>${target > 0 && displayCalories !== null ? num(Math.abs(target-displayCalories)) : fmt(displayCalories)}</strong><span>${target > 0 && displayCalories !== null ? (displayCalories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
       <div class="evo-energy-context">
         ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="nav" data-page="profile">Задать ориентиры</button>'}
-        ${target > 0 && calories !== null ? `<span>Записано ${num(calories)} ккал</span>` : energyHint ? `<span>${energyHint}</span>` : ""}
+        ${target > 0 && displayCalories !== null ? `<span>${noEntries?"Пока нет записей":"Записано "+num(displayCalories)+" ккал"}</span>` : energyHint ? `<span>${energyHint}</span>` : ""}
       </div>
       ${progress}
       <div class="evo-macros">${macros}</div>
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
     </section>`:""}
-    ${adaptiveMetrics(day)}
     <section class="card meal-overview evo-meals"><div class="row between wrap"><h2>Приёмы пищи</h2><div class="row wrap"><button class="btn plain" data-action="open-planner">План питания</button><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div></div>${statuses}</section>
+    ${adaptiveMetrics(day)}
     <details class="card ux-day-more"><summary>План, рекомендации и состояние</summary>${dayWorkspace(day)}</details>
     </div>`;
 }
