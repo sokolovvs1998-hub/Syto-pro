@@ -196,3 +196,27 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
  .evo-day-layout {grid-template-columns:minmax(0,1fr);}
  .adaptive-food-glyph {flex-basis:30px;width:30px;height:30px;}
 }
+
+/* Everyday experience: one date navigator, diary-first hierarchy, comfortable touch targets. */
+.everyday-date-tools {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.35rem;min-width:0;}
+.everyday-date-field {position:relative;display:grid;place-items:center;min-height:44px;min-width:7.2rem;padding:0 .65rem;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:.82rem;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;}
+.everyday-date-field input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.everyday-date-field:focus-within {outline:2px solid var(--focus);outline-offset:2px;}
+.everyday-date-field input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.adaptive-week {margin-bottom:.75rem;}
+.adaptive-week-head {padding-inline:.1rem;gap:.35rem;text-align:center;}
+.adaptive-week-days button {min-height:60px;}
+.everyday-meals {grid-column:1/-1;padding:clamp(.75rem,3.8vw,1.1rem);}
+.everyday-meals .row.between {flex-wrap:wrap;gap:.35rem;}
+.everyday-meals .row.between .btn {min-height:44px;}
+.everyday-meals .everyday-meal {display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:.65rem;min-height:66px;padding:.35rem 0;border-top:1px solid var(--line);}
+.everyday-meal .meal-open {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-width:0;min-height:48px;text-align:left;padding:.3rem 0;gap:.15rem;}
+.everyday-meal .meal-open span {font-weight:650;overflow-wrap:anywhere;}
+.everyday-meal .meal-open small {font-size:.75rem;color:var(--muted);font-weight:400;}
+.everyday-meal-energy {font-size:.84rem;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+.everyday-meal .iconbtn {width:44px;min-height:44px;color:var(--accent);background:var(--soft);border-color:transparent;}
+.everyday-insights > summary {min-height:44px;align-content:center;font-weight:650;cursor:pointer;}
+.everyday-insights > .card {margin:.6rem 0 0;box-shadow:none;}
+.adaptive-home > .signature-quick {grid-column:1/-1;}
+@media(max-width:365px){.everyday-meals .everyday-meal{gap:.35rem}.everyday-meal-energy{font-size:.76rem}.everyday-date-tools{justify-content:flex-start}.everyday-date-field{min-width:6.7rem}}
+@media(min-width:720px){.everyday-meals{grid-column:1/-1}.adaptive-home>.adaptive-metric-grid{grid-column:1/-1}}
