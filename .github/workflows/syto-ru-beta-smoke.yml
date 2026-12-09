@@ -1,0 +1,30 @@
+name: Russia-first beta smoke
+on:
+  push:
+    branches: [develop/ru-market-catalog]
+    paths:
+      - 'preview/**'
+      - 'tests/adaptive-ux-smoke.cjs'
+      - 'tests/regional-facts.test.cjs'
+      - '.github/workflows/syto-ru-beta-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: syto-ru-beta-smoke
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/regional-facts.test.cjs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/adaptive-ux-smoke.cjs
