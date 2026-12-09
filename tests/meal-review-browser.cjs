@@ -24,6 +24,17 @@ test("meal review survives reload and requires confirmation", {timeout:90000}, a
   await page.goto("http://127.0.0.1:"+server.address().port+"/preview/");
   await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
   assert.equal(await page.locator('[data-action="open-planner"]:visible').count(),1);
+  for(const width of [320,360,430]){
+   await page.setViewportSize({width,height:800});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"dashboard overflow at "+width);
+  }
+  await page.locator('.adaptive-water [data-delta="250"]').click();
+  await page.waitForFunction(()=>S.water[day]===250);
+  assert.match(await page.locator(".water-reading strong").innerText(),/250/);
+  await page.locator('.adaptive-water [data-delta="-250"]').click();
+  await page.waitForFunction(()=>S.water[day]===0);
+  assert.equal(await page.locator('.adaptive-water [data-delta="-250"]').isDisabled(),true);
+
   await page.getByRole("button",{name:"Записать еду",exact:true}).click();
   await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
   await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
@@ -34,8 +45,7 @@ test("meal review survives reload and requires confirmation", {timeout:90000}, a
   await page.locator('#sheet [data-action="close"]').click();
   await page.reload();
   await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
-  await page.locator('#nav [data-page="food"]').click();
-  await page.locator('[data-action="resume-food-draft"]').click();
+  await page.locator('.home-draft-resume [data-action="resume-food-draft"]').click();
   assert.equal(await page.locator("#uxCartPane").isVisible(),true);
   assert.equal(await page.locator("#cartRows input[type=number]").first().inputValue(),"185");
   assert.equal(await page.locator('#batchForm [name="template"]').inputValue(),"Тестовый обед");
@@ -45,6 +55,9 @@ test("meal review survives reload and requires confirmation", {timeout:90000}, a
   assert.equal(await page.evaluate(()=>S.food.length),1);
   assert.equal(await page.evaluate(()=>S.food[0].grams),185);
   assert.equal(await page.evaluate(()=>loadScanDraft()),null);
+  assert.match(await page.locator('.premium-meal-row').filter({hasText:/Рис/}).innerText(),/ккал/);
+  assert.equal(await page.locator(".home-draft-resume").count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
