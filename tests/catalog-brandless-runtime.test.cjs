@@ -40,3 +40,17 @@ test("whole current OFF pack parses without losing rows",()=>{
  assert.equal(parsed.length,p.foods.length);
  assert.equal(new Set(parsed.map(r=>r.id)).size,p.foods.length);
 });
+
+test("specific Russian product names recover useful categories without source taxonomy",()=>{
+ const B=engine();
+ for(const [name,expected] of [
+  ["Творожное зерно в сливках","dairy"],["Филе грудки индейки","meat"],
+  ["Филе тунца в собственном соку","fish"],["Паста арахисовая","nuts"],
+  ["Паста томатная с чесноком","condiments"],["Паста карбонара","dishes"],
+  ["Пшеничный хлебец","bread"],["Рисовая каша с яблоком","groats"],
+  ["Паста шоколадно-ореховая","sweets"],["Пюре из кабачков","veg"],
+  ["Пюре фруктовое с орехами","fruit"],["Энергетик","drinks"],
+  ["Протеиновый пудинг","sport"]
+ ]) assert.equal(B.classify(name,"",[]),expected,name);
+ for(const name of ["Паста","Филе","Смесь","Продукт"])assert.equal(B.classify(name,"",[]),"unclassified",name);
+});
