@@ -3,14 +3,16 @@
 const Food = window.SytoFoodDetail;
 const Search = window.SytoSearch;
 let searchState;
+let exactBarcodeRows = [];
+const exactBarcodeRequests = new WeakMap();
 const cachedFoodCatalog = Search.catalogCache(product => category23(product));
 
 function foodSearchState() {
   const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current(), local=SytoBrands.local(), usda=SytoBrands.usda(), international=SytoBrands.extra();
   const asOf=today();
-  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.local===local && searchState.usda===usda && searchState.international===international && searchState.asOf===asOf)
+  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.local===local && searchState.usda===usda && searchState.international===international && searchState.exactBarcodeRows===exactBarcodeRows && searchState.asOf===asOf)
     return searchState;
-  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands, local, usda, international);
+  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands, local, usda, international, exactBarcodeRows);
   const recent = Search.recentEntries(S.food,asOf);
   searchState = {
     state: S,
@@ -20,6 +22,7 @@ function foodSearchState() {
     local,
     usda,
     international,
+    exactBarcodeRows,
     asOf,
     catalog,
     recent,
@@ -350,7 +353,21 @@ function filterFood(q) {
           `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${f.brand&&!C.normalize(f.name).includes(C.normalize(f.brand))?esc(f.brand)+" · ":""}${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p>${foodProvenance(f)}</details></div>`,
       )
       .join("") || '<p class="empty">Нет подходящих продуктов. Уточните название или бренд либо добавьте продукт с этикетки.</p>';
-  loadArchiveForForm($("#batchForm"),false);
+  const form=$("#batchForm");
+  loadArchiveForForm(form,false);
+  const code=SytoScan.canonical(q.trim());
+  if(code&&($("#uxFoodSource")?.value||"local-default")==="local-default"&&foodCategory23==="all"&&foodMode==="all"&&!a.some(p=>SytoScan.equivalent(p.barcode,code))&&exactBarcodeRequests.get(form)!==code){
+    exactBarcodeRequests.set(form,code);
+    (async()=>{
+      await Promise.allSettled([SytoBrands.load(),SytoBrands.loadLocal()]);
+      if(!form.isConnected||form.querySelector("#foodSearch").value.trim()!==q.trim())return;
+      const local=S.custom.find(p=>SytoScan.equivalent(p.barcode,code))||SytoBrands.lookup(code);
+      const hit=local||await SytoBrands.lookupUsda(code);
+      if(!form.isConnected||form.querySelector("#foodSearch").value.trim()!==q.trim())return;
+      if(hit&&!exactBarcodeRows.some(p=>p.id===hit.id))exactBarcodeRows=[...exactBarcodeRows.slice(-79),hit];
+      filterFood(q);
+    })().catch(()=>{if(exactBarcodeRequests.get(form)===code)exactBarcodeRequests.delete(form);});
+  }else if(!code)exactBarcodeRequests.delete(form);
 }
 function renderCart() {
   const r = $("#cartRows");
