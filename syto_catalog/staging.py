@@ -140,7 +140,7 @@ def stage(source,manifest,db_path,fmt,delimiter=","):
             if same and same!=(r["gtin"],sig):
                 disposition="conflict"
                 db.execute("INSERT OR IGNORE INTO blocked_sku VALUES (?)",(r["sku"],))
-                for code in (same[0],r["gtin"]):
+                for code in (row[0] for row in db.execute("SELECT DISTINCT gtin FROM observations WHERE sku=? UNION SELECT ?",(r["sku"],r["gtin"]))):
                     if code:db.execute("INSERT OR IGNORE INTO blocked_gtin VALUES (?)",(code,))
             elif gt and gt[0]!=sig:
                 disposition="conflict"
@@ -149,6 +149,14 @@ def stage(source,manifest,db_path,fmt,delimiter=","):
             db.execute("INSERT INTO observations(sku,gtin,signature,payload,disposition) VALUES (?,?,?,?,?)",(r["sku"],r["gtin"],sig,json.dumps(r,ensure_ascii=False),disposition))
             stats[disposition]+=1
             if stats["scanned"]%1000==0:db.commit()
+        # Quarantine every barcode linked to a conflicting SKU, including
+        # later observations. This avoids an order-dependent escape through
+        # another SKU sharing a barcode with a previously blocked record.
+        db.execute("""
+          INSERT OR IGNORE INTO blocked_gtin
+          SELECT DISTINCT o.gtin FROM observations o
+          JOIN blocked_sku b ON b.sku=o.sku WHERE o.gtin<>''
+        """)
         db.execute("UPDATE metadata SET value='true' WHERE key='complete'")
         db.commit()
         stats["exportable"]=db.execute("SELECT count(*) FROM observations o WHERE "+EXPORT_WHERE).fetchone()[0]
