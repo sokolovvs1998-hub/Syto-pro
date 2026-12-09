@@ -34,7 +34,7 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 3600 --output "$RUNNER_TEMP/off-food.parquet" "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/${OFF_REVISION}/food.parquet"
           ls -lh "$RUNNER_TEMP/off-food.parquet"
       - name: Extract regional products from local pinned dataset
-        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional --prefix-discovery --revision "$OFF_REVISION"
+        run: python3 -u scripts/generate-off-ru.py preview/catalog/off-ru.json --parquet "$RUNNER_TEMP/off-food.parquet" --expand-regional --prefix-discovery --recover-source-fields --revision "$OFF_REVISION"
       - name: Remove bulk source after extraction
         if: always()
         run: rm -f "$RUNNER_TEMP/off-food.parquet"

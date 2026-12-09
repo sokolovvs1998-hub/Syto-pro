@@ -50,4 +50,16 @@ class TestOFF(unittest.TestCase):
   self.assertEqual(off.convert(f,True)[1],"region")
   row,reason=off.convert(f,True,True);self.assertIsNone(reason);self.assertEqual(row[7],[])
   f["countries_tags"]=["en:france"];self.assertEqual(off.convert(f,True,True)[1],"region")
+ def test_recover_source_energy(self):
+  f=self.fixture()
+  f["nutriments"]=[n for n in f["nutriments"] if n["name"]!="energy-kcal"]
+  f["nutriments"].append({"name":"energy","100g":334.72})
+  self.assertEqual(off.convert(f,True)[1],"macros")
+  row,reason=off.convert(f,True,True,True);self.assertIsNone(reason);self.assertEqual(row[5][0],80)
+  f["nutriments"]=[n for n in f["nutriments"] if n["name"]!="proteins"]
+  self.assertEqual(off.convert(f,True,True,True)[1],"macros")
+ def test_long_name_no_truncation(self):
+  f=self.fixture();f["product_name"]=[{"lang":"ru","text":"А"*115}]
+  self.assertEqual(off.convert(f,True)[1],"name")
+  row,reason=off.convert(f,True,True,True);self.assertIsNone(reason);self.assertEqual(row[2],"А"*115)
 if __name__=="__main__":unittest.main()

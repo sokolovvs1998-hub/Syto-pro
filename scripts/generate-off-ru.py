@@ -21,7 +21,7 @@ def gtin(code):
  if code.zfill(13).startswith(("02","20","21","22","23","24","25","26","27","28","29")): return None
  return code.zfill(14)
 
-def convert(p,expanded=False,prefix_discovery=False):
+def convert(p,expanded=False,prefix_discovery=False,recover=False):
  code=gtin(p.get("code"))
  if not code:return None,"barcode"
  if p.get("obsolete") or p.get("no_nutrition_data") or p.get("data_quality_errors_tags"):return None,"source-quality"
@@ -35,7 +35,7 @@ def convert(p,expanded=False,prefix_discovery=False):
  if not eligible:return None,"region"
  local_name=names.get(p.get("lang")) if p.get("lang") in LOCAL_LANGUAGES else None
  name=names.get("ru") or local_name or (next((names[k] for k in sorted(LOCAL_LANGUAGES) if k in names),None) if expanded else None) or names.get("main") or names.get(p.get("lang")) or names.get("en")
- if not name or len(name.strip())>105:return None,"name"
+ if not name or len(name.strip())>(120 if recover else 105):return None,"name"
  name=name.strip()
  if name.casefold() in PLACEHOLDERS:return None,"name"
  brand=(p.get("brands") or "").strip()[:100]
@@ -77,6 +77,12 @@ def convert(p,expanded=False,prefix_discovery=False):
   v=fields.get(key)
   return v if type(v) in (float,int) and math.isfinite(v) and 0<=v<=maxval else None
  k=value("energy-kcal",1000); proteins=value("proteins",100); fat=value("fat",100); carbs=value("carbohydrates",100)
+ # Only recover kcal from source-reported kJ, never infer missing protein/fat/carbs.
+ if recover and k is None and fields.get("energy-kcal") is None and None not in (proteins,fat,carbs):
+  kj=value("energy",4184)
+  if kj is not None:
+   converted=round(kj/4.184,2)
+   if abs(converted-(4*proteins+9*fat+4*carbs))<=max(35,converted*.25):k=converted
  if None in [k,proteins,fat,carbs]:return None,"macros"
  if proteins+fat+carbs>105:return None,"mass-balance"
  sugar=value("sugars",100); saturated=value("saturated-fat",100)
@@ -89,7 +95,7 @@ def convert(p,expanded=False,prefix_discovery=False):
  market=sorted(countries & regions)
  return [code,p["code"],display,brand,"ml" if basis=="100ml" else "g",[k,proteins,fat,carbs,fiber],extras,market,sorted({t for t in categories if isinstance(t,str) and 0<len(t)<=200})[:100]],None
 
-def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery=False):
+def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery=False,recover=False):
  if not re.fullmatch(r"[0-9a-f]{40}",revision) or (revision!=REVISION and not expanded):
   raise ValueError("A new snapshot requires append-only expansion and a pinned revision")
  import duckdb
@@ -114,7 +120,7 @@ def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery
   language_filter=f"({language_filter} OR (coalesce(len(countries_tags),0)=0 AND regexp_full_match(code, '{REGIONAL_PREFIX}')))"
  query=query.format(language_filter=language_filter)
  cursor=db.execute(query,[src,sorted(EXPANDED_REGIONS if expanded else REGIONS)]); keys=[x[0] for x in cursor.description]
- rows=[]; seen=set(); skipped=Counter(); scanned=0
+ rows=[]; seen=set(); skipped=Counter(); recovered=Counter(); scanned=0
  # Append-only expansion: keep old rows byte-for-byte and avoid overlap with shipped USDA shards.
  previous_bytes=output.read_bytes() if output.exists() else None
  previous=json.loads(previous_bytes) if previous_bytes else None
@@ -134,11 +140,15 @@ def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery
   if not batch:break
   for record in batch:
    scanned+=1
-   row,reason=convert(dict(zip(keys,record)),expanded,prefix_discovery)
+   record=dict(zip(keys,record))
+   row,reason=convert(record,expanded,prefix_discovery)
+   original_reason=reason
+   if row is None and recover:row,reason=convert(record,expanded,prefix_discovery,True)
    if row is None:skipped[reason]+=1;continue
    if row[0] in usda:skipped["usda-overlap"]+=1;continue
    if row[0] in seen:skipped["duplicate-gtin"]+=1;continue
    seen.add(row[0]);rows.append(row)
+   if original_reason:recovered[original_reason]+=1
    if len(rows)>=LIMIT:break
  if len(rows)<1000:raise ValueError("Too few usable products: "+str(len(rows)))
  pack={"version":1,"source":"Open Food Facts · ODbL","revision":revision,"url":source,"license":"https://opendatacommons.org/licenses/odbl/1-0/","scanned":scanned,"skipped":dict(skipped),"foods":sorted(rows,key=lambda x:x[0])}
@@ -150,9 +160,10 @@ def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery
   if any(new_rows.get(key)!=value for key,value in old_rows.items()):raise ValueError("Expansion changed existing products")
   if len(new_rows)<=len(old_rows):
    if prefix_discovery:
-    print(json.dumps({"included":len(rows),"added":0,"scanned":scanned,"skipped":dict(skipped)}));return
+    print(json.dumps({"included":len(rows),"added":0,"scanned":scanned,"skipped":dict(skipped),"recovered":dict(recovered)}));return
    raise ValueError("Expansion added no products")
   pack["expansion"]={"baseline":len(previous["foods"]),"added":len(rows)-len(previous["foods"]),"markets":dict(Counter(t for row in rows for t in row[7])),"brand_unknown":sum(not row[3] for row in rows),"market_unconfirmed":sum(not row[7] for row in rows),"new_markets":dict(Counter(t for row in rows if row[0] not in old_rows for t in row[7])),"new_market_unconfirmed":sum(not row[7] for row in rows if row[0] not in old_rows)}
+  pack["recovery"]={"enabled":recover,"recovered_new":dict(recovered)}
   pack["previous_pack"]={"revision":previous["revision"],"url":previous["url"],"sha256":hashlib.sha256(previous_bytes).hexdigest()}
  elif previous and previous.get("revision")==revision and previous.get("foods"):
   old={r[0]:r[:8] for r in previous["foods"]}
@@ -161,4 +172,4 @@ def generate(output,local=None,expanded=False,revision=REVISION,prefix_discovery
  output.write_text(json.dumps(pack,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
  print(json.dumps({"included":len(rows),"scanned":scanned,"skipped":dict(skipped),"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"bytes":output.stat().st_size}))
 if __name__=="__main__":
- p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");p.add_argument("--revision",default=REVISION);p.add_argument("--prefix-discovery",action="store_true");a=p.parse_args();generate(a.output,a.parquet,a.expand_regional,a.revision,a.prefix_discovery)
+ p=argparse.ArgumentParser();p.add_argument("output",type=Path);p.add_argument("--parquet",type=Path);p.add_argument("--expand-regional",action="store_true");p.add_argument("--revision",default=REVISION);p.add_argument("--prefix-discovery",action="store_true");p.add_argument("--recover-source-fields",action="store_true");a=p.parse_args();generate(a.output,a.parquet,a.expand_regional,a.revision,a.prefix_discovery,a.recover_source_fields)
