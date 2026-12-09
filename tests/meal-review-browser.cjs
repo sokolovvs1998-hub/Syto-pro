@@ -38,6 +38,14 @@ test("meal review survives reload and requires confirmation", {timeout:90000}, a
   await page.getByRole("button",{name:"Записать еду",exact:true}).click();
   await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
   await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+  const selected=page.locator('[data-action="cartadd"][data-id="sr28-20445"] [data-selected-portion]');
+  assert.match(await selected.innerText(),/Выбрано:/);
+  await page.locator("#uxReviewSave").click();
+  await page.locator('[data-action="cart-portion"][data-amount="150"]').click();
+  assert.equal(await page.locator("#cartRows input[type=number]").first().inputValue(),"150");
+  assert.equal(await page.evaluate(()=>cart[0].grams),150);
+  await page.locator('[data-action="cart-search"]').click();
+  assert.match(await selected.innerText(),/150/);
   await page.locator("#uxReviewSave").click();
   await page.locator("#cartRows input[type=number]").first().fill("185");
   await page.locator("#uxCartPane details summary").click();
@@ -58,6 +66,15 @@ test("meal review survives reload and requires confirmation", {timeout:90000}, a
   assert.match(await page.locator('.premium-meal-row').filter({hasText:/Рис/}).innerText(),/ккал/);
   assert.equal(await page.locator(".home-draft-resume").count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.getByRole("button",{name:"Записать еду",exact:true}).click();
+  await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+  await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+  await page.locator("#uxReviewSave").click();
+  const past=page.locator('[data-action="cart-portion"][data-amount="185"]');
+  assert.match(await past.innerText(),/Прошлая:/);
+  await past.click();
+  assert.equal(await page.evaluate(()=>cart[0].grams),185);
+  assert.equal(await page.evaluate(()=>S.food.length),1);
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
