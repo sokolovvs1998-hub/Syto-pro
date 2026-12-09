@@ -220,3 +220,33 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 .adaptive-home > .signature-quick {grid-column:1/-1;}
 @media(max-width:365px){.everyday-meals .everyday-meal{gap:.35rem}.everyday-meal-energy{font-size:.76rem}.everyday-date-tools{justify-content:flex-start}.everyday-date-field{min-width:6.7rem}}
 @media(min-width:720px){.everyday-meals{grid-column:1/-1}.adaptive-home>.adaptive-metric-grid{grid-column:1/-1}}
+
+/* Everyday food composer — compact, searchable, keyboard-safe. */
+#batchForm .everyday-food-search {display:grid;gap:.45rem;margin:.65rem 0;}
+#batchForm .everyday-food-search>label {margin:0;font-weight:650;}
+#batchForm #foodSearch {min-height:50px;border-radius:14px;background:var(--bg);font-size:16px;margin-top:.35rem;}
+#batchForm .everyday-capture {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;}
+#batchForm .everyday-capture .btn {min-width:0;min-height:44px;margin:0;padding:.45rem .35rem;font-size:.82rem;white-space:normal;overflow-wrap:normal;}
+#batchForm .signature-filters {margin:.2rem 0;gap:.35rem;}
+#batchForm .signature-filters .btn {min-height:44px;border-radius:12px;}
+#batchForm .everyday-search-options,#batchForm .everyday-repeat {border:1px solid var(--line);border-radius:12px;padding:.1rem .7rem;}
+#batchForm .everyday-search-options summary,#batchForm .everyday-repeat summary {min-height:44px;align-content:center;font-size:.85rem;font-weight:650;cursor:pointer;}
+#batchForm .everyday-repeat {margin:.8rem 0;}
+#batchForm .everyday-repeat[hidden],#batchForm .everyday-cart[hidden] {display:none;}
+#batchForm .signature-cart-overview {border-radius:12px;margin:.5rem 0;min-height:44px;}
+#batchForm .signature-cart-overview .btn {min-height:44px;}
+#batchForm .composer-results {max-height:clamp(9rem,38dvh,24rem);border:1px solid var(--line);border-radius:14px;padding:0 .55rem;overscroll-behavior:contain;}
+#batchForm .evo-food-result {padding:.5rem 0;}
+#batchForm .evo-food-result>.row {align-items:center;gap:.4rem;}
+#batchForm .evo-food-result .foodchoice {position:relative;min-width:0;padding-inline-end:30px;min-height:58px;}
+#batchForm .everyday-add-glyph {position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--soft);color:var(--accent);font-size:1.25rem;font-weight:600;}
+#batchForm .evo-food-result [data-action="cartfav"] {width:44px;min-width:44px;min-height:44px;}
+#batchForm .evo-food-result details {margin-left:0;}
+#batchForm .evo-food-result summary {min-height:44px;color:var(--muted);font-size:.78rem;}
+#batchForm .everyday-cart {padding:.6rem .7rem;border:1px solid var(--line);border-radius:14px;margin:.8rem 0;}
+#batchForm .everyday-cart h3 {margin:.1rem 0 .5rem;}
+#batchForm .meal-save {border-top:1px solid var(--line);padding:.55rem 0 max(.3rem,env(safe-area-inset-bottom));}
+#batchForm .meal-save .btn {min-height:50px;}
+@media(min-width:600px){#batchForm .everyday-capture{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:365px){#batchForm .evo-food-result>.row{gap:.25rem}#batchForm .evo-food-result .foodchoice{padding-inline-end:24px}#batchForm .everyday-add-glyph{width:20px;height:20px;font-size:1.1rem}}
+:root[data-short-viewport="true"] #batchForm .composer-results {max-height:clamp(6rem,35dvh,11rem);}
