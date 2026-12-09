@@ -170,6 +170,12 @@ document.addEventListener("click",event=>{
   document.querySelector('[data-adaptive-focus="'+adaptiveFocus+'"]')?.focus({preventScroll:true});
 });
 
+function homeActiveWorkout(){
+  const workout=readLive();
+  if(!workout)return "";
+  const progress=Athlete.progress(workout);
+  return '<section class="card premium-home-workout"><div><small class="muted">'+(workout.paused===null?"Тренировка в процессе":"Тренировка на паузе")+'</small><h2>'+esc(workout.name||"Силовая тренировка")+'</h2><p class="muted">'+esc(dateLabel(workout.date))+' · '+progress.done+' из '+progress.total+' подходов</p></div><button class="btn secondary" data-action="athlete-start">Продолжить</button></section>';
+}
 function home() {
   const actual = recorded(day) ? totals(day) : null;
   const goals = goalsAt(day);
@@ -205,6 +211,7 @@ function home() {
   return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="ux-home-date"><label class="date-field" aria-label="Выбрать дату"><span aria-hidden="true">Календарь</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day!==today()?'<button class="btn secondary ux-today" data-action="today">Сегодня</button>':""}</div></div>
     ${adaptiveWeek()}
     ${optionalProfilePrompt()}
+    ${homeActiveWorkout()}
     ${resumeDraftPanel()?`<div class="home-draft-resume">${resumeDraftPanel()}</div>`:""}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
