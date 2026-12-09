@@ -135,6 +135,11 @@ function refreshLiveClock() {
 }
 setInterval(refreshLiveClock, 1000);
 document.addEventListener("visibilitychange", refreshLiveClock);
+$("#sheet").addEventListener("close",()=>{
+  if($("#sheet").open||!$("#athlete-clock")||!["home","sport"].includes(page))return;
+  render();
+  $("#main [data-action=athlete-start]")?.focus({preventScroll:true});
+});
 
 const athleteOptions = (values, selected) =>
   Object.entries(values)
