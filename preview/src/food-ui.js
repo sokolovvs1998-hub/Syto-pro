@@ -326,6 +326,8 @@ function foodPicker(m, f, editing = false, plan = null) {
   );
   filterFood("");
   renderCart();
+  // Existing meals and preselected scan results open directly at portion review.
+  if(editing || f || plan?.slot) setMealReview(true);
 }
 let foodMode = "all",
   foodCategory23 = "all";
@@ -920,7 +922,15 @@ async function loadArchiveForForm(form,manual){
   };
   const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadLocal()]);
   refresh();
-  if(status&&form.isConnected)status.textContent=primary.some(r=>r.status==="rejected")?"Часть каталога недоступна. Доступные продукты показаны в поиске.":"";
+  if(status&&form.isConnected){
+    status.textContent="";
+    if(primary.some(r=>r.status==="rejected")){
+      status.append(document.createTextNode("Часть каталога недоступна. Доступные продукты показаны в поиске. "));
+      const retry=document.createElement("button");
+      retry.type="button";retry.className="btn plain";retry.dataset.action="load-archive";retry.textContent="Повторить загрузку";
+      status.append(retry);
+    }
+  }
 }
 
 document.addEventListener("click",event=>{
@@ -929,6 +939,15 @@ document.addEventListener("click",event=>{
 });
 
 
+function setMealReview(review){
+  if(!$("#batchForm") || (review&&!cart.length&&!editedMeal))return;
+  $("#uxSearchPane").hidden=review;
+  $("#uxCartPane").hidden=!review;
+  $("#uxReviewSave").hidden=review;
+  $("#uxCommitSave").hidden=!review;
+  $("#sheetbody").scrollTop=0;
+  $(review?"#cartHeading":"#foodSearch").focus({preventScroll:true});
+}
 document.addEventListener("click",event=>{
   const action=event.target.closest("#batchForm button")?.dataset.action;
   if(action==="allfoodfilter"||action==="resetfoodfilter"){
@@ -940,10 +959,8 @@ document.addEventListener("click",event=>{
     }
     filterFood($("#foodSearch").value);
   }
-  if(action==="cart-search"){ $("#uxSearchPane").hidden=false;$("#uxCartPane").hidden=true;$("#uxReviewSave").hidden=false;$("#uxCommitSave").hidden=true;$("#sheetbody").scrollTop=0;$("#foodSearch").focus({preventScroll:true}); }
-  if(action==="cart-review"){
-    if(!cart.length&&!editedMeal)return;$("#uxSearchPane").hidden=true;$("#uxCartPane").hidden=false;$("#uxReviewSave").hidden=true;$("#uxCommitSave").hidden=false;$("#cartHeading").focus({preventScroll:true});$("#sheetbody").scrollTop=0;
-  }
+  if(action==="cart-search")setMealReview(false);
+  if(action==="cart-review")setMealReview(true);
 });
 
 document.addEventListener("change", (event) => {
