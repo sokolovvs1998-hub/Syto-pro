@@ -352,9 +352,10 @@ function filterFood(q) {
       .slice(0, 60)
       .map(
         (f) =>
-          `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${f.brand&&!C.normalize(f.name).includes(C.normalize(f.brand))?esc(f.brand)+" · ":""}${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p>${foodProvenance(f)}</details></div>`,
+          `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${f.brand&&!C.normalize(f.name).includes(C.normalize(f.brand))?esc(f.brand)+" · ":""}${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span><span class="premium-selected-portion" data-selected-portion hidden></span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p>${foodProvenance(f)}</details></div>`,
       )
       .join("") || '<p class="empty">Нет подходящих продуктов. Уточните название или бренд либо добавьте продукт с этикетки.</p>';
+  updateCartSelection();
   const form=$("#batchForm");
   loadArchiveForForm(form,false);
   const code=SytoScan.canonical(q.trim());
@@ -371,6 +372,43 @@ function filterFood(q) {
     })().catch(()=>{if(exactBarcodeRequests.get(form)===code)exactBarcodeRequests.delete(form);});
   }else if(!code)exactBarcodeRequests.delete(form);
 }
+// Offer observed portions only for the same product and base unit; never
+// silently replace the standard portion with an inferred or future value.
+function lastMealPortion(product){
+  let last=null;
+  for(let i=S.food.length-1;i>=0;i--){
+    const entry=S.food[i];
+    if(entry.date>cartDay||entry.product.id!==product.id||Food.baseUnit(entry.product)!==Food.baseUnit(product)||!finite(entry.grams,1,5000))continue;
+    if(!last||entry.date>last.date)last=entry;
+  }
+  return last?.grams??null;
+}
+function cartPortionShortcuts(row,index){
+  const base=Food.baseUnit(row.product),label=Food.labels[base],last=lastMealPortion(row.product);
+  const values=[50,100,150,200];
+  const options=values.map(v=>[v,num(v)+" "+label]);
+  if(last!==null)options.push([last,"Прошлая: "+num(last,3)+" "+label]);
+  return '<div class="premium-portion-shortcuts" role="group" aria-label="Быстрая порция: '+esc(row.product.name)+'">'+options.map(([v,title])=>'<button type="button" class="btn plain" data-action="cart-portion" data-index="'+index+'" data-amount="'+v+'" aria-pressed="'+(row.grams===v)+'">'+esc(title)+'</button>').join("")+'</div>';
+}
+function updateCartSelection(){
+  const selected=new Map();
+  for(const row of cart){
+    const total=selected.get(row.product.id)||0;
+    selected.set(row.product.id,total+(Number.isFinite(row.grams)?row.grams:0));
+  }
+  for(const button of document.querySelectorAll("#foodList [data-action=cartadd]")){
+    const status=button.querySelector("[data-selected-portion]");
+    if(!status)continue;
+    const included=selected.has(button.dataset.id), amount=selected.get(button.dataset.id);
+    const product=included?cart.find(row=>row.product.id===button.dataset.id)?.product:null;
+    status.hidden=!included;
+    status.textContent=included?(amount>0?"Выбрано: "+num(amount,3)+" "+Food.labels[Food.baseUnit(product)]:"Выбрано · уточните порцию"):"";
+    button.closest(".evo-food-result")?.classList.toggle("is-selected",included);
+  }
+  for(const b of document.querySelectorAll("#cartRows [data-action=cart-portion]")){
+    b.setAttribute("aria-pressed",String(cart[Number(b.dataset.index)]?.grams===Number(b.dataset.amount)));
+  }
+}
 function renderCart() {
   const r = $("#cartRows");
   if (!r) return;
@@ -378,13 +416,14 @@ function renderCart() {
     cart
       .map(
         (x, i) =>
-          `<div class="entry food-edit-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div>${quantityControls(x, "cart", i)}<button type="button" class="iconbtn" data-action="cartdel" data-index="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button></div>`,
+          `<div class="entry food-edit-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div>${quantityControls(x, "cart", i)}<button type="button" class="iconbtn" data-action="cartdel" data-index="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button>${cartPortionShortcuts(x,i)}</div>`,
       )
       .join("") || '<p class="empty">Выберите продукты из списка.</p>';
   cartTotals();
 }
 function cartTotals() {
   if (!$("#cartTotals")) return;
+  updateCartSelection();
   updateMealShortcut();
   updateMealVisualReference();
   const invalid=cart.some(x=>!finite(x.grams,1,5000));
@@ -958,6 +997,19 @@ document.addEventListener("click",event=>{
       $("#foodSearch").value="";
     }
     filterFood($("#foodSearch").value);
+  }
+  if(action==="cart-portion"){
+    const button=event.target.closest("[data-action=cart-portion]");
+    const index=Number(button.dataset.index),amount=Number(button.dataset.amount),row=cart[index];
+    if(!row||!finite(amount,1,5000))return;
+    const editor=document.querySelector('#cartRows [data-measure-field="cart"][data-index="'+index+'"]');
+    if(!editor)return;
+    const unit=editor.querySelector("select");
+    if(unit)unit.value=Food.baseUnit(row.product);
+    editor.querySelector("input").value=String(amount);
+    readMeasure(row,editor,false);
+    cartTotals();
+    rememberScanDraft();
   }
   if(action==="cart-search")setMealReview(false);
   if(action==="cart-review")setMealReview(true);
