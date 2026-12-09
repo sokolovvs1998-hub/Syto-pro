@@ -22,7 +22,7 @@ def run(source,manifest,output,off):
  if not re.fullmatch(r"[a-z0-9-]{1,50}",meta["sourceId"]):raise ValueError("Invalid source ID")
  pack=json.loads(output.read_text(encoding="utf-8"))
  baseline=len(pack["entries"])
- ids={r["id"] for r in pack["entries"]};keys={key(r) for r in pack["entries"]}
+ ids={r["id"] for r in pack["entries"]};keys={key(r) for r in pack["entries"] if not r.get("gtin")}
  codes={r[0] for r in json.loads(off.read_text(encoding="utf-8"))["foods"]}
  codes.update(r["gtin"] for r in pack["entries"] if r.get("gtin"))
  skipped=Counter()
@@ -40,12 +40,14 @@ def run(source,manifest,output,off):
     ident="ru-fact-"+meta["sourceId"]+"-"+hashlib.sha256(sku.encode()).hexdigest()[:24]
     row={"id":ident,"brand":brand,"name":name,"category23":"unclassified","unit":"g" if basis=="100g" else "ml","k":k,"p":p,"f":fa,"c":c,"fib":None,"sourceUrl":url,"sourceKind":"licensed","sourceSku":sku,"market":[r["market"]],"license":meta["license"],"permissionEvidence":meta["permissionEvidence"]}
     if canonical:row["gtin"]=canonical
-    if ident in ids or key(row) in keys or canonical in codes:skipped["duplicate-or-conflict"]+=1;continue
-    pack["entries"].append(row);ids.add(ident);keys.add(key(row))
+    if ident in ids or (not canonical and key(row) in keys) or canonical in codes:skipped["duplicate-or-conflict"]+=1;continue
+    pack["entries"].append(row);ids.add(ident)
+    if not canonical:keys.add(key(row))
     if canonical:codes.add(canonical)
    except (KeyError,ValueError,TypeError,AttributeError) as e:skipped["invalid:"+str(e)]+=1
  if len(pack["entries"])>300000:raise ValueError("Pack limit exceeded")
- pack.setdefault("imports",[]).append({"source":meta["source"],"license":meta["license"],"permissionEvidence":meta["permissionEvidence"],"sha256":hashlib.sha256(source.read_bytes()).hexdigest(),"added":len(pack["entries"])-baseline,"skipped":dict(skipped)})
+ with source.open("rb") as raw: digest=hashlib.file_digest(raw,"sha256").hexdigest()
+ pack.setdefault("imports",[]).append({"source":meta["source"],"license":meta["license"],"permissionEvidence":meta["permissionEvidence"],"sha256":digest,"added":len(pack["entries"])-baseline,"skipped":dict(skipped)})
  temp=output.with_suffix(".tmp");temp.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\n",encoding="utf-8");temp.replace(output)
  return pack["imports"][-1]
 if __name__=="__main__":
