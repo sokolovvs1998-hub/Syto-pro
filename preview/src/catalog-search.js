@@ -114,7 +114,7 @@
       const foreignBrand=/^USDA Branded/.test(product.source||"");
       if(sourceFilter==="international"&&!foreignBrand)continue;
       if(["local-default","branded"].includes(sourceFilter)&&foreignBrand)continue;
-      if(sourceFilter==="regional"&&product.source!=="Open Food Facts · ODbL")continue;
+      if(sourceFilter==="regional"&&!["Open Food Facts · ODbL","Российская карточка товара"].includes(product.source))continue;
       if(sourceFilter==="branded"&&!product.brand)continue;
       if(sourceFilter==="reference"&&(product.brand||product.barcode))continue;
       const fav = favorite.has(product.id);
@@ -168,7 +168,7 @@
         Math.min(7, used) +
         (last ? 3 : 0);
       // Favor known regional sales markets for similarly matching text, never override exact GTIN.
-      if(q&&!barcode&&product.source==="Open Food Facts · ODbL")score+=product.market?.includes("en:russia")?40:product.market?.length?32:20;
+      if(q&&!barcode&&["Open Food Facts · ODbL","Российская карточка товара"].includes(product.source))score+=product.market?.includes("en:russia")?40:product.market?.length?32:20;
       if(q&&!barcode&&/[а-я]/i.test(q)&&/^USDA Branded/.test(product.source||""))score-=35;
       if (!q || options.mode === "recent") score += Math.min(30, last / 2);
       if (options.mode === "frequent") score += Math.min(500, used) * 2;

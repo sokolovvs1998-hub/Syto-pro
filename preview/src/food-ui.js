@@ -6,17 +6,18 @@ let searchState;
 const cachedFoodCatalog = Search.catalogCache(product => category23(product));
 
 function foodSearchState() {
-  const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current(), usda=SytoBrands.usda(), international=SytoBrands.extra();
+  const archive = SytoArchive.current(), packs=SytoFoodPacks.current(), brands=SytoBrands.current(), local=SytoBrands.local(), usda=SytoBrands.usda(), international=SytoBrands.extra();
   const asOf=today();
-  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.usda===usda && searchState.international===international && searchState.asOf===asOf)
+  if (searchState?.state === S && searchState.archive === archive && searchState.packs===packs && searchState.brands===brands && searchState.local===local && searchState.usda===usda && searchState.international===international && searchState.asOf===asOf)
     return searchState;
-  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands, usda, international);
+  const catalog = cachedFoodCatalog(S.custom, FOODS, archive, packs, brands, local, usda, international);
   const recent = Search.recentEntries(S.food,asOf);
   searchState = {
     state: S,
     archive,
     packs,
     brands,
+    local,
     usda,
     international,
     asOf,
@@ -835,7 +836,7 @@ async function loadArchiveForForm(form,manual){
     if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
     if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
   };
-  const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load()]);
+  const primary=await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadLocal()]);
   refresh();
   if(status&&form.isConnected)status.textContent=primary.some(r=>r.status==="rejected")?"Часть каталога недоступна. Доступные продукты показаны в поиске.":"";
 }
