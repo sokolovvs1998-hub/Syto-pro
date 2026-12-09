@@ -54,13 +54,14 @@ function patchLive(update, redraw = true) {
 function athletePanel() {
   const d = readLive(),
     a = Athlete.state(S);
-  return `<section class="card"><h2>Активная тренировка</h2>
+  const p=d?Athlete.progress(d):null;
+  return `<section class="card premium-athlete-start"><div class="premium-athlete-heading"><div><p class="muted">${d?"Незавершённое занятие":"Силовой дневник"}</p><h2>${d?esc(d.name||"Силовая тренировка"):"Тренировка"}</h2></div>${d?'<span class="athlete-live-status">'+(d.paused===null?"В процессе":"На паузе")+'</span>':""}</div>
+    ${d?`<div class="athlete-start-progress"><strong>${p.done} <small>из ${p.total} подходов</small></strong><span>${dateLabel(d.date)}</span>${p.total?'<meter min="0" max="'+p.total+'" value="'+p.done+'" aria-label="Выполненные подходы"></meter>':""}</div>`:""}
     <div class="row wrap">
-      <button class="btn" data-action="athlete-start">${d ? "Продолжить тренировку" : "Начать тренировку"}</button>
+      <button class="btn premium-athlete-primary" data-action="athlete-start">${d ? "Продолжить тренировку" : "Начать тренировку"}</button>
       ${!d ? '<button class="btn secondary" data-action="athlete-repeat">Повторить занятие</button>' : ""}
       <button class="btn secondary" data-action="athlete-library">Упражнения</button>
     </div>
-    ${d ? `<p class="muted">${esc(d.name || "Силовая тренировка")} · ${dateLabel(d.date)}</p>` : ""}
     ${a.templates.length ? `<details><summary>Шаблоны</summary>${a.templates.map((t) => `<div class="entry row"><button class="btn secondary grow" data-action="athlete-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="athlete-template-edit" data-id="${esc(t.id)}" aria-label="Изменить шаблон">✎</button></div>`).join("")}</details>` : ""}
     </section>${typeof athleteCalendar === "function" ? athleteCalendar() : ""}${typeof athleteRecoveryPanel === "function" ? athleteRecoveryPanel() : ""}${typeof athleteStrengthPanel === "function" ? athleteStrengthPanel() : ""}${typeof athleteNutritionCard === "function" ? athleteNutritionCard(day) : ""}`;
 }
@@ -83,9 +84,9 @@ function showLive() {
   liveReturn = "workout";
   openSheet(
     "Тренировка",
-    `<div class="athlete-livebar"><div><b id="athlete-clock"></b><div class="muted" id="athlete-rest" role="timer"></div><small class="muted" id="athlete-progress"></small></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div>
+    `<div class="athlete-livebar"><div><b id="athlete-clock"></b><div class="muted" id="athlete-rest" role="timer"></div><small class="muted" id="athlete-progress"></small></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><meter class="athlete-live-meter" id="athlete-live-meter" min="0" max="1" value="0" aria-label="Выполненные подходы"></meter><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div>
     <p class="muted">Дата занятия: ${dateLabel(liveWorkout.date)}</p><label>Название занятия<input id="athlete-name" maxlength="120" value="${esc(liveWorkout.name)}"></label><div id="athlete-rows"></div>
-    <div class="athlete-live-footer"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn secondary" data-action="athlete-next">К подходу</button><div class="evo-next-set"><p class="muted" id="athlete-next-label"></p><button class="btn full" data-action="athlete-check-next" aria-describedby="athlete-next-label">Отметить подход</button></div><button class="btn plain" data-action="athlete-review">Завершить тренировку</button></div>
+    <div class="athlete-live-footer"><button class="btn secondary" data-action="athlete-add">Добавить упражнение</button><button class="btn secondary" data-action="athlete-next">К подходу</button><div class="evo-next-set"><p class="muted" id="athlete-next-label"></p><p class="athlete-next-values" id="athlete-next-values"></p><button class="btn full" data-action="athlete-check-next" aria-describedby="athlete-next-label">Отметить подход</button></div><button class="btn plain" data-action="athlete-review">Завершить тренировку</button></div>
     <button class="btn plain" data-action="athlete-discard">Удалить черновик</button>`,
   );
   drawLive();
@@ -112,12 +113,25 @@ function refreshLiveClock() {
   $("#athlete-rest-actions").hidden=rest===null;
   const p=Athlete.progress(liveWorkout);
   $("#athlete-progress").textContent="Подходы: "+p.done+" / "+p.total;
+  const meter=$("#athlete-live-meter");
+  meter.max=Math.max(1,p.total);meter.value=p.done;
+  meter.hidden=!p.total;
+  const next=p.next?liveWorkout.exercises[p.next.i]:null;
+  const nextSet=next?.sets[p.next.j];
+  const values=$("#athlete-next-values");
+  const description=nextSet?(nextSet.reps==null?"Укажите количество":num(nextSet.reps)+(next.unit==="seconds"?" с":" повт."))+(next.mode==="body"?" · вес тела":nextSet.load==null?" · укажите вес":" · "+num(nextSet.load,1)+" кг"):"";
+  if(values.textContent!==description)values.textContent=description;
+  values.hidden=!description;
   $('[data-action="athlete-next"]').disabled=p.next===null;
   $('[data-action="athlete-check-next"]').disabled = !p.next || liveWorkout.paused !== null;
   const label = $("#athlete-next-label");
   const caption = p.next ? "Подход " + (p.next.j + 1) + " · " + liveWorkout.exercises[p.next.i].name
     : p.total ? "Все подходы отмечены" : "Добавьте упражнение";
   if (label.textContent !== caption) label.textContent = caption;
+  for(const row of document.querySelectorAll("#athlete-rows [data-set-index]")){
+    const i=Number(row.closest("[data-ex-index]").dataset.exIndex),j=Number(row.dataset.setIndex);
+    row.classList.toggle("athlete-set-next",p.next?.i===i&&p.next?.j===j);
+  }
 }
 setInterval(refreshLiveClock, 1000);
 document.addEventListener("visibilitychange", refreshLiveClock);
@@ -510,7 +524,7 @@ function workoutInput(ev) {
     return;
   }
   const i = Number(t.closest("[data-ex-index]").dataset.exIndex);
-  patchLive(
+  const saved=patchLive(
     (d) => {
       if (t.dataset.athleteRow !== undefined) {
         d.exercises[i][t.dataset.athleteRow] = t.value;
@@ -532,6 +546,15 @@ function workoutInput(ev) {
     },
     t.dataset.athleteRow !== undefined || t.dataset.athleteValue === "kind",
   );
+  // A cleared required field can unset a completed set in the draft.
+  // Keep the visible mark in sync without replacing the focused input.
+  if(saved&&t.dataset.athleteValue!==undefined&&t.dataset.athleteValue!=="kind"){
+    const row=t.closest("[data-set-index]");
+    const set=liveWorkout.exercises[i].sets[Number(row.dataset.setIndex)];
+    row.classList.toggle("athlete-set-done",set.done);
+    row.querySelector('[data-action="athlete-check"]').setAttribute("aria-pressed",String(set.done));
+    refreshLiveClock();
+  }
 }
 document.addEventListener("input", workoutInput);
 document.addEventListener("submit", async (ev) => {
