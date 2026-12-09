@@ -1,0 +1,28 @@
+name: Retail public catalogue research
+on:
+  push:
+    branches: [develop/ru-market-catalog]
+    paths:
+      - 'scripts/collect-retail-research.py'
+      - '.github/workflows/syto-retail-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    if: github.ref == 'refs/heads/develop/ru-market-catalog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tests/retail_research_test.py
+      - run: python3 -u scripts/collect-retail-research.py research/vkusvill.json --limit 200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retail-research-only
+          path: research/
+          if-no-files-found: warn
