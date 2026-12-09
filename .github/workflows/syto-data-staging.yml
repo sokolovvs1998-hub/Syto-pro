@@ -5,6 +5,9 @@ on:
     paths:
       - 'syto_catalog/**'
       - 'tests/catalog_staging_test.py'
+      - 'tests/catalog_staging_e2e_test.py'
+      - 'scripts/import-licensed-regional.py'
+      - 'tests/licensed_regional_import_test.py'
       - '.github/workflows/syto-data-staging.yml'
   workflow_dispatch:
 permissions:
@@ -18,4 +21,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tests -p catalog_staging_test.py -v
+      - run: python -m unittest discover -s tests -p 'catalog_staging*test.py' -v
+      - run: python -m unittest discover -s tests -p licensed_regional_import_test.py -v

@@ -171,6 +171,7 @@ def export(db_path,csv_path,manifest_path):
             writer=csv.DictWriter(f,fieldnames=FIELDS);writer.writeheader()
             for (payload,) in db.execute("SELECT payload FROM observations o WHERE "+EXPORT_WHERE+" ORDER BY id"):
                 writer.writerow(json.loads(payload))
+        with csv_path.open("rb") as f:manifest["reviewedSha256"]=hashlib.file_digest(f,"sha256").hexdigest()
         with manifest_path.open("x",encoding="utf-8") as f:json.dump(manifest,f,ensure_ascii=False,indent=2)
     finally:db.close()
 

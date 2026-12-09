@@ -9,6 +9,7 @@ def norm(s):
 def gtin(s):
  if not re.fullmatch(r"\d{8}|\d{12,14}",s) or set(s)=={"0"}:return None
  if (10-sum(int(v)*(3 if i%2==0 else 1) for i,v in enumerate(reversed(s[:-1])))%10)!=int(s[-1]):return None
+ if s.zfill(14)[1:3] in {"02","20","21","22","23","24","25","26","27","28","29"}:return None
  return s.zfill(14)
 def num(s,limit):
  v=float(s.replace(",","."))
@@ -20,6 +21,8 @@ def run(source,manifest,output,off):
  meta=json.loads(manifest.read_text(encoding="utf-8"))
  if meta.get("offlineRedistributionAllowed") is not True or not all(isinstance(meta.get(k),str) and meta[k].strip() for k in ("source","license","permissionEvidence","sourceId")):raise ValueError("Explicit offline redistribution permission required")
  if not re.fullmatch(r"[a-z0-9-]{1,50}",meta["sourceId"]):raise ValueError("Invalid source ID")
+ with source.open("rb") as raw: digest=hashlib.file_digest(raw,"sha256").hexdigest()
+ if meta.get("reviewedSha256") is not None and meta["reviewedSha256"]!=digest:raise ValueError("Reviewed CSV checksum mismatch")
  pack=json.loads(output.read_text(encoding="utf-8"))
  baseline=len(pack["entries"])
  ids={r["id"] for r in pack["entries"]};keys={key(r) for r in pack["entries"] if not r.get("gtin")}
@@ -46,8 +49,7 @@ def run(source,manifest,output,off):
     if canonical:codes.add(canonical)
    except (KeyError,ValueError,TypeError,AttributeError) as e:skipped["invalid:"+str(e)]+=1
  if len(pack["entries"])>300000:raise ValueError("Pack limit exceeded")
- with source.open("rb") as raw: digest=hashlib.file_digest(raw,"sha256").hexdigest()
- pack.setdefault("imports",[]).append({"source":meta["source"],"license":meta["license"],"permissionEvidence":meta["permissionEvidence"],"sha256":digest,"added":len(pack["entries"])-baseline,"skipped":dict(skipped)})
+ pack.setdefault("imports",[]).append({"source":meta["source"],"license":meta["license"],"permissionEvidence":meta["permissionEvidence"],"sha256":digest,"originalSha256":meta.get("originalSha256",digest),"added":len(pack["entries"])-baseline,"skipped":dict(skipped)})
  temp=output.with_suffix(".tmp");temp.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\n",encoding="utf-8");temp.replace(output)
  return pack["imports"][-1]
 if __name__=="__main__":

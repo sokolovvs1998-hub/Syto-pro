@@ -11,3 +11,5 @@ python scripts/import-licensed-regional.py reviewed.csv reviewed-rights.json
 ```
 
 The SQLite database keeps accepted observations, duplicates, and conflicting identities; exports exclude conflicting SKU and GTIN groups. It never fills missing macros from other records or merges different barcodes just because names match. Distinct barcode-less SKU records are retained in staging. The downstream importer preserves distinct valid GTINs even when names and macros match. Exact barcode-less matches are conservatively deduplicated; review the source SKU report. Preserve the original file and manifest to reproduce the import. Review reports and actual redistribution rights before publishing. Do not commit temporary databases or raw supplier files. No new real products are included by this change.
+
+The reviewed manifest records both source and exported CSV checksums. The runtime importer rejects a changed reviewed CSV before modifying the target. End-to-end CI uses synthetic fixtures only and tests distinct GTINs, conflict quarantine, idempotence, and unchanged existing records. Optional reader formats are not covered by this end-to-end test.
