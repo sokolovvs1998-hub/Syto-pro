@@ -176,12 +176,12 @@ function home() {
     weekday: "long", day: "numeric", month: "long",
   });
   const grouped = new Map(MEALS.map((meal) => [meal, []]));
-  for (const item of dayFood(day)) grouped.get(item.meal).push(item);
+  for (const item of dayFood(day)) { if (grouped.has(item.meal)) grouped.get(item.meal).push(item); }
   const statuses = MEALS.map((meal) => {
     const food = grouped.get(meal) || [];
     const energy = food.length ? E.sum(food).k : null;
-    return `<div class="meal-line"><button class="meal-open" data-action="${food.length ? "edit-meal" : "addfood"}" data-meal="${meal}">${meal}</button>
-      <span class="muted">${food.length ? (energy === null ? "Калории не указаны" : num(energy) + " ккал") : "Пока пусто"}</span>
+    return `<div class="meal-line everyday-meal"><button class="meal-open" data-action="${food.length ? "edit-meal" : "addfood"}" data-meal="${meal}"><span>${meal}</span><small>${food.length ? "Позиций: " + num(food.length) : "Нет записей"}</small></button>
+      <span class="muted everyday-meal-energy">${food.length ? (energy === null ? "— ккал" : num(energy) + " ккал") : "—"}</span>
       <button class="iconbtn" data-action="addfood" data-meal="${meal}" aria-label="Добавить продукты, ${meal}">${icon("plus")}</button></div>`;
   }).join("");
   const macros = [["p", "Белки"], ["f", "Жиры"], ["c", "Углеводы"]].map(([key, label]) => {
@@ -196,7 +196,7 @@ function home() {
   const progress = target && calories !== null
     ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, calories)}" aria-label="Доля дневного ориентира калорий"></meter>`
     : "";
-  return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div>${datebar()}</div>
+  return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="everyday-date-tools"><label class="date-field everyday-date-field"><span aria-hidden="true">${day.split("-").reverse().join(".")}</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day !== today() ? '<button class="btn secondary" data-action="today">Сегодня</button>' : ""}</div></div>
     ${adaptiveWeek()}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
@@ -211,29 +211,22 @@ function home() {
       <div class="evo-macros">${macros}</div>
       <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
     </section>`:""}
+    <section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
     ${adaptiveMetrics(day)}
-    <section class="card meal-overview evo-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
     ${dayWorkspace(day)}
     </div>`;
 }
 
 function dayWorkspace(date) {
-  const training = daySport(date);
-  const weight = date <= today() ? byDate("weights", date)[0] : null;
-  const r = date <= today() ? recoveryDay(date) : {};
-  const minutes = training.reduce((sum, w) => sum + w.minutes, 0);
-  return `<section class="card signature-quick evo-day-tasks"><h2>План и состояние</h2>
+  return `<section class="card signature-quick evo-day-tasks"><h2>Планирование</h2>
       <div class="evo-task-list">
         <button class="evo-task" data-action="open-planner"><span>План питания</span><small>Меню и покупки</small>${icon("right")}</button>
-        ${showWidget("sport") ? `<button class="evo-task" data-action="nav" data-page="sport"><span>Тренировки</span><small>${training.length ? num(minutes) + " мин" : "Открыть журнал"}</small>${icon("right")}</button>` : ""}
-        ${date <= today() ? `<button class="evo-task" data-action="weight"><span>Вес</span><small>${weight ? num(weight.kg, 1) + " кг" : "Записать"}</small>${icon("right")}</button>` : ""}
-        ${showWidget("recovery") && date <= today() ? `<button class="evo-task" data-action="athlete-recovery"><span>Восстановление</span><small>${r.sleep == null ? "Сон и состояние" : num(r.sleep, 1) + " ч сна"}</small>${icon("right")}</button>` : ""}
       </div>
     </section>
 
     ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
-    ${intelligenceWeekPanel()}
+    <details class="card everyday-insights"><summary>Аналитика недели</summary>${intelligenceWeekPanel()}</details>
     ${showWidget("coach") ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
 }
 
