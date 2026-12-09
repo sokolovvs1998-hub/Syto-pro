@@ -1,7 +1,7 @@
 name: SYTO Adaptive Performance verification
 on:
   push:
-    branches: [develop/adaptive-performance, develop/adaptive-ux]
+    branches: [develop/adaptive-performance, develop/adaptive-ux, develop/ru-market-catalog]
     paths:
       - 'preview/**'
       - 'tests/**'
