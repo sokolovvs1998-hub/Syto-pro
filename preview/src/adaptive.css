@@ -253,3 +253,18 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 @media(prefers-reduced-motion:reduce){
  .adaptive-home button,.adaptive-week-days button {transition:none;}
 }
+
+/* Daily food entry: selection feedback without interrupting multi-item search. */
+#batchForm .evo-food-result {border-radius:12px;padding:.65rem .5rem;}
+#batchForm .evo-food-result.is-selected {background:var(--soft);}
+#batchForm .premium-selected-portion {display:block;width:fit-content;max-width:100%;padding:.18rem .5rem;margin-top:.25rem;border-radius:7px;background:var(--card);color:var(--accent);font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums;}
+#batchForm .premium-portion-shortcuts {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.2rem;}
+#batchForm .premium-portion-shortcuts button {min-height:44px;padding:.35rem .55rem;border:1px solid var(--line);border-radius:11px;font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#batchForm .premium-portion-shortcuts button[aria-pressed="true"] {background:var(--soft);color:var(--accent);border-color:var(--accent);}
+#cartRows .signature-cart-product {min-width:0;overflow-wrap:anywhere;}
+#cartRows .food-quantity input {font-size:16px;font-variant-numeric:tabular-nums;}
+#cartRows .food-edit-row {padding-block:.8rem;}
+@media(max-width:365px){
+ #batchForm .premium-portion-shortcuts {gap:.25rem;}
+ #batchForm .premium-portion-shortcuts button {padding-inline:.4rem;}
+}
