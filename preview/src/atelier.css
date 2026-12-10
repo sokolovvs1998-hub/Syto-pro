@@ -528,3 +528,18 @@ body:has(.swiss-home){background:var(--bg)}
 @media(max-width:355px){.swiss-hero h1{font-size:35px}.swiss-mark{right:8px;height:70px}.swiss-energy,.swiss-week,.swiss-night{padding:12px}.swiss-tiles>button{padding:10px}.swiss-bars{gap:1px}}
 
 .swiss-energy{position:relative;isolation:isolate;overflow:hidden}.swiss-energy>div:not(.swiss-photo){position:relative;z-index:1}.swiss-photo{position:absolute;inset:0;z-index:0;opacity:.19;pointer-events:none}.swiss-photo .home-backdrop{position:absolute;inset:0}.swiss-extra{font-size:14px;min-width:0}.swiss-extra>summary{min-height:44px;align-content:center;font-weight:650;color:var(--sw-muted);cursor:pointer}
+
+/* Optical fit for Cyrillic headings and compact portrait screens. */
+.swiss-home{gap:10px}
+.swiss-hero{min-height:115px;padding:5px 0 10px}
+.swiss-hero h1{font-size:clamp(31px,9.6vw,56px);line-height:1.04;letter-spacing:-.045em;font-weight:850;margin:6px 0 7px}
+.swiss-mark{height:78px;top:19px;right:13px}
+.swiss-energy,.swiss-week,.swiss-night{padding:13px}
+.swiss-energy-number{margin:4px 0 8px}
+.swiss-tiles>button{min-height:97px}
+.swiss-period{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--sw-muted)}
+.swiss-period button{background:var(--sw-panel);border:1px solid var(--sw-line);color:var(--sw-ink);width:44px;min-height:44px;border-radius:8px;font:inherit;font-size:22px}
+.swiss-bars{background:linear-gradient(to bottom,var(--sw-line) 1px,transparent 1px,transparent 72px,var(--sw-line) 72px,var(--sw-line) 73px,transparent 73px);background-size:100% 146px;background-repeat:no-repeat}
+.swiss-bar-space{background:none}
+.swiss-bar-space i{width:72%}
+@media(max-width:355px){.swiss-hero h1{font-size:31px}.swiss-mark{height:64px;right:7px}.swiss-energy,.swiss-week,.swiss-night{padding:11px}}
