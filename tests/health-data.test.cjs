@@ -128,3 +128,30 @@ test("explicit deletion removes provider data and corrections from both on-devic
   assert.equal((await Store.read(db, "previous")).healthData.records.length, 0);
   db.close();
 });
+
+test("sleep stages survive imports, legacy records, correction and source selection", () => {
+  const h = H.state({}), start=Date.parse("2026-12-05T23:00:00Z"), hour=3600000;
+  const row=raw("night",{type:"sleep",start,end:start+4*hour,value:3,method:"asleep",sleepStages:[
+    {start,end:start+hour,kind:"light"},{start:start+hour,end:start+2*hour,kind:"deep"},
+    {start:start+2*hour,end:start+3*hour,kind:"awake"},{start:start+3*hour,end:start+4*hour,kind:"rem"}
+  ]});
+  const range={from:start-hour,to:start+5*hour,types:["sleep"]};
+  h.records=H.planImport(h,"android",[row],range,now).records;
+  assert.ok(H.valid(JSON.parse(JSON.stringify(h))));
+  assert.equal(H.daily(h,"sleep").observations.get("2026-12-06"),3);
+  assert.equal(H.sleepTimeline(h,"2026-12-06").duration.awake,60);
+  assert.equal(H.sleepTimeline(h,"2026-12-06").duration.deep,60);
+  assert.equal(H.planImport(h,"android",[row],range,now).counts.unchanged,1);
+  const legacy={...row};delete legacy.sleepStages;
+  h.records=H.planImport(h,"android",[legacy],range,now).records;
+  assert.equal(h.records[0].sleepStages.length,4);
+  h.records[0].correction={value:3.5,at:now};
+  assert.equal(H.sleepTimeline(h,"2026-12-06").corrected,true);
+  assert.equal(H.daily(h,"sleep").observations.get("2026-12-06"),3.5);
+  assert.equal(H.normalize("android",{...row,value:4},now),null);
+  assert.equal(H.normalize("android",{...row,sleepStages:[{start,end:start+hour,kind:"light"},{start,end:start+hour,kind:"deep"}]},now),null);
+  h.records=H.planImport(h,"apple",[legacy],range,now).records;
+  assert.equal(H.sleepTimeline(h,"2026-12-06").status,"unavailable");
+  h.choices.sleep=H.sourceKey(h.records[0]);
+  assert.equal(H.sleepTimeline(h,"2026-12-06").status,"recorded");
+});
