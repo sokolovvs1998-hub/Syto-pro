@@ -19,42 +19,30 @@ function scheduledTraining(date) {
   return programSlots(date).filter((slot) => slot.template !== null);
 }
 function athleteCalendar() {
-  const a = Athlete.state(S),
-    week = monday(athleteWeek || day),
-    dates = Array.from({ length: 7 }, (_, i) => shift(week, i));
-  const names = new Map(a.templates.map((t) => [t.id, t.name])),
-    programs = new Map(a.programs.map((p) => [p.id, p.name]));
-  const finished = new Set(S.sport.map((w) => w.athlete?.slot).filter(Boolean));
-  return `<section class="card"><h2>Программы и календарь</h2><div class="row wrap">
-    <button class="btn secondary" data-action="athlete-preset-library">Готовые программы</button>
-    <button class="btn plain" data-action="athlete-program-new">Создать программу</button>
-    <button class="btn plain" data-action="athlete-template-new">Создать шаблон</button></div>
-    ${a.programs.map((p) => `<div class="entry row between"><span>${esc(p.name)} · ${p.weeks} нед.</span><button class="btn plain" data-action="athlete-program-edit" data-id="${esc(p.id)}">Изменить</button></div>`).join("")}
-    <div class="row between"><button class="iconbtn" data-action="athlete-week-prev" aria-label="Предыдущая неделя">‹</button><b>${dateLabel(dates[0])} — ${dateLabel(dates[6])}</b><button class="iconbtn" data-action="athlete-week-next" aria-label="Следующая неделя">›</button></div>
-    ${dates
-      .map(
-        (
-          d,
-          i,
-        ) => `<div class="entry"><b>${programWeekdays[i]}</b><span class="muted"> · ${dateLabel(d)}</span>
-      ${
-        programSlots(d)
-          .map(
-            (
-              s,
-            ) => `<div class="row wrap"><span>${esc(names.get(s.template) || (s.template ? "Шаблон удалён" : "День отдыха"))}${s.time ? " · " + s.time : ""}${finished.has(s.id) ? " · выполнено" : ""}${s.template&&a.programs.find(p=>p.id===s.program)?.cycle?.lightWeeks.includes(s.cycleWeek??Athlete.cycleWeek(a.programs.find(p=>p.id===s.program),s.date))?" · облегчённая неделя":""} · ${esc(programs.get(s.program) || "Программа")}</span>
-      ${!finished.has(s.id) && s.template && names.has(s.template) && d <= today() ? `<button class="btn plain" data-action="athlete-slot-start" data-id="${esc(s.id)}">Начать</button>` : ""}
-      ${!finished.has(s.id) && s.template ? `<button class="btn plain" data-action="athlete-slot-move" data-id="${esc(s.id)}">Перенести</button>` : ""}</div>`,
-          )
-          .join("") ||
-        '<p class="muted">В программе ничего не запланировано</p>'
-      }</div>`,
-      )
-      .join("")}
-  </section>`;
+  const a=Athlete.state(S),week=monday(athleteWeek||day),dates=Array.from({length:7},(_,i)=>shift(week,i));
+  const names=new Map(a.templates.map(t=>[t.id,t.name])),programs=new Map(a.programs.map(p=>[p.id,p])),finished=new Set(S.sport.map(w=>w.athlete?.slot).filter(Boolean));
+  const slots=dates.map(date=>({date,entries:programSlots(date)}));
+  const scheduled=slots.flatMap(x=>x.entries).filter(s=>s.template),done=scheduled.filter(s=>finished.has(s.id)).length;
+  return `<section class="card atelier-program-card"><div class="atelier-program-title"><div><small>Ваш план</small><h2>Программы и календарь</h2></div><button class="iconbtn" data-action="athlete-program-new" aria-label="Создать программу">${icon("plus")}</button></div>
+    <div class="atelier-program-week"><button class="iconbtn" data-action="athlete-week-prev" aria-label="Предыдущая неделя">‹</button><b>${dateLabel(dates[0])} — ${dateLabel(dates[6])}</b><button class="iconbtn" data-action="athlete-week-next" aria-label="Следующая неделя">›</button></div>
+    <div class="atelier-program-strip" aria-label="Расписание недели">${slots.map(({date,entries},i)=>`<button type="button" data-atelier-program-date="${date}" aria-label="${programWeekdays[i]}, ${dateLabel(date)}, занятий: ${entries.filter(s=>s.template).length}" ${date===today()?'aria-current="date"':""}><small>${programWeekdays[i].slice(0,2)}</small><b>${Number(date.slice(-2))}</b><i class="${entries.some(s=>s.template&&!finished.has(s.id))?"planned":entries.some(s=>s.template&&finished.has(s.id))?"done":""}"></i></button>`).join("")}</div>
+    <div class="atelier-program-progress"><span>Выполнено занятий</span><b>${done} / ${scheduled.length}</b></div>${scheduled.length?`<progress max="${scheduled.length}" value="${done}" aria-label="Выполнено занятий недели"></progress>`:""}
+    <div class="atelier-program-days">${slots.map(({date,entries},i)=>`<div class="atelier-program-day" data-atelier-program-row="${date}"><div class="atelier-program-day-label"><b>${programWeekdays[i]}</b><small>${dateLabel(date)}</small></div><div class="atelier-program-day-content">${entries.map(s=>{
+      const p=programs.get(s.program),complete=finished.has(s.id),light=Boolean(s.template&&p?.cycle?.lightWeeks.includes(s.cycleWeek??Athlete.cycleWeek(p,s.date)));
+      return `<div class="atelier-program-slot"><b>${esc(names.get(s.template)||(s.template?"Шаблон удалён":"День отдыха"))}</b><small>${[s.time,complete?"Выполнено":"",light?"Облегчённая неделя":"",p?.name||"Программа"].filter(Boolean).map(esc).join(" · ")}</small><div class="row wrap">${!complete&&s.template&&names.has(s.template)&&date<=today()?'<button class="btn secondary" data-action="athlete-slot-start" data-id="'+esc(s.id)+'">Начать</button>':""}${!complete&&s.template?'<button class="btn plain" data-action="athlete-slot-move" data-id="'+esc(s.id)+'">Перенести</button>':""}</div></div>`;
+    }).join("")||'<small class="muted">Нет плана</small>'}</div></div>`).join("")}</div>
+    <div class="atelier-program-actions"><button class="btn secondary" data-action="athlete-preset-library">Готовые программы</button><button class="btn secondary" data-action="athlete-template-new">Создать шаблон</button></div>
+    ${a.programs.length?`<details><summary>Мои программы · ${a.programs.length}</summary>${a.programs.map(p=>`<div class="entry row between"><span>${esc(p.name)} · ${p.weeks} нед.</span><button class="btn plain" data-action="athlete-program-edit" data-id="${esc(p.id)}">Изменить</button></div>`).join("")}</details>`:""}</section>`;
 }
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-atelier-program-date]");if(!b)return;
+  const row=[...document.querySelectorAll("[data-atelier-program-row]")].find(x=>x.dataset.atelierProgramRow===b.dataset.atelierProgramDate);
+  if(!row)return;
+  row.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  if(typeof atelierMotion==="function")atelierMotion(row);
+});
 function presetLibrary(){
-  openSheet("Готовые тренировочные программы", '<label>Найти программу<input id="athletePresetSearch" type="search" placeholder="Хоккей, гантели, бег…"></label>' + Athlete.programPresets().map(p=>`<section class="entry" data-preset-text="${esc(p.name+" "+p.level+" "+p.equipment)}"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.level)} · ${esc(p.equipment)} · ${p.weeks} нед.</p><button class="btn secondary" data-action="athlete-preset-preview" data-id="${esc(p.id)}">Посмотреть программу</button></section>`).join("")+'<p class="notice">Это редактируемые примеры, а не персональное назначение нагрузки. Выбирайте посильный вариант.</p>');
+  openSheet("Готовые тренировочные программы", '<label>Найти программу<input id="athletePresetSearch" type="search" placeholder="Хоккей, гантели, бег…"></label>' + Athlete.programPresets().map(p=>`<section class="entry atelier-preset-card" data-preset-text="${esc(p.name+" "+p.level+" "+p.equipment)}"><h3>${esc(p.name)}</h3><p class="muted">${esc(p.level)} · ${esc(p.equipment)} · ${p.weeks} нед.</p><button class="btn secondary" data-action="athlete-preset-preview" data-id="${esc(p.id)}">Посмотреть программу</button></section>`).join("")+'<p class="notice">Это редактируемые примеры, а не персональное назначение нагрузки. Выбирайте посильный вариант.</p>');
 }
 document.addEventListener("input",event=>{
   if(event.target.id!=="athletePresetSearch")return;
