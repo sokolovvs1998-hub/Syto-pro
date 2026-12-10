@@ -96,11 +96,6 @@ function orbitSettingsView(open){
     if(panel)panel.hidden=!open||b.dataset.signatureTarget!==atelierSelected.settings;
   }
 }
-document.addEventListener("click",e=>{
-  if(!e.target.closest("[data-orbit-settings-back]"))return;
-  orbitSettingsView(false);window.scrollTo(0,0);
-  document.querySelector(".orbit-settings-index button")?.focus({preventScroll:true});
-});
 function signatureSettingsIndex(){
   const health=SytoHealthData.state(S).records.length;
   const sections=[
@@ -112,7 +107,7 @@ function signatureSettingsIndex(){
     ["settings-backup","Резервные копии","Сохранение и перенос"]
   ];
   const orbit=orbitEnabled();
-  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back hidden>'+icon("left")+' Все настройки</button>':"");
+  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back data-action="orbit-settings-back" hidden>'+icon("left")+' Все настройки</button>':"");
 }
 
 
