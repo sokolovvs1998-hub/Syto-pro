@@ -14,10 +14,17 @@ function signatureProgressIndex(p){
 }
 // Keep sections mounted so unsaved fields survive switching within a page.
 const atelierSelected={progress:"progress-comparison",settings:"settings-profile",food:"food-journal",sport:"sport-today"};
-function atelierActivate(nav,key){
+function atelierMotion(element,direction=0){
+  if(!element?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  for(const animation of element.getAnimations?.()||[])if(animation.id==="atelier-motion")animation.cancel();
+  const animation=element.animate([{opacity:.5,transform:"translate3d("+(direction*12)+"px,5px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:210,easing:"cubic-bezier(.2,.75,.25,1)"});
+  animation.id="atelier-motion";
+}
+function atelierActivate(nav,key,animate=false){
   const group=nav.dataset.atelierGroup;
   const buttons=[...nav.querySelectorAll("[data-signature-target]")];
   if(!buttons.some(b=>b.dataset.signatureTarget===key&&document.getElementById(key)))return false;
+  const previous=atelierSelected[group],direction=Math.sign(buttons.findIndex(b=>b.dataset.signatureTarget===key)-buttons.findIndex(b=>b.dataset.signatureTarget===previous));
   atelierSelected[group]=key;
   for(const b of buttons){
     const id=b.dataset.signatureTarget,panel=document.getElementById(id),selected=id===key;
@@ -25,6 +32,7 @@ function atelierActivate(nav,key){
     if(panel){panel.hidden=!selected;panel.classList.add("atelier-section-panel");}
     document.querySelectorAll('[data-atelier-companion="'+id+'"]').forEach(el=>{el.hidden=!selected;el.classList.add("atelier-section-panel");});
   }
+  if(animate&&previous!==key)atelierMotion(document.getElementById(key),direction);
   return true;
 }
 function atelierRestoreSections(){
@@ -42,9 +50,13 @@ document.addEventListener("click",event=>{
   const target=document.getElementById(button.dataset.signatureTarget);
   if(!target)return;
   const nav=button.closest("[data-atelier-group]");
-  if(nav&&atelierActivate(nav,button.dataset.signatureTarget)){
+  if(nav&&atelierActivate(nav,button.dataset.signatureTarget,true)){
     button.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});
     return;
+  }
+  for(const candidate of document.querySelectorAll("[data-atelier-group]")){
+    const parent=[...candidate.querySelectorAll("[data-signature-target]")].find(b=>{const p=document.getElementById(b.dataset.signatureTarget);return p&&(p===target||p.contains(target));});
+    if(parent)atelierActivate(candidate,parent.dataset.signatureTarget,true);
   }
   target.focus({preventScroll:true});
   target.scrollIntoView({block:"start",behavior:"auto"});
