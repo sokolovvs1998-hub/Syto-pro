@@ -433,6 +433,7 @@ function heading(title, sub) {
   return `<h1>${title}</h1><p class="muted">${sub}</p>`;
 }
 function summary() {
+  if(orbitEnabled())return orbitFoodSummary();
   const t=recorded(day)?totals(day):null,g=goalsAt(day),k=t?.k??null;
   const ratio=g.k>0&&Number.isFinite(k)?Math.max(0,Math.min(100,k/g.k*100)):0;
   const note=g.k>0&&k!==null?(k>g.k?"Сверх ориентира ":"Осталось ")+num(Math.abs(g.k-k))+" ккал":!t?"Нет записей":k===null?"Неполные данные":"Ориентир не задан";
@@ -468,7 +469,7 @@ function foodPage() {
     </nav>` +
     resumeDraftPanel() +
     `<div id="food-journal" class="evo-section" tabindex="-1">${summary()}<section class="atelier-diary-actions" aria-label="Действия с дневником"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button><details><summary>Другие действия</summary><div class="row wrap"><button class="btn secondary" data-action="ocr-open">Этикетка</button><button class="btn plain" data-action="copy-day">Скопировать рацион</button></div></details></section>` +
-    meals() + completion22() + `</div>` +
+    (orbitEnabled()?orbitMealList():meals()) + completion22() + `</div>` +
     `<div class="evo-section" id="food-nutrients" tabindex="-1">${nutritionDetails(day)}${trainingPlan23()}${suppPanel()}${sportsPlanPanel()}</div>` +
     recipesPanel() +
     `<section class="card" data-atelier-companion="food-recipes"><div class="row between wrap"><h2>Мои продукты</h2><button class="btn secondary" data-action="newproduct">Свой продукт</button></div>${
@@ -543,17 +544,19 @@ function render() {
   document.documentElement.dataset.theme = S.view?.theme || "system";
   document.documentElement.dataset.dense = String(Boolean(S.view?.dense));
   applyAdaptiveAccent();
+  orbitApply();
   syncSignatureTheme();
   const nav = [
     ["home", "Главная", "home"],
     ["food", "Питание", "food"],
     ["sport", "Спорт", "sport"],
     ["progress", "Прогресс", "chart"],
+    ...(orbitEnabled()?[["settings","Профиль","gear"]]:[]),
   ];
   $("#nav").innerHTML = nav
     .map(
       ([p, n, i], index) =>
-        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>${index === 1 ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
+        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>${index === 1 && !orbitEnabled() ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
     )
     .join("");
   $("#settingsIcon").innerHTML = icon("gear");
@@ -760,6 +763,7 @@ document.addEventListener("click", async (ev) => {
   switch (a) {
     case "nav":
       page = b.dataset.page;
+      if(page==="home"&&orbitEnabled())adaptiveFocus="fuel";
       if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
       if(page==="settings"&&b.dataset.section==="settings-health")atelierSelected.settings="settings-health";
       if(page==="sport"&&b.dataset.section==="sport-history")atelierSelected.sport="sport-history";
