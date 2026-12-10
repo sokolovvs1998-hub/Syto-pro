@@ -414,3 +414,16 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .atelier-sync-settings{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.8rem;}
 .atelier-sync-settings h3{margin:.2rem 0;font-size:1rem;}
 .atelier-sync-settings p{font-size:.78rem;line-height:1.45;}
+
+/* Device measurements: a single quiet grid, distinct from the manual diary. */
+.atelier-device-card{grid-column:1/-1;border-radius:22px;padding:1.05rem;}
+.atelier-device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;}
+.atelier-device-grid>div{display:grid;align-content:start;gap:.25rem;min-width:0;padding:.7rem .4rem;border-top:1px solid var(--line);}
+.atelier-device-grid>div:nth-child(even){border-left:1px solid var(--line);padding-left:.8rem;}
+.atelier-device-grid>div>span{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere;}
+.atelier-device-grid strong{font-size:clamp(1.4rem,6vw,2rem);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.04em;overflow-wrap:anywhere;}
+.atelier-device-grid strong small{font-size:.73rem;font-weight:450;letter-spacing:0;color:var(--muted);}
+.atelier-device-card>p{font-size:.76rem;line-height:1.5;}
+.atelier-device-card>.btn{min-height:44px;margin:0;}
+.atelier-sync-settings details>summary{min-height:44px;align-content:center;font-size:.84rem;color:var(--muted);}
+.atelier-sync-settings form .atelier-switch-row{min-height:54px;}
