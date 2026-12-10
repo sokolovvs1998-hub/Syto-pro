@@ -132,27 +132,18 @@ const widgetNames = {
   recovery: "Самочувствие",
 };
 
+function atelierSwitch(name,label,description,checked){
+  return `<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>${esc(label)}</b>${description?'<small>'+esc(description)+'</small>':""}</span><input class="atelier-switch" type="checkbox" role="switch" name="${esc(name)}" ${checked?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>`;
+}
 function viewOptions() {
-  const prefs = S.view || {};
-  return `<section class="card"><h2>Оформление</h2><button class="btn secondary full" type="button" data-home-style>Стиль главного экрана</button><form id="viewForm">
-  <label>Тема<select name="theme">${[
-    ["system", "Как на устройстве"],
-    ["light", "Светлая"],
-    ["dark", "Тёмная"],
-  ]
-    .map(
-      ([value, label]) =>
-        `<option value="${value}" ${(prefs.theme || "system") === value ? "selected" : ""}>${label}</option>`,
-    )
-    .join("")}</select></label>
-  <label class="check"><input type="checkbox" name="dense" ${prefs.dense ? "checked" : ""}>Компактный режим</label>
-  <fieldset><legend>На главной</legend>${Object.entries(widgetNames)
-    .map(
-      ([key, label]) =>
-        `<label class="check"><input type="checkbox" name="${key}" ${!prefs.hidden?.includes(key) ? "checked" : ""}>${label}</label>`,
-    )
-    .join("")}</fieldset>
-  <button class="btn full">Сохранить оформление</button></form></section>`;
+  const prefs=S.view||{};
+  const descriptions={water:"Быстрая запись воды",sport:"Нагрузка за выбранный день",coach:"Подсказки по рациону",recovery:"Сон и самочувствие"};
+  return `<section class="card atelier-settings-card"><h2>Внешний вид</h2><form id="viewForm">
+  <fieldset class="atelier-theme-field"><legend>Тема приложения</legend><div class="atelier-theme-options">${[["system","Авто"],["light","Светлая"],["dark","Тёмная"]].map(([value,label])=>`<label><input type="radio" name="theme" value="${value}" ${(prefs.theme||"system")===value?"checked":""}><span>${label}</span></label>`).join("")}</div></fieldset>
+  <button class="atelier-settings-link" type="button" data-home-style><span><b>Фон и акцент</b><small>Фото, заводские фоны или чистый круг</small></span>${icon("right")}</button>
+  ${atelierSwitch("dense","Компактный режим","Меньше свободного пространства",!!prefs.dense)}
+  <fieldset class="atelier-switch-group"><legend>На главной</legend>${Object.entries(widgetNames).map(([key,label])=>atelierSwitch(key,label,descriptions[key],!prefs.hidden?.includes(key))).join("")}</fieldset>
+  <button class="btn full" type="submit">Сохранить оформление</button></form></section>`;
 }
 function showWidget(name) {
   return !S.view?.hidden?.includes(name);
