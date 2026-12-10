@@ -290,7 +290,44 @@ document.addEventListener("click",event=>{
   document.querySelector('[data-adaptive-focus="'+adaptiveFocus+'"]')?.focus({preventScroll:true});
 });
 
+// Swiss Sport is an independent visual layout; Atelier remains selectable.
+let swissLayout=true;
+try{swissLayout=localStorage.getItem("syto-home-layout")!=="atelier";}catch{}
+function swissHomeMode(){return swissLayout?'<button class="swiss-layout-switch" type="button" data-swiss-layout>Стиль: Sport</button>':'<button class="swiss-layout-switch" type="button" data-swiss-layout>Стиль: Atelier</button>';}
+document.addEventListener("click",e=>{if(!e.target.closest("[data-swiss-layout]"))return;swissLayout=!swissLayout;try{localStorage.setItem("syto-home-layout",swissLayout?"sport":"atelier");}catch{}render();});
+function swissNumber(n,d=0){return Number.isFinite(n)?num(n,d):"—";}
+function swissHome(){
+  const actual=recorded(day)?totals(day):null,g=goalsAt(day),k=actual?.k??null;
+  const known=Number.isFinite(k),goal=Number.isFinite(g.k)&&g.k>0;
+  const percent=known&&goal?Math.round(k/g.k*100):null;
+  const past=day<=today(),r=past?recoveryDay(day):{},sleep=past?atelierHealthObservation("sleep",day):{value:null},steps=past?atelierHealthObservation("steps",day):{value:null};
+  const sl=r.sleep??sleep.value,work=daySport(day),mins=work.reduce((s,w)=>s+(Number.isFinite(w.minutes)?w.minutes:0),0);
+  const mealCount=new Set(dayFood(day).map(x=>x.meal)).size;
+  const reading=Number.isFinite(sl)?atelierSleepMinutes(sl*60):"—";
+  const heading=day===today()?"ТВОЙ ДЕНЬ":day===shift(today(),-1)?"ВЧЕРА":day===shift(today(),1)?"ЗАВТРА":"ТВОЙ ДНЕВНИК";
+  return `<div class="swiss-home"><div class="swiss-top"><label class="date-field"><span>${esc(dateLabel(day))} ⌄</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${swissHomeMode()}</div>
+    <div class="swiss-hero"><div><small>СЫТО / DAILY PERFORMANCE</small><h1>${heading}<br>В ЦИФРАХ<span>.</span></h1><p>Питание · Движение · Восстановление</p></div><div class="swiss-mark" aria-hidden="true"><i></i><i></i></div></div>
+    ${adaptiveWeek()}
+    <section class="swiss-energy"><div class="swiss-overline"><b>КАЛОРИИ</b><span>${percent===null?"":percent+"%"}</span></div><div class="swiss-energy-number"><strong>${swissNumber(k)}</strong><span>${goal?"/ "+num(g.k)+" ккал":"ккал"}</span></div><div class="swiss-track"><i style="width:${percent===null?0:Math.max(0,Math.min(100,percent))}%"></i></div><div class="swiss-energy-footer"><span>${known&&goal?(k>g.k?"Сверх ориентира ":"Осталось ")+num(Math.abs(g.k-k))+" ккал":known?"Записано за день":"Нет данных"}</span><button data-action="addfood" class="swiss-add">+ Еда</button></div><div class="swiss-macro">${[["p","Белки"],["f","Жиры"],["c","Углеводы"]].map(([key,label])=>`<div><small>${label}</small><b>${swissNumber(actual?.[key],1)} <small>г</small></b></div>`).join("")}</div></section>
+    <div class="swiss-tiles"><button data-action="nav" data-page="food"><span class="swiss-tile-top">${icon("food")} ${icon("right")}</span><b>Питание</b><small>${mealCount} из ${MEALS.length} приёмов</small></button><button data-action="nav" data-page="sport"><span class="swiss-tile-top">${icon("sport")} ${icon("right")}</span><b>Тренировки</b><small>${work.length?num(mins)+" мин":"Нет записей"}</small></button>
+    <button data-action="nav" data-page="sport" data-section="sport-history"><span class="swiss-tile-top">${icon("chart")} ${icon("right")}</span><small>Шаги</small><strong>${swissNumber(steps.value)}</strong><small>${steps.value==null?"Нет данных устройства":"Данные устройства"}</small></button><button data-swiss-sleep><span class="swiss-tile-top"><span aria-hidden="true">☾</span> ${icon("right")}</span><small>Сон</small><strong>${reading}</strong><small>${r.sleep!=null?"Ручная запись":sl!=null?"Данные устройства":"Нет записи"}</small></button></div>
+    <button class="swiss-recover" data-swiss-sleep><span class="swiss-bolt">↗</span><span><b>Восстановление</b><small>${r.feeling!=null?"Самочувствие "+r.feeling+"/5":"Сон и личные наблюдения"}</small></span>${icon("right")}</button>
+    <div class="swiss-more"><button class="btn secondary" data-action="scan-direct">Штрихкод</button><button class="btn secondary" data-home-style>Фон и оформление</button></div>
+    ${adaptiveMetrics(day)}${dayWorkspace(day)}</div>`;
+}
+function swissSleep(){
+  const days=Array.from({length:7},(_,i)=>shift(day,i-6)),rows=days.map(date=>{const r=date<=today()?recoveryDay(date):{},o=date<=today()?atelierHealthObservation("sleep",date):{value:null};return {date,value:r.sleep??o.value,source:r.sleep!=null?"Ручная запись":o.label||""};});
+  const known=rows.filter(x=>Number.isFinite(x.value)),avg=known.length?known.reduce((a,x)=>a+x.value,0)/known.length:null,max=Math.max(10,...known.map(x=>x.value));
+  const selected=rows.at(-1);
+  return `<div class="swiss-home swiss-sleep"><div class="swiss-top"><button class="btn plain" data-swiss-back>‹ Главная</button>${swissHomeMode()}</div><div class="swiss-hero"><div><small>RECOVERY / 07</small><h1>СОН<br>ЗА НЕДЕЛЮ<span>.</span></h1><p>${esc(dateLabel(days[0]))} — ${esc(dateLabel(day))}</p></div><div class="swiss-mark" aria-hidden="true"><i></i><i></i></div></div>
+    ${adaptiveWeek()}<section class="swiss-week"><div class="swiss-overline"><b>СРЕДНЯЯ ДЛИТЕЛЬНОСТЬ</b><span>${known.length}/7 дней</span></div><div class="swiss-energy-number"><strong>${avg===null?"—":atelierSleepMinutes(avg*60)}</strong></div>
+    <div class="swiss-week-chart"><div class="swiss-y-axis"><span>${num(max,1)} ч</span><span>${num(max/2,1)} ч</span><span>0</span></div><div class="swiss-bars">${rows.map(x=>`<button type="button" data-home-day="${x.date}" aria-pressed="${x.date===day}" aria-label="${esc(dateLabel(x.date))}, ${Number.isFinite(x.value)?atelierSleepMinutes(x.value*60):"нет данных"}"><span class="swiss-bar-space">${Number.isFinite(x.value)?`<i style="height:${x.value/max*100}%"></i>`:'<em>—</em>'}</span><small>${esc(new Date(x.date+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"}))}</small><b>${Number.isFinite(x.value)?num(x.value,1):"—"}</b></button>`).join("")}</div></div><p class="swiss-chart-note">Часы сна по дням. Пропуски не считаются нулём.</p></section>
+    <section class="swiss-night"><div class="swiss-overline"><b>${esc(dateLabel(day))}</b><span>${selected.source?esc(selected.source):"Нет записи"}</span></div><strong>${Number.isFinite(selected.value)?atelierSleepMinutes(selected.value*60):"—"}</strong>${day<=today()?'<button class="btn secondary" data-action="athlete-recovery">Записать самочувствие</button>':""}</section>
+    ${atelierSleepCard(day)}${atelierRecoveryOverview(day)}${atelierDeviceSummary(day,"recovery")}<button class="btn secondary full" data-action="nav" data-page="progress" data-section="progress-recovery">Вся аналитика восстановления</button></div>`;
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-swiss-sleep]")){adaptiveFocus="recover";render();window.scrollTo(0,0);}else if(e.target.closest("[data-swiss-back]")){adaptiveFocus="fuel";render();window.scrollTo(0,0);}});
 function home() {
+  if(swissLayout)return adaptiveFocus==="recover"?swissSleep():swissHome();
   const actual = recorded(day) ? totals(day) : null;
   const goals = goalsAt(day);
   const calories = actual?.k ?? null;
@@ -314,7 +351,7 @@ function home() {
       ${goal ? `<small>Ориентир ${num(goal)} г</small>` : ""}${goal > 0 && entries !== null ? `<span class="adaptive-macro-track" role="img" aria-label="${label}: ${num(entries,1)} из ${num(goal)} г"><i style="width:${Math.max(0,Math.min(100,entries/goal*100))}%"></i></span>` : ""}</div>`;
   }).join("");
   return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="everyday-date-tools"><label class="date-field everyday-date-field"><span aria-hidden="true">${day.split("-").reverse().join(".")}</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day !== today() ? '<button class="btn secondary" data-action="today">Сегодня</button>' : ""}</div></div>
-    ${adaptiveWeek()}
+    ${swissHomeMode()}${adaptiveWeek()}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
     ${adaptiveFocus==="fuel"?`<section class="atelier-nutrition" aria-label="Питание за день">
