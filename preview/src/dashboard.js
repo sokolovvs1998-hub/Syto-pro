@@ -237,6 +237,27 @@ function adaptiveMetrics(date) {
   const visible=atelierWidgetOrder.map(key=>tiles[key]).filter(Boolean);
   return visible.length?'<section class="atelier-widget-section"><div class="row between"><h2>Показатели дня</h2><button class="btn plain" data-widget-order>Настроить</button></div><div class="adaptive-metric-grid">'+visible.join("")+'</div></section>':"";
 }
+function atelierSleepMinutes(minutes){
+  const n=Math.round(minutes);return (n>=60?Math.floor(n/60)+" ч ":"")+(n%60)+" мин";
+}
+function atelierSleepCard(date){
+  if(date>today())return "";
+  const t=Health.sleepTimeline(Health.state(S),date);
+  if(t.status==="unavailable")return "";
+  if(t.status==="legacy")return '<section class="card atelier-sleep-card"><h2>Стадии сна</h2><p class="muted">Сохранена только продолжительность. Обновите данные устройства в новой мобильной сборке, если источник поддерживает стадии.</p></section>';
+  const stages=[["awake","Бодрствование"],["rem","Быстрый сон (REM)"],["light","Лёгкий / основной сон"],["deep","Глубокий сон"],["asleep","Сон без уточнения"],["unknown","Неизвестная стадия"]];
+  const visible=stages.filter(([key])=>t.duration[key]>0);
+  const total=t.end-t.start;
+  const X=ms=>6+308*(ms-t.start)/total;
+  const clock=ms=>new Date(ms+(t.offset??0)*60000).toISOString().slice(11,16);
+  const source=JSON.parse(t.source);
+  const label=Health.providers[source[0]]+" · "+source[1];
+  const blocks=t.segments.map(s=>{const lane=visible.findIndex(([k])=>k===s.kind);if(lane<0)return "";return `<rect class="sleep-stage-${s.kind}" x="${X(s.start).toFixed(3)}" y="${8+lane*20}" width="${(X(s.end)-X(s.start)).toFixed(3)}" height="13" rx="2"/>`;}).join("");
+  return `<section class="card atelier-sleep-card"><div class="atelier-recovery-heading"><div><small>Измерения устройства</small><h2>Стадии сна</h2></div></div><p class="atelier-health-origin">${esc(label)}</p>
+    <figure class="atelier-sleep-chart"><svg viewBox="0 0 320 ${visible.length*20+18}" role="img" aria-label="Записанные интервалы стадий сна. Суммы приведены под графиком.">${visible.map((_,i)=>`<line x1="6" x2="314" y1="${14+i*20}" y2="${14+i*20}" stroke="currentColor" opacity=".08"/>`).join("")}${blocks}</svg><div class="atelier-sleep-axis"><span>${clock(t.start)}</span><span>${clock(t.start+total/2)}</span><span>${clock(t.end)}</span></div><figcaption class="muted">${t.offset===null?"Время UTC: пояс источника неизвестен.":"Шкала в часовом поясе начала записи."} Пропуски не означают бодрствование.</figcaption></figure>
+    <div class="atelier-sleep-legend">${visible.map(([key,title])=>`<div><span><i class="sleep-stage-${key}"></i>${title}</span><b>${atelierSleepMinutes(t.duration[key])}</b></div>`).join("")}</div>
+    ${t.status==="partial"?'<p class="muted">Часть интервалов не содержит стадий.</p>':""}${t.provider==="apple"?'<p class="muted">Apple: показаны интервалы сна, закончившиеся в выбранную дату. Бодрствование пока не импортируется.</p>':""}${t.corrected?'<p class="muted">График исходных интервалов не изменяется ручной поправкой продолжительности.</p>':""}<p class="muted">Стадии определяются устройством приблизительно и не являются медицинским исследованием сна.</p></section>`;
+}
 function atelierRecoveryOverview(date){
   const past=date<=today(),r=past?recoveryDay(date):{};
   const sleep=past?atelierHealthObservation("sleep",date):{value:null,label:""},pulse=past?atelierHealthObservation("resting",date):{value:null,label:""};
@@ -301,7 +322,7 @@ function home() {
       <div class="atelier-macros">${macros}</div>
       <div class="atelier-food-actions"><button class="btn full" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct" aria-label="Сканировать штрихкод">Штрихкод</button></div>
     </section>`:""}
-    ${adaptiveFocus==="fuel"?`<section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>${adaptiveMetrics(day)}${dayWorkspace(day)}`:adaptiveFocus==="train"?`${atelierDeviceSummary(day,"activity")}${adaptiveMetrics(day)}`:`${atelierDeviceSummary(day,"recovery")}<section class="card"><button class="btn secondary full" data-action="nav" data-page="progress" data-section="progress-recovery">История и аналитика восстановления</button></section>`}
+    ${adaptiveFocus==="fuel"?`<section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>${adaptiveMetrics(day)}${dayWorkspace(day)}`:adaptiveFocus==="train"?`${atelierDeviceSummary(day,"activity")}${adaptiveMetrics(day)}`:`${atelierSleepCard(day)}${atelierDeviceSummary(day,"recovery")}<section class="card"><button class="btn secondary full" data-action="nav" data-page="progress" data-section="progress-recovery">История и аналитика восстановления</button></section>`}
     </div>`;
 }
 
