@@ -108,7 +108,7 @@ function atelierDeviceSummary(date,kind="activity"){
   const values=keys.map(k=>({key:k,...atelierHealthObservation(k,date)}));
   const hasData=values.some(v=>v.value!==null||v.conflict);
   if(!hasData&&!SytoPlatform.healthProvider()&&!Health.state(S).records.length)return "";
-  return `<section class="card atelier-device-card"><div class="atelier-recovery-heading"><div><small>Импортированные измерения</small><h2>${kind==="body"?"Умные весы":kind==="recovery"?"Данные восстановления":"Активность с устройств"}</h2></div></div>
+  return `<section class="card atelier-device-card"><div class="atelier-recovery-heading"><div><small>Импортированные измерения · ${esc(dateLabel(date))}</small><h2>${kind==="body"?"Умные весы":kind==="recovery"?"Данные восстановления":"Активность с устройств"}</h2></div></div>
   <div class="atelier-device-grid">${values.map(v=>`<div><span>${labels[v.key]}</span><strong>${v.value===null?"—":num(v.value,["distance","weight","fat","hrv"].includes(v.key)?1:0)} <small>${esc(Health.metrics[v.key][1])}</small></strong><small class="atelier-health-origin">${v.conflict?"Выберите источник":v.value!==null?esc(v.label):"Нет данных"}</small></div>`).join("")}</div>
   <p class="muted">${kind==="activity"?"Не прибавляются к ручным тренировкам и расходу калорий.":kind==="body"?"Не заменяют ручные измерения и не меняют цели.":"HRV зависит от метода измерения; это не оценка готовности."}</p><button class="btn plain" data-action="nav" data-page="settings" data-section="settings-health">Источники данных</button></section>`;
 }
