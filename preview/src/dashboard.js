@@ -142,6 +142,7 @@ function viewOptions() {
   <fieldset class="atelier-theme-field"><legend>Тема приложения</legend><div class="atelier-theme-options">${[["system","Авто"],["light","Светлая"],["dark","Тёмная"]].map(([value,label])=>`<label><input type="radio" name="theme" value="${value}" ${(prefs.theme||"system")===value?"checked":""}><span>${label}</span></label>`).join("")}</div></fieldset>
   <button class="atelier-settings-link" type="button" data-home-style><span><b>Фон и акцент</b><small>Фото, заводские фоны или чистый круг</small></span>${icon("right")}</button>
   ${atelierSwitch("dense","Компактный режим","Меньше свободного пространства",!!prefs.dense)}
+  <button class="atelier-settings-link" type="button" data-widget-order><span><b>Порядок виджетов</b><small>Расположение показателей дня</small></span>${icon("right")}</button>
   <fieldset class="atelier-switch-group"><legend>На главной</legend>${Object.entries(widgetNames).map(([key,label])=>atelierSwitch(key,label,descriptions[key],!prefs.hidden?.includes(key))).join("")}</fieldset>
   <button class="btn full" type="submit">Сохранить оформление</button></form></section>`;
 }
@@ -159,15 +160,82 @@ function adaptiveContext() {
 function adaptiveMetric(label,value,detail,action,attributes="") {
   return '<button type="button" class="adaptive-metric" data-action="'+action+'" '+attributes+'><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></button>';
 }
+// Local widget layout is independent of nutrition data and backups.
+const atelierWidgetKey="syto-atelier-widget-order-v1";
+const atelierWidgetLabels={sport:"Тренировки",water:"Вода",recovery:"Сон",weight:"Вес"};
+const atelierDefaultOrder=Object.keys(atelierWidgetLabels);
+function atelierNormalizeOrder(value){
+  const keys=Array.isArray(value)?[...new Set(value.filter(k=>atelierDefaultOrder.includes(k)))]:[];
+  return [...keys,...atelierDefaultOrder.filter(k=>!keys.includes(k))];
+}
+let atelierWidgetOrder=[...atelierDefaultOrder],atelierOrderDraft=null;
+try{atelierWidgetOrder=atelierNormalizeOrder(JSON.parse(localStorage.getItem(atelierWidgetKey)||"null"));}catch{}
+function atelierMoveWidget(order,key,to){
+  const from=order.indexOf(key);
+  if(from<0||!Number.isInteger(to)||to<0||to>=order.length)return [...order];
+  const next=[...order];next.splice(from,1);next.splice(to,0,key);return next;
+}
+function atelierOrderRows(){
+  return atelierOrderDraft.map((key,i)=>`<div class="atelier-order-row" data-widget-key="${key}"><button type="button" class="atelier-drag-handle" data-widget-drag="${key}" aria-label="Перетащить: ${atelierWidgetLabels[key]}">⠿</button><b>${atelierWidgetLabels[key]}</b><button type="button" class="iconbtn" data-widget-move="${key}" data-step="-1" aria-label="Выше: ${atelierWidgetLabels[key]}" ${i===0?"disabled":""}>↑</button><button type="button" class="iconbtn" data-widget-move="${key}" data-step="1" aria-label="Ниже: ${atelierWidgetLabels[key]}" ${i===atelierOrderDraft.length-1?"disabled":""}>↓</button></div>`).join("");
+}
+function openAtelierOrder(){
+  atelierOrderDraft=[...atelierWidgetOrder];
+  openSheet("Порядок виджетов",'<p class="muted">Удерживайте ручку и перемещайте виджеты. Стрелки доступны как альтернативный способ.</p><div id="atelierOrderRows">'+atelierOrderRows()+'</div><p class="muted" id="atelierOrderStatus" role="status"></p><button class="btn full" type="button" data-widget-save>Сохранить порядок</button><button class="btn plain full" type="button" data-widget-reset>По умолчанию</button>');
+}
+function atelierRefreshOrder(key){
+  const root=document.getElementById("atelierOrderRows");if(!root)return;
+  root.innerHTML=atelierOrderRows();
+  if(key)root.querySelector('[data-widget-drag="'+key+'"]')?.focus({preventScroll:true});
+}
+let atelierDrag=null;
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-widget-order]")){openAtelierOrder();return;}
+  if(!document.getElementById("atelierOrderRows")||!atelierOrderDraft)return;
+  const m=e.target.closest("[data-widget-move]");
+  if(m){const key=m.dataset.widgetMove;atelierOrderDraft=atelierMoveWidget(atelierOrderDraft,key,atelierOrderDraft.indexOf(key)+Number(m.dataset.step));atelierRefreshOrder(key);}
+  if(e.target.closest("[data-widget-reset]")){atelierOrderDraft=[...atelierDefaultOrder];atelierRefreshOrder();}
+  if(e.target.closest("[data-widget-save]")){
+    try{localStorage.setItem(atelierWidgetKey,JSON.stringify(atelierOrderDraft));}
+    catch{document.getElementById("atelierOrderStatus").textContent="Не удалось сохранить порядок. Попробуйте снова.";return;}
+    atelierWidgetOrder=[...atelierOrderDraft];atelierOrderDraft=null;closeSheet();render();notify("Порядок сохранён");
+  }
+});
+document.addEventListener("pointerdown",e=>{
+  const handle=e.target.closest("[data-widget-drag]");
+  if(!handle||!e.isPrimary||e.button!==0||!atelierOrderDraft)return;
+  const root=document.getElementById("atelierOrderRows");
+  if(!root)return;
+  atelierDrag={id:e.pointerId,key:handle.dataset.widgetDrag,root,handle};
+  handle.setPointerCapture?.(e.pointerId);
+  handle.closest(".atelier-order-row")?.classList.add("is-dragging");
+});
+document.addEventListener("pointermove",e=>{
+  const g=atelierDrag;if(!g||g.id!==e.pointerId||!g.root.isConnected)return;
+  const rows=[...g.root.querySelectorAll("[data-widget-key]")];
+  const target=rows.find(row=>{const r=row.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<=r.bottom;});
+  rows.forEach(row=>row.classList.toggle("is-drop-target",row===target&&row.dataset.widgetKey!==g.key));
+  g.target=target?.dataset.widgetKey;
+});
+function atelierEndDrag(e,commit){
+  const g=atelierDrag;if(!g||g.id!==e.pointerId)return;
+  atelierDrag=null;
+  if(!g.root.isConnected)return;
+  if(commit&&g.target&&atelierOrderDraft)atelierOrderDraft=atelierMoveWidget(atelierOrderDraft,g.key,atelierOrderDraft.indexOf(g.target));
+  atelierRefreshOrder(g.key);
+}
+document.addEventListener("pointerup",e=>atelierEndDrag(e,true));
+document.addEventListener("pointercancel",e=>atelierEndDrag(e,false));
 function adaptiveMetrics(date) {
   const workouts=daySport(date),past=date<=today(),r=past?recoveryDay(date):{},w=past?byDate("weights",date)[0]:null;
   const minutes=workouts.reduce((sum,x)=>sum+(Number.isFinite(x.minutes)?x.minutes:0),0);
-  const tiles=[];
-  if(showWidget("sport")) tiles.push(adaptiveMetric("Тренировки",workouts.length?num(minutes)+" мин":"—",workouts.length?num(workouts.length)+" зан.":"Нет записей","nav",'data-page="sport"'));
-  if(showWidget("water")) tiles.push('<div class="adaptive-water"><div><small>Вода</small><strong>'+num(S.water[date]||0)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div>');
-  if(past&&showWidget("recovery"))tiles.push(adaptiveMetric("Сон",r.sleep==null?"—":num(r.sleep,1)+" ч","Записать состояние","athlete-recovery"));
-  if(past)tiles.push(adaptiveMetric("Вес",w?num(w.kg,1)+" кг":"—","Записать измерение","weight"));
-  return tiles.length?'<div class="adaptive-metric-grid">'+tiles.join("")+'</div>':"";
+  const tiles={
+    sport:showWidget("sport")?adaptiveMetric("Тренировки",workouts.length?num(minutes)+" мин":"—",workouts.length?num(workouts.length)+" зан.":"Нет записей","nav",'data-page="sport"'):"",
+    water:showWidget("water")?'<div class="adaptive-water"><div><small>Вода</small><strong>'+num(S.water[date]||0)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div>':"",
+    recovery:past&&showWidget("recovery")?adaptiveMetric("Сон",r.sleep==null?"—":num(r.sleep,1)+" ч","Записать состояние","athlete-recovery"):"",
+    weight:past?adaptiveMetric("Вес",w?num(w.kg,1)+" кг":"—","Записать измерение","weight"):""
+  };
+  const visible=atelierWidgetOrder.map(key=>tiles[key]).filter(Boolean);
+  return visible.length?'<section class="atelier-widget-section"><div class="row between"><h2>Показатели дня</h2><button class="btn plain" data-widget-order>Настроить</button></div><div class="adaptive-metric-grid">'+visible.join("")+'</div></section>':"";
 }
 function adaptiveFocusPanel(date) {
   if(adaptiveFocus==="fuel")return "";
@@ -180,7 +248,7 @@ function adaptiveFocusPanel(date) {
   const description=train?(training.length?num(training.length)+" записанных занятий":"Тренировки за день не записаны"):(past?(r.sleep==null?"Нет записи сна":"Сон по вашей записи"):"За будущую дату нет наблюдений");
   const detail=train?"Откройте журнал тренировок, чтобы записать занятие или посмотреть историю.":(past?(r.readiness==null?"Готовность не отмечена.":"Самооценка готовности: "+num(r.readiness,1)+"/5."):"Восстановление можно записать за текущую или прошедшую дату.");
   const action=train?'<button class="hero-button full" data-action="nav" data-page="sport">Открыть тренировки</button>':(past?'<button class="hero-button full" data-action="athlete-recovery">Записать самочувствие</button>':"");
-  return '<section class="evo-energy adaptive-summary home-main-hero" aria-label="'+title+'">'+adaptiveBackdrop()+'<div class="evo-energy-head"><h2>'+title+'</h2><button class="hero-link" data-home-style aria-label="Настроить фон карточки">'+icon("gear")+'</button></div><div class="evo-energy-reading"><strong>'+value+'</strong><span>'+unit+'</span></div><p class="evo-energy-context">'+description+'</p><p class="adaptive-detail">'+detail+'</p>'+action+'</section>';
+  return '<section class="evo-energy adaptive-summary atelier-focus-summary" aria-label="'+title+'"><div class="evo-energy-head"><h2>'+title+'</h2></div><div class="evo-energy-reading"><strong>'+value+'</strong><span>'+unit+'</span></div><p class="evo-energy-context">'+description+'</p><p class="adaptive-detail">'+detail+'</p>'+action+'</section>';
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-adaptive-focus]");
