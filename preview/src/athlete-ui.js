@@ -219,6 +219,33 @@ function drawLive() {
     '<p class="empty">Добавьте упражнение. Каждый выполненный подход отметьте галочкой.</p>';
   refreshLiveClock();
 }
+// Schematic front/back muscle zones. The select remains the authoritative filter.
+const atelierMuscleShapes={
+  front:{chest:"M28 33Q40 28 49 35L49 49Q37 51 28 44ZM51 35Q60 28 72 33L72 44Q63 51 51 49Z",shoulders:"M26 31Q17 32 16 43L25 48L31 38ZM74 31Q83 32 84 43L75 48L69 38Z",biceps:"M17 46L25 49L23 65L14 66ZM75 49L83 46L86 66L77 65Z",forearms:"M14 69L23 68L20 88L11 90ZM77 68L86 69L89 90L80 88Z",core:"M35 51L49 52L49 76L36 73ZM51 52L65 51L64 73L51 76Z",legs:"M31 83L48 85L45 114L30 112ZM52 85L69 83L70 112L55 114Z",adductors:"M46 86L49 88L47 112L43 112ZM51 88L54 86L57 112L53 112Z",shin:"M32 119L44 120L42 143L34 143ZM56 120L68 119L66 143L58 143Z",neck:"M44 23L56 23L57 31L43 31Z"},
+  back:{back:"M29 35Q39 30 48 35L48 72L35 69ZM52 35Q61 30 71 35L65 69L52 72Z",shoulders:"M26 31Q17 32 16 43L25 48L31 38ZM74 31Q83 32 84 43L75 48L69 38Z",triceps:"M17 46L25 49L23 65L14 66ZM75 49L83 46L86 66L77 65Z",forearms:"M14 69L23 68L20 88L11 90ZM77 68L86 69L89 90L80 88Z",glutes:"M33 72Q42 72 49 76L48 88Q39 94 31 84ZM51 76Q58 72 67 72L69 84Q61 94 52 88Z",posterior:"M32 91L48 93L45 114L30 112ZM52 93L68 91L70 112L55 114Z",calves:"M32 119Q44 115 44 127L42 143L34 143ZM56 127Q56 115 68 119L66 143L58 143Z",neck:"M44 23L56 23L57 31L43 31Z"}
+};
+function atelierMuscleFigure(side,active="",secondary=[]){
+  const shapes=atelierMuscleShapes[side]||atelierMuscleShapes.front;
+  return `<svg class="atelier-muscle-figure" viewBox="0 0 100 158" aria-hidden="true"><ellipse class="atelier-body-base" cx="50" cy="13" rx="10" ry="11"/><path class="atelier-body-base" d="M42 24L58 24L60 29Q77 29 84 39L90 84L94 94L86 98L78 86L72 56L69 76L74 89L69 116L70 145L75 153L56 153L52 117L50 94L48 117L44 153L25 153L30 145L31 116L26 89L31 76L28 56L22 86L14 98L6 94L10 84L16 39Q23 29 40 29Z"/>${Object.entries(shapes).map(([key,d])=>`<path class="atelier-muscle-zone ${key===active?"is-primary":secondary.includes(key)?"is-secondary":""}" d="${d}"/>`).join("")}</svg>`;
+}
+function atelierMuscleFilter(){
+  const quick=["","chest","back","legs","glutes","shoulders","biceps","triceps","core","posterior","calves"];
+  return '<section class="atelier-exercise-map"><div class="atelier-map-art"><div id="atelier-muscle-front">'+atelierMuscleFigure("front")+'</div><div id="atelier-muscle-back">'+atelierMuscleFigure("back")+'</div></div><div><b>Группы мышц</b><p class="muted">Выберите основную группу</p><div class="atelier-muscle-chips">'+quick.map(k=>'<button type="button" data-atelier-muscle="'+k+'" aria-pressed="'+(k==="")+'">'+esc(k?Exercises.muscles[k]:"Все")+'</button>').join("")+'</div></div></section>';
+}
+function atelierSyncMuscleFilter(){
+  const value=$("#athlete-muscle")?.value||"";
+  const front=$("#atelier-muscle-front"),back=$("#atelier-muscle-back");
+  if(front)front.innerHTML=atelierMuscleFigure("front",value);
+  if(back)back.innerHTML=atelierMuscleFigure("back",value);
+  document.querySelectorAll("[data-atelier-muscle]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.atelierMuscle===value)));
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-atelier-muscle]"),select=$("#athlete-muscle");
+  if(!b||!select)return;
+  const value=b.dataset.atelierMuscle;
+  if(value!==""&&!Object.hasOwn(Exercises.muscles,value))return;
+  select.value=value;exerciseOffset=0;drawExerciseBrowser();
+});
 function showExerciseBrowser(context = "browse", index = -1) {
   liveReturn = context;
   choiceIndex = index;
@@ -226,12 +253,12 @@ function showExerciseBrowser(context = "browse", index = -1) {
   openSheet(
     index >= 0 ? "Замена упражнения" : "Библиотека упражнений",
     `
-    <label>Поиск упражнения<input id="athlete-search" type="search" placeholder="Например, жим лёжа"></label>
+    <label class="atelier-search-label"><span>Поиск упражнения</span><span class="atelier-search-input"><input id="athlete-search" type="search" placeholder="Например, жим лёжа"></span></label>${atelierMuscleFilter()}<details class="atelier-exercise-filters"><summary>Оборудование, библиотека и другие фильтры</summary>
     <label>Библиотека<select id="athlete-source"><option value="curated">СЫТО PRO · русские описания</option><option value="reference">Free Exercise DB · расширенный справочник</option></select></label>
     <p class="muted">Внешний справочник содержит варианты, которые могут совпадать с основной базой. Часть карточек доступна только для просмотра.</p>
     <div class="grid"><label>Оборудование<select id="athlete-gear">${athleteOptions({ "": "Всё", ...Exercises.equipment }, "")}</select></label>
     <label>Основные мышцы<select id="athlete-muscle">${athleteOptions({ "": "Все", ...Exercises.muscles }, "")}</select></label></div>
-    <div class="row wrap"><label class="row"><input type="checkbox" id="athlete-favorites" style="width:auto">Избранное</label>${index >= 0 ? '<label class="row"><input type="checkbox" id="athlete-related" style="width:auto" checked>Похожие движения</label>' : ""}<button class="btn plain" data-action="athlete-custom">Своё упражнение</button></div>
+    <div class="row wrap"><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Избранное</b></span><input class="atelier-switch" type="checkbox" role="switch" id="athlete-favorites"><span class="atelier-switch-track" aria-hidden="true"></span></label>${index >= 0 ? '<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Похожие движения</b></span><input class="atelier-switch" type="checkbox" role="switch" id="athlete-related" checked><span class="atelier-switch-track" aria-hidden="true"></span></label>' : ""}</div></details><button class="btn plain" data-action="athlete-custom">Своё упражнение</button>
     ${context === "workout" ? '<button class="btn plain" data-action="athlete-back-live">Вернуться к тренировке</button>' : ""}
     <p class="muted" id="athlete-match-count" role="status"></p><div id="athlete-exercises"></div>`,
   );
@@ -240,6 +267,7 @@ function showExerciseBrowser(context = "browse", index = -1) {
 function drawExerciseBrowser() {
   const list = $("#athlete-exercises");
   if (!list) return;
+  atelierSyncMuscleFilter();
   const a = Athlete.state(S),
     all = Exercises.search("", { custom: a.custom });
   let hits = Exercises.search($("#athlete-search").value, {
@@ -265,15 +293,15 @@ function drawExerciseBrowser() {
       .slice(0, exerciseOffset + 25)
       .map((e) => {
         const uses=useCounts.get(e.id)||0;
-        return `<div class="entry"><div class="row between"><b>${esc(e.name)}</b><button class="iconbtn" data-action="athlete-star" data-id="${esc(e.id)}" aria-label="Избранное: ${esc(e.name)}" aria-pressed="${a.favorites.includes(e.id)}">${a.favorites.includes(e.id) ? "★" : "☆"}</button></div>
-    <p class="muted">${Exercises.muscles[e.primary]} · ${Exercises.equipment[e.gear]} · ${e.unit==="seconds"?"Секунды":"Повторы"}${uses ? " · занятий: " + uses : ""}</p>${old&&e.loadMode!==old.loadMode?'<p class="notice">Другой способ учёта нагрузки. Вес нужно задать заново.</p>':""}
+        return `<article class="entry atelier-exercise-card"><div class="atelier-exercise-card-head"><div class="atelier-exercise-mini">${atelierMuscleFigure(["back","triceps","glutes","posterior","calves"].includes(e.primary)?"back":"front",e.primary,e.secondary||[])}</div><div class="atelier-exercise-name"><b>${esc(e.name)}</b><small>${esc(Exercises.muscles[e.primary]||"Не классифицировано")} · ${esc(Exercises.equipment[e.gear]||"Другое оборудование")}</small></div><button class="iconbtn" data-action="athlete-star" data-id="${esc(e.id)}" aria-label="Избранное: ${esc(e.name)}" aria-pressed="${a.favorites.includes(e.id)}">${a.favorites.includes(e.id) ? "★" : "☆"}</button></div>
+    <p class="muted">${e.unit==="seconds"?"Секунды":"Повторы"}${uses ? " · занятий: " + uses : ""}</p>${old&&e.loadMode!==old.loadMode?'<p class="notice">Другой способ учёта нагрузки. Вес нужно задать заново.</p>':""}
     ${e.reference?`<p class="muted">${esc(e.source)} · ${esc(({beginner:"Начальный",intermediate:"Средний",expert:"Продвинутый"})[e.level]||"")} · ${e.techniqueRu?"русская памятка":"техника на английском"}${e.originalName?" · "+esc(e.originalName):""}</p>`:e.source?`<p class="muted">${esc(e.source)}</p>`:""}<details><summary>Техника и варианты</summary><p>${esc(e.techniqueRu || e.technique || "Своё упражнение")}</p>${e.techniqueRu?`<p class="muted">Краткая редакционная памятка, не индивидуальная рекомендация.</p><details><summary>Оригинальная инструкция (EN)</summary><p style="white-space:pre-line">${esc(e.technique)}</p></details>`:""}<p class="muted">${Exercises.related(
       e,
     )
       .slice(0, 4)
       .map((x) => esc(x.name))
       .join(" · ")}</p></details>
-    ${e.reference&&!e.eligible?'<p class="notice">Справочная карточка: способ учёта нагрузки пока не определён.</p>':`<button class="btn secondary" data-action="${liveReturn === "workout" ? "athlete-pick" : "athlete-ex-history"}" data-id="${esc(e.id)}">${liveReturn === "workout" ? "Выбрать" : "История упражнения"}</button>`}</div>`;
+    ${e.reference&&!e.eligible?'<p class="notice">Справочная карточка: способ учёта нагрузки пока не определён.</p>':`<button class="btn secondary" data-action="${liveReturn === "workout" ? "athlete-pick" : "athlete-ex-history"}" data-id="${esc(e.id)}">${liveReturn === "workout" ? "Выбрать" : "История упражнения"}</button>`}</article>`;
       })
       .join("") || '<p class="empty">Упражнения не найдены.</p>';
   if (hits.length > exerciseOffset + 25)
