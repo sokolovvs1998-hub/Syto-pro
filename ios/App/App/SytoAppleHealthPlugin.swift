@@ -127,6 +127,7 @@ final class SytoAppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         let value: Double
         let method: String
         var activity: String?
+        var sleepStage: String?
         switch sample {
         case let quantity as HKQuantitySample:
             guard let (_, unit, multiplier, calculation) = quantities[key] else { return nil }
@@ -137,6 +138,7 @@ final class SytoAppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             guard key == "sleep", [1, 3, 4, 5].contains(sleep.value) else { return nil }
             value = sleep.endDate.timeIntervalSince(sleep.startDate) / 3600
             method = "asleep"
+            sleepStage = [1: "asleep", 3: "light", 4: "deep", 5: "rem"][sleep.value]
         case let workout as HKWorkout:
             value = workout.duration / 60
             method = "session"
@@ -159,6 +161,9 @@ final class SytoAppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             result["offsetEnd"] = zone.secondsFromGMT(for: sample.endDate) / 60
         }
         if let activity { result["activity"] = activity }
+        if let sleepStage, sample.endDate > sample.startDate {
+            result["sleepStages"] = [["start": Int64(sample.startDate.timeIntervalSince1970 * 1000), "end": Int64(sample.endDate.timeIntervalSince1970 * 1000), "kind": sleepStage]]
+        }
         return result
     }
 }
