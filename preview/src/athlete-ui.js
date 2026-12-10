@@ -52,17 +52,19 @@ function patchLive(update, redraw = true) {
   return true;
 }
 function athletePanel() {
-  const d = readLive(),
-    a = Athlete.state(S);
-  return `<section class="card"><h2>Активная тренировка</h2>
-    <div class="row wrap">
-      <button class="btn" data-action="athlete-start">${d ? "Продолжить тренировку" : "Начать тренировку"}</button>
-      ${!d ? '<button class="btn secondary" data-action="athlete-repeat">Повторить занятие</button>' : ""}
-      <button class="btn secondary" data-action="athlete-library">Упражнения</button>
-    </div>
-    ${d ? `<p class="muted">${esc(d.name || "Силовая тренировка")} · ${dateLabel(d.date)}</p>` : ""}
-    ${a.templates.length ? `<details><summary>Шаблоны</summary>${a.templates.map((t) => `<div class="entry row"><button class="btn secondary grow" data-action="athlete-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="athlete-template-edit" data-id="${esc(t.id)}" aria-label="Изменить шаблон">✎</button></div>`).join("")}</details>` : ""}
-    </section>${typeof athleteCalendar === "function" ? athleteCalendar() : ""}${typeof athleteRecoveryPanel === "function" ? athleteRecoveryPanel() : ""}${typeof athleteStrengthPanel === "function" ? athleteStrengthPanel() : ""}${typeof athleteNutritionCard === "function" ? athleteNutritionCard(day) : ""}`;
+  const d=readLive(),a=Athlete.state(S);
+  const date=day,logs=daySport(date),minutes=logs.reduce((sum,w)=>sum+(Number.isFinite(w.minutes)?w.minutes:0),0);
+  const p=d?Athlete.progress(d):null;
+  return `<section class="card atelier-sport-hero"><div class="atelier-sport-kicker">${d?"Тренировка в процессе":"Тренировочный дневник"}</div><h2>${d?esc(d.name||"Силовая тренировка"):"Время для движения"}</h2>
+    <div class="atelier-sport-stats"><div><strong>${d?num(p.done):logs.length}<small>${d?" / "+p.total:""}</small></strong><span>${d?"Подходы":"Занятий за день"}</span></div><div><strong>${d?athleteTime(Athlete.elapsed(d,Date.now())):num(minutes)}<small>${d?"":" мин"}</small></strong><span>${d?"Длительность":"Записано за день"}</span></div></div>
+    ${d?'<p class="muted">'+esc(dateLabel(d.date))+' · черновик сохранён на устройстве</p>':""}
+    <button class="btn full atelier-sport-start" data-action="athlete-start">${d?"Продолжить тренировку":"Начать тренировку"} ${icon("right")}</button>
+    <div class="atelier-sport-shortcuts"><button class="btn secondary" data-action="athlete-library">Библиотека упражнений</button>${!d?'<button class="btn secondary" data-action="athlete-repeat">Повторить занятие</button>':""}<button class="btn secondary" data-action="addsport">Записать активность</button></div>
+    ${a.templates.length?`<details class="atelier-sport-templates"><summary>Мои программы · ${a.templates.length}</summary>${a.templates.map(t=>`<div class="entry row"><button class="btn secondary grow" data-action="athlete-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="athlete-template-edit" data-id="${esc(t.id)}" aria-label="Изменить шаблон">${icon("edit")}</button></div>`).join("")}</details>`:""}</section>
+    ${typeof athleteCalendar==="function"?athleteCalendar():""}
+    ${typeof athleteRecoveryPanel==="function"?athleteRecoveryPanel():""}
+    ${typeof athleteStrengthPanel==="function"?athleteStrengthPanel():""}
+    ${typeof athleteNutritionCard==="function"?athleteNutritionCard(day):""}`;
 }
 function beginLive(name, rows = [], slot = null, date = day) {
   if (readLive()) return showLive();
@@ -83,9 +85,9 @@ function showLive() {
   liveReturn = "workout";
   openSheet(
     "Тренировка",
-    `<div class="athlete-livebar everyday-workout-bar"><div class="everyday-workout-time"><small>Длительность</small><b id="athlete-clock"></b></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><div class="everyday-workout-progress"><small id="athlete-progress"></small><progress id="athlete-progress-meter" max="1" value="0" aria-label="Выполненные подходы"></progress></div><div class="everyday-rest" id="athlete-rest-panel" hidden><div id="athlete-rest" role="timer"></div><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div></div>
+    `<div class="athlete-livebar everyday-workout-bar"><div class="everyday-workout-time"><small>Длительность</small><b id="athlete-clock"></b></div><button class="btn secondary" data-action="athlete-pause">Пауза</button><div class="everyday-workout-progress"><small id="athlete-progress"></small><progress id="athlete-progress-meter" max="1" value="0" aria-label="Выполненные подходы"></progress></div><div class="everyday-rest" id="athlete-rest-panel" hidden><div class="atelier-rest-reading"><small id="athlete-rest-label">Отдых между подходами</small><div id="athlete-rest" role="timer"></div></div><div class="athlete-rest-actions" id="athlete-rest-actions" hidden><button class="btn secondary" data-action="athlete-rest-more">+30 с</button><button class="btn plain" data-action="athlete-rest-end">Закончить отдых</button></div></div></div>
     <details class="everyday-workout-settings"><summary>${esc(liveWorkout.name || "Тренировка")} · ${esc(dateLabel(liveWorkout.date))}</summary><label>Название занятия<input id="athlete-name" maxlength="120" value="${esc(liveWorkout.name)}"></label><button class="btn plain" data-action="athlete-discard">Удалить черновик</button></details><div id="athlete-rows"></div><button class="btn secondary full everyday-workout-add" data-action="athlete-add">+ Добавить упражнение</button>
-    <div class="athlete-live-footer everyday-workout-footer"><div class="evo-next-set"><p id="athlete-next-label"></p><button class="btn full" data-action="athlete-check-next" aria-describedby="athlete-next-label">Отметить подход</button></div><button class="btn secondary" data-action="athlete-next">К подходу</button><button class="btn plain" data-action="athlete-review">Завершить</button></div>`,
+    <div class="athlete-live-footer everyday-workout-footer"><div class="evo-next-set"><div class="atelier-next-heading"><small>Следующий подход</small><p id="athlete-next-label"></p></div><button class="btn full" data-action="athlete-check-next" aria-describedby="athlete-next-label">Отметить подход</button></div><button class="btn secondary" data-action="athlete-next">К подходу</button><button class="btn plain" data-action="athlete-review">Завершить</button></div>`,
   );
   drawLive();
 }
@@ -101,12 +103,10 @@ function refreshLiveClock() {
     (liveWorkout.paused === null ? "" : "Пауза · ") +
     athleteTime(Athlete.elapsed(liveWorkout, Date.now()));
   const rest = liveWorkout.restUntil;
-  $("#athlete-rest").textContent =
-    rest === null
-      ? ""
-      : rest > Date.now()
-        ? "Отдых " + athleteTime(rest - Date.now())
-        : "Отдых завершён";
+  const now=Date.now(),restActive=rest!==null&&rest>now;
+  $("#athlete-rest").textContent=rest===null?"":restActive?athleteTime(rest-now):"0:00";
+  $("#athlete-rest-label").textContent=restActive?"Отдых между подходами":"Отдых завершён";
+  $("#athlete-rest-panel").dataset.finished=String(rest!==null&&!restActive);
   $('[data-action="athlete-pause"]').textContent =
     liveWorkout.paused === null ? "Пауза" : "Продолжить";
   $("#athlete-rest-panel").hidden=rest===null;
@@ -142,8 +142,28 @@ const athleteOptions = (values, selected) =>
         `<option value="${esc(v)}" ${v === selected ? "selected" : ""}>${esc(label)}</option>`,
     )
     .join("");
-const liveNumber = (key, label, value, min, max, step = 1) =>
-  `<label>${label}<input type="number" inputmode="${step === 1 ? "numeric" : "decimal"}" data-athlete-value="${key}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${value ?? ""}"></label>`;
+const liveNumber=(key,label,value,min,max,step=1)=>
+  `<label>${label}<input type="number" inputmode="${step===1?"numeric":"decimal"}" data-athlete-value="${key}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${value??""}"></label>`;
+function atelierWorkoutStepper(e,s){
+  const label=e.unit==="seconds"?"время":"повторы";
+  return `<div class="atelier-set-steppers" role="group" aria-label="Быстрая настройка подхода"><div><span>${label}</span><button type="button" data-atelier-set-step="-1" data-set-field="reps" aria-label="Уменьшить ${label}">−</button><button type="button" data-atelier-set-step="1" data-set-field="reps" aria-label="Увеличить ${label}">+</button></div>${e.mode!=="body"?'<div><span>Вес · кг</span><button type="button" data-atelier-set-step="-1" data-set-field="load" aria-label="Уменьшить вес">−</button><button type="button" data-atelier-set-step="1" data-set-field="load" aria-label="Увеличить вес">+</button></div>':""}</div>`;
+}
+function atelierWorkoutStep(value,delta,key,unit){
+  if(!Number.isFinite(value)||![-1,1].includes(delta)||!["reps","load"].includes(key))return null;
+  const step=key==="load"?2.5:unit==="seconds"?5:1,min=key==="load"?0:1;
+  const next=Math.round((value+step*delta)*10)/10;
+  return next>=min&&next<=1000?next:null;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-atelier-set-step]");if(!b||!liveWorkout||liveWorkout.paused!==null)return;
+  const row=b.closest("[data-set-index]"),ex=row?.closest("[data-ex-index]");
+  const exercise=liveWorkout.exercises[Number(ex?.dataset.exIndex)],set=exercise?.sets[Number(row?.dataset.setIndex)];
+  const key=b.dataset.setField,input=row?.querySelector('[data-athlete-value="'+key+'"]');
+  if(!set||set.done||!input||input.value===""||!input.validity.valid)return;
+  const next=atelierWorkoutStep(Number(input.value),Number(b.dataset.atelierSetStep),key,exercise.unit);
+  if(next===null)return;
+  input.value=String(next);input.dispatchEvent(new Event("input",{bubbles:true}));
+});
 function drawLive() {
   const root = $("#athlete-rows");
   if (!root || !liveWorkout) return;
@@ -186,7 +206,7 @@ function drawLive() {
         ${liveNumber("reps", e.unit === "seconds" ? "Секунды" : "Повторы", s.reps, 1, 1000)}
         ${e.mode !== "body" ? liveNumber("load", "Кг", s.load, 0, 1000, 0.1) : '<span class="muted">Вес тела</span>'}
         <button class="iconbtn" data-action="athlete-check" aria-pressed="${s.done}" aria-label="Отметить подход ${j + 1}">✓</button>
-      </div><details data-detail="${i}-${j}" ${openSets.has(i + "-" + j) ? "open" : ""}><summary>${Athlete.setKinds[s.kind]} подход · параметры</summary>
+      </div>${s.done?"":atelierWorkoutStepper(e,s)}<details data-detail="${i}-${j}" ${openSets.has(i + "-" + j) ? "open" : ""}><summary>${Athlete.setKinds[s.kind]} подход · параметры</summary>
       <label>Тип подхода<select data-athlete-value="kind">${athleteOptions(Athlete.setKinds, s.kind)}</select></label>
       <div class="grid">${liveNumber("rest", "Отдых, с", s.rest, 0, 3600)}${liveNumber("rpe", "Усилие, RPE", s.rpe, 1, 10, 0.5)}${liveNumber("rir", "Повторы в запасе", s.rir, 0, 10)}</div>
       <button class="btn plain" data-action="athlete-set-remove" ${e.sets.length === 1 ? "disabled" : ""}>Удалить подход</button></details></div>`,
