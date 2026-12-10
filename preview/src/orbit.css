@@ -234,3 +234,25 @@
 .orbit-mini-missing{align-self:center;font-size:10px;font-style:normal;color:var(--muted)}
 
 .orbit-settings-back:not([hidden]){display:flex;align-items:center;gap:6px;margin:6px 0 14px;min-height:44px}.orbit-settings-back .ico{width:18px;height:18px}.orbit-settings-index[hidden],.orbit-settings-back[hidden]{display:none!important}
+
+/* Orbit interaction pass — reference composition, no extra decorative controls. */
+.orbit-home .orbit-hero{min-height:285px;padding-top:15px}
+.orbit-home .orbit-hero-ring{width:min(71%,208px)}
+.orbit-home .orbit-date{margin-top:3px}
+.orbit-night-ring[data-orbit-night]{touch-action:pan-y;cursor:crosshair}
+.orbit-night-ring[data-orbit-night]:focus-visible{outline:2px solid var(--orbit-glow);outline-offset:3px;border-radius:50%}
+.orbit-sleep-arc .orbit-night-marker{fill:var(--ink);stroke:var(--orbit-violet);stroke-width:2;filter:drop-shadow(0 0 4px var(--orbit-glow))}
+.orbit-night-reading{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;text-align:center;min-height:20px;margin:6px 0 0}
+.orbit-mini-bars button[aria-pressed="true"] i{background:linear-gradient(0deg,var(--orbit-violet),#eee4ff);opacity:1;outline:1px solid var(--orbit-glow)}
+.orbit-mini-bars button[aria-pressed="true"] small{color:var(--ink);font-weight:700}
+:root[data-orbit]:not([data-orbit="off"]) .adaptive-week-days button{min-width:0;min-height:52px;border-radius:12px}
+:root[data-orbit]:not([data-orbit="off"]) .adaptive-week-days button[aria-pressed="true"]{color:var(--ink);border-color:var(--orbit-glow);background:var(--soft)}
+:root[data-orbit]:not([data-orbit="off"]) .adaptive-week-days button[aria-pressed="true"] i{background:var(--orbit-glow)}
+:root[data-orbit]:not([data-orbit="off"]) button:not(:disabled){-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-orbit]:not([data-orbit="off"]):not([data-orbit-effects="false"]) :is(.orbit-triad button,.orbit-meal,.orbit-recovery-link,.orbit-quick .btn,.orbit-segments button,.orbit-themes button,#nav button){transition:transform 135ms cubic-bezier(.2,.8,.2,1),background-color 150ms,border-color 150ms}
+ :root[data-orbit]:not([data-orbit="off"]):not([data-orbit-effects="false"]) :is(.orbit-triad button,.orbit-meal,.orbit-recovery-link,.orbit-quick .btn,.orbit-segments button,.orbit-themes button,#nav button):active:not(:disabled){transform:scale(.975)}
+ :root[data-orbit]:not([data-orbit="off"]):not([data-orbit-effects="false"]) .orbit-ring-fill{animation:orbitRingEntrance 520ms cubic-bezier(.19,.8,.2,1) both}
+ @keyframes orbitRingEntrance{from{opacity:.35}to{opacity:1}}
+}
+@media(max-width:355px){.orbit-home .orbit-hero{min-height:260px}.orbit-home .orbit-hero-ring{width:185px}.orbit-night-reading{font-size:11px}.orbit-quick .btn{padding-inline:6px}.orbit-stage-row{min-height:34px}}
