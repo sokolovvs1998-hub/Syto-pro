@@ -1,0 +1,78 @@
+"use strict";
+// Orbit visual layer — approved artwork, no synthetic health measurements.
+const ORBIT_KEY="syto-orbit-layout-v1";
+let orbitTheme="orbit",orbitAccent="violet",orbitEffects=true;
+try{const p=JSON.parse(localStorage.getItem(ORBIT_KEY)||"null");if(p){if(["orbit","light","amber","atelier","sport"].includes(p.theme))orbitTheme=p.theme;if(["violet","blue","cyan","green","amber","pink"].includes(p.accent))orbitAccent=p.accent;orbitEffects=p.effects!==false;}}catch{}
+function orbitEnabled(){return ["orbit","light","amber"].includes(orbitTheme);}
+function orbitApply(){const el=document.documentElement;el.dataset.orbit=orbitEnabled()?orbitTheme:"off";el.dataset.orbitAccent=orbitAccent;el.dataset.orbitEffects=String(orbitEffects);if(orbitEnabled())el.dataset.theme=orbitTheme==="light"?"light":"dark";else swissLayout=orbitTheme==="sport";}
+function orbitSave(){try{localStorage.setItem(ORBIT_KEY,JSON.stringify({theme:orbitTheme,accent:orbitAccent,effects:orbitEffects}));}catch{}}
+let orbitSleepTab="sleep";
+function orbitVal(v,d=0){return Number.isFinite(v)?num(v,d):"—";}
+function orbitRatio(value,target){return Number.isFinite(value)&&Number.isFinite(target)&&target>0?Math.max(0,Math.min(1,value/target)):null;}
+function orbitCircle(id,fraction,style="violet",size=200){
+  const p=Number.isFinite(fraction)?Math.max(0,Math.min(1,fraction)):0;
+  const uid="orbit-"+id;
+  return `<svg class="orbit-circle orbit-circle-${style}" viewBox="0 0 220 220" aria-hidden="true"><defs><linearGradient id="${uid}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--orbit-ring-start)"/><stop offset=".56" stop-color="var(--orbit-ring-mid)"/><stop offset="1" stop-color="var(--orbit-ring-end)"/></linearGradient></defs><circle cx="110" cy="110" r="96" class="orbit-ring-track"/><circle cx="110" cy="110" r="96" pathLength="100" class="orbit-ring-fill" stroke="url(#${uid})" stroke-dasharray="${p*100} 100" transform="rotate(-90 110 110)" ${p===0?'visibility="hidden"':""}/>${p>0?`<circle cx="${110+96*Math.sin(p*2*Math.PI)}" cy="${110-96*Math.cos(p*2*Math.PI)}" r="4" fill="var(--orbit-ring-end)"/>`:""}</svg>`;
+}
+function orbitReading(date){
+ const past=date<=today(),r=past?recoveryDay(date):{},sleep=past?atelierHealthObservation("sleep",date):{value:null,label:""},steps=past?atelierHealthObservation("steps",date):{value:null,label:""};
+ return {r,sleep:r.sleep??sleep.value,sleepSource:r.sleep!=null?"Ручная запись":sleep.label,steps:steps.value};
+}
+function orbitSleepText(v){return Number.isFinite(v)?atelierSleepMinutes(v*60):"—";}
+function orbitPlanet(){return '<div class="orbit-space" aria-hidden="true"><i class="orbit-planet"></i><i class="orbit-horizon"></i><i class="orbit-star"></i></div>';}
+function orbitDate(){return `<div class="orbit-date">${datebar()}</div>`;}
+function orbitHome(){
+ if(adaptiveFocus==="recover")return orbitSleepPage();
+ const t=recorded(day)?totals(day):null,g=goalsAt(day),v=orbitReading(day),readiness=v.r.readiness;
+ const name=String(S.profile?.name||"").trim(),greeting=day===today()?(name?"Привет, "+esc(name):"Добро пожаловать"):"Дневник дня";
+ const score=Number.isFinite(readiness)?num(readiness)+"/5":"—";
+ const workout=daySport(day),minutes=workout.reduce((s,x)=>s+(Number.isFinite(x.minutes)?x.minutes:0),0);
+ return `<div class="orbit-screen orbit-home">${orbitDate()}<section class="orbit-hero">${orbitPlanet()}<div class="orbit-greeting"><h1>${greeting}</h1><p>${day===today()?"Твой день начинается здесь":esc(dateLabel(day))}</p></div><button class="orbit-hero-ring" data-orbit-sleep aria-label="Самооценка готовности, ${score}. Открыть восстановление">${orbitCircle("home",orbitRatio(readiness,5))}<span class="orbit-ring-center"><strong>${score}</strong><small>Готовность · самооценка</small></span></button></section>
+ <div class="orbit-triad">${showWidget("recovery")?`<button data-orbit-sleep><i>☾</i><small>Сон</small><b>${orbitSleepText(v.sleep)}</b></button>`:""}<button data-action="nav" data-page="food"><i>♨</i><small>Калории</small><b>${orbitVal(t?.k)}</b></button>${showWidget("sport")?`<button data-action="nav" data-page="sport" data-section="sport-history"><i>${icon("sport")}</i><small>Шаги</small><b>${orbitVal(v.steps)}</b></button>`:""}</div>
+ <button class="orbit-recovery-link" data-orbit-sleep><span class="orbit-orb-icon">✧</span><span><b>Восстановление</b><small>${Number.isFinite(v.r.feeling)?"Самочувствие: "+v.r.feeling+" из 5":"Сон, пульс и самочувствие"}</small></span>${icon("right")}</button>
+ <div class="orbit-quick"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="athlete-start">${icon("sport")} Тренировка</button></div>
+ ${adaptiveWeek()}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
+}
+const orbitStageLabels={deep:"Глубокий",light:"Основной",rem:"REM (быстрый)",awake:"Бодрствование",asleep:"Без уточнения",unknown:"Неизвестная стадия"};
+function orbitSleepArc(t){
+ if(!t||!["recorded","partial"].includes(t.status)||!(t.end>t.start))return "";
+ const span=t.end-t.start;
+ return `<svg viewBox="0 0 240 240" class="orbit-sleep-arc" role="img" aria-label="Стадии сна по времени от начала записи. Пропуски оставлены пустыми."><circle cx="120" cy="120" r="103" class="orbit-sleep-track"/>${t.segments.map(s=>`<circle cx="120" cy="120" r="103" class="orbit-stage-${s.kind}" pathLength="100" stroke-dasharray="${(s.end-s.start)/span*100} 100" stroke-dashoffset="${-(s.start-t.start)/span*100}" transform="rotate(-90 120 120)"/>`).join("")}</svg>`;
+}
+function orbitSleepStages(t){
+ if(!["recorded","partial"].includes(t.status))return '<p class="orbit-subtle">Стадии сна пока не получены с устройства.</p>';
+ const span=t.end-t.start;
+ const bars=t.segments.map(s=>`<i class="orbit-stage-${s.kind}" style="left:${(s.start-t.start)/span*100}%;width:${(s.end-s.start)/span*100}%"></i>`).join("");
+ const all=Object.entries(orbitStageLabels).filter(([k])=>t.duration[k]>0);
+ return `<section class="orbit-stages"><h2>Стадии сна</h2><div class="orbit-stage-bar" role="img" aria-label="Последовательность записанных стадий">${bars}</div>${all.map(([k,label])=>`<div class="orbit-stage-row"><span><i class="orbit-stage-${k}"></i>${label}</span><b>${atelierSleepMinutes(t.duration[k])}</b><small>${Math.round(t.duration[k]*60000/span*100)}%</small></div>`).join("")}<p class="orbit-subtle">Доли от интервала записи. Пропуски не означают бодрствование.${t.provider==="apple"?" Apple: бодрствование пока не импортируется.":""}${t.status==="partial"?" Данные неполные.":""}</p></section>`;
+}
+function orbitSleepPage(){
+ const v=orbitReading(day),t=Health.sleepTimeline(Health.state(S),day);
+ const days=Array.from({length:7},(_,i)=>shift(day,i-6)),history=days.map(d=>orbitReading(d).sleep),known=history.filter(Number.isFinite),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:null;
+ const max=Math.max(10,...known),clock=ms=>new Date(ms+(t.offset??0)*60000).toISOString().slice(11,16),hasStages=["recorded","partial"].includes(t.status);
+ return `<div class="orbit-screen orbit-sleep"><div class="orbit-title"><button class="iconbtn" data-orbit-back aria-label="Главная">${icon("left")}</button><h1>Сон и восстановление</h1><button class="iconbtn" data-action="nav" data-page="settings" data-section="settings-health" aria-label="Источники данных">${icon("gear")}</button></div><nav class="orbit-segments" aria-label="Восстановление">${[["sleep","Сон"],["recovery","Восстановление"],["hrv","HRV"]].map(([k,l])=>`<button data-orbit-sleep-tab="${k}" aria-pressed="${orbitSleepTab===k}">${l}</button>`).join("")}</nav>${orbitDate()}
+ ${orbitSleepTab==="sleep"?`<section class="orbit-night"><div class="orbit-night-ring">${hasStages?orbitSleepArc(t):orbitCircle("night",null)}<div class="orbit-inner-glow"></div><div class="orbit-ring-center"><i>☾</i><strong>${orbitSleepText(v.sleep)}</strong><small>${v.sleep==null?"Нет данных":"Продолжительность сна"}</small></div></div>${hasStages?`<div class="orbit-night-times"><span>☾ ${clock(t.start)}</span><span>☼ ${clock(t.end)}</span></div>`:""}<p class="orbit-subtle">${esc(v.sleepSource||"Подключите источник или внесите запись")}${hasStages&&t.offset===null?" · UTC":""}</p></section>
+ <section class="orbit-sleep-week"><div><small>Сон за 7 дней</small><strong>${orbitSleepText(avg)}</strong><span>${known.length} из 7 дней</span></div><div class="orbit-mini-bars">${history.map((x,i)=>`<button data-home-day="${days[i]}" aria-label="${esc(dateLabel(days[i]))}: ${orbitSleepText(x)}"><i style="height:${Number.isFinite(x)?x/max*100:0}%"></i><small>${new Date(days[i]+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"})}</small></button>`).join("")}</div></section>${orbitSleepStages(t)}` :orbitSleepTab==="recovery"?atelierRecoveryOverview(day):atelierDeviceSummary(day,"recovery")||'<p class="orbit-subtle">Нет данных HRV. Подключите совместимое устройство.</p>'}
+ <button class="orbit-recovery-link" data-action="nav" data-page="progress" data-section="progress-recovery"><span class="orbit-orb-icon">↗</span><span><b>История восстановления</b><small>Сон, пульс и динамика</small></span>${icon("right")}</button>${day<=today()?'<button class="btn secondary full" data-action="athlete-recovery">Записать самочувствие</button>':""}</div>`;
+}
+function orbitFoodSummary(){
+ const t=recorded(day)?totals(day):null,g=goalsAt(day),f=orbitRatio(t?.k,g.k);
+ return `<section class="orbit-food-summary"><div class="orbit-food-ring">${homeStyle.preset!=="plain"?`<div class="orbit-food-backdrop">${adaptiveBackdrop(homeStyle)}</div>`:""}${orbitCircle("food",f,"amber")}<div class="orbit-ring-center"><i>♨</i><strong>${orbitVal(t?.k)}</strong><small>${g.k>0?"из "+num(g.k)+" ккал":"ккал · цель не задана"}</small></div></div><div class="orbit-macros">${[["p","Б","violet"],["f","Ж","amber"],["c","У","cyan"]].map(([k,l,s])=>{const q=orbitRatio(t?.[k],g[k]);return `<div class="orbit-macro orbit-circle-${s}"><b>${l} ${orbitVal(t?.[k],1)} г</b><div class="orbit-macro-track"><i style="width:${(q??0)*100}%"></i></div><small>${q===null?"—":Math.round(t[k]/g[k]*100)+"%"}</small></div>`}).join("")}</div></section>`;
+}
+function orbitMealList(){
+ const grouped=new Map(MEALS.map(m=>[m,[]]));for(const x of dayFood(day))grouped.get(x.meal)?.push(x);
+ return `<section class="orbit-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="iconbtn" data-action="addfood" aria-label="Добавить еду">${icon("plus")}</button></div>${MEALS.map(m=>{const list=grouped.get(m),photo=S.foodPhotos?.find(x=>x.date===day&&x.meal===m);return `<button class="orbit-meal" data-action="${list.length?"edit-meal":"addfood"}" data-meal="${m}"><span class="orbit-meal-thumb">${photo?`<img src="${esc(photo.image)}" alt="" loading="lazy">`:icon("food")}</span><span><b>${m}</b><small>${list.length?orbitVal(E.sum(list).k)+" ккал":"Нет записей"}</small></span>${icon("right")}</button>`}).join("")}<details class="orbit-extra"><summary>Подробные записи и фото блюд</summary>${meals()}</details></section>`;
+}
+function orbitAppearance(){
+ return `<section class="orbit-appearance"><h2>Оформление</h2><div class="orbit-themes">${[["orbit","Orbit","Фирменная тема"],["light","Light","Светлая тема"],["amber","Amber","Тёплая тема"]].map(([k,l,d])=>`<button data-orbit-theme="${k}" aria-pressed="${orbitTheme===k}" class="orbit-theme-${k}"><i></i><b>${l}</b><small>${d}</small></button>`).join("")}</div><h3>Акцентный цвет</h3><div class="orbit-colors">${["violet","blue","cyan","green","amber","pink"].map(k=>`<button data-orbit-accent="${k}" aria-label="${{violet:"Фиолетовый",blue:"Синий",cyan:"Голубой",green:"Зелёный",amber:"Янтарный",pink:"Розовый"}[k]}" aria-pressed="${orbitAccent===k}"></button>`).join("")}</div><div class="orbit-pref-list"><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Эффекты и анимации</b></span><input class="atelier-switch" type="checkbox" role="switch" id="orbitEffects" ${orbitEffects?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label><button class="atelier-settings-link" data-home-style><span><b>Фоновое изображение</b><small>Своё фото или заводской фон</small></span>${icon("right")}</button></div><details class="orbit-extra"><summary>Другие стили</summary><div class="row wrap"><button class="btn secondary" data-orbit-theme="atelier">Atelier</button><button class="btn secondary" data-orbit-theme="sport">Sport</button></div></details></section>`;
+}
+document.addEventListener("click",e=>{
+ const theme=e.target.closest("[data-orbit-theme]"),accent=e.target.closest("[data-orbit-accent]"),tab=e.target.closest("[data-orbit-sleep-tab]");
+ if(theme&&["orbit","light","amber","atelier","sport"].includes(theme.dataset.orbitTheme)){orbitTheme=theme.dataset.orbitTheme;orbitSave();render();return;}
+ if(accent&&["violet","blue","cyan","green","amber","pink"].includes(accent.dataset.orbitAccent)){orbitAccent=accent.dataset.orbitAccent;orbitSave();render();return;}
+ if(!orbitEnabled())return;
+ if(tab&&["sleep","recovery","hrv"].includes(tab.dataset.orbitSleepTab)){orbitSleepTab=tab.dataset.orbitSleepTab;render();return;}
+ if(e.target.closest("[data-orbit-sleep]")){adaptiveFocus="recover";orbitSleepTab="sleep";render();window.scrollTo(0,0);}
+ else if(e.target.closest("[data-orbit-back]")){adaptiveFocus="fuel";render();window.scrollTo(0,0);}
+});
+document.addEventListener("change",e=>{if(e.target.id==="orbitEffects"){orbitEffects=e.target.checked;orbitSave();orbitApply();}});
