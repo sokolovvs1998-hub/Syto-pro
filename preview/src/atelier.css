@@ -373,3 +373,39 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .atelier-anatomy-art[data-art-theme="dark"] .atelier-anatomy-highlight.is-secondary {opacity:.27;}
 .atelier-exercise-card-head {grid-template-columns:minmax(0,1fr) 44px;}
 #atelier-anatomy-note {margin:.1rem 0;font-size:.76rem;}
+
+/* Recovery: personal observations, no synthetic readiness score. */
+.atelier-recovery-overview,.atelier-water-card{grid-column:1/-1;border-radius:22px;padding:1.1rem;}
+.atelier-recovery-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;}
+.atelier-recovery-heading h2{margin:.2rem 0 .7rem;letter-spacing:-.025em;font-size:1.45rem;}
+.atelier-recovery-heading small,.atelier-recovery-heading>span{color:var(--muted);font-size:.76rem;}
+.atelier-recovery-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:.3rem 0;}
+.atelier-recovery-metrics>div{display:grid;gap:.3rem;padding:.8rem .4rem;border-top:1px solid var(--line);min-width:0;}
+.atelier-recovery-metrics>div:nth-child(even){padding-left:.8rem;border-left:1px solid var(--line);}
+.atelier-recovery-metrics span{color:var(--muted);font-size:.8rem;}
+.atelier-recovery-metrics strong{font-size:clamp(1.5rem,7vw,2.1rem);font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums;}
+.atelier-recovery-metrics strong small{font-size:.75rem;font-weight:450;letter-spacing:0;color:var(--muted);}
+.atelier-recovery-overview>.muted{font-size:.77rem;line-height:1.5;}
+.atelier-recovery-overview>.btn{min-height:50px;border-radius:14px;}
+.atelier-water-card .atelier-recovery-heading h2{font-size:2rem;font-variant-numeric:tabular-nums;}
+.atelier-water-meter{height:6px;border-radius:6px;background:var(--atelier-ring-track);overflow:hidden;margin:.5rem 0 .9rem;}
+.atelier-water-meter i{display:block;height:100%;background:var(--atelier-ring-color);border-radius:inherit;}
+.atelier-water-actions{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:.5rem;}
+.atelier-water-actions .btn,.atelier-water-actions .iconbtn{min-height:44px;margin:0;}
+.atelier-recovery-form-section{border-bottom:1px solid var(--line);padding:.5rem 0 .9rem;margin-bottom:.6rem;}
+.atelier-recovery-form-section h3{font-size:1.05rem;margin:.2rem 0 .6rem;}
+.atelier-recovery-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;}
+.atelier-recovery-inputs input{min-height:50px;font-size:1.15rem;font-variant-numeric:tabular-nums;}
+.atelier-rating{border:0;border-bottom:1px solid var(--line);padding:.6rem 0;min-width:0;margin:.7rem 0;}
+.atelier-rating legend{font-weight:650;font-size:.9rem;padding:0;}
+.atelier-rating-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+.atelier-rating-options label{position:relative;display:grid;margin:0;cursor:pointer;}
+.atelier-rating-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.atelier-rating-options span{display:grid;place-items:center;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-variant-numeric:tabular-nums;}
+.atelier-rating-options input:checked+span{background:var(--primary);color:var(--on-primary);border-color:var(--primary);}
+.atelier-rating-options input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px;}
+.atelier-rating-caption{display:flex;justify-content:space-between;gap:.5rem;margin:.25rem 0;color:var(--muted);}
+.atelier-rating-caption small{font-size:.7rem;}
+.atelier-rating-unset{display:flex;align-items:center;gap:.4rem;min-height:44px;color:var(--muted);font-size:.77rem;margin:0;}
+.atelier-rating-unset input{width:auto;margin:0;accent-color:var(--atelier-ring-color);}
+@media(prefers-reduced-motion:no-preference){.atelier-water-meter i,.atelier-rating-options span{transition:width .2s ease,background-color .18s ease,color .18s ease;}}
