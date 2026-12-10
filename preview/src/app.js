@@ -291,6 +291,7 @@ async function start() {
       "Не удалось открыть дневник. Можно восстановить данные из резервной копии в настройках.";
   }
   render();
+  if(typeof atelierForegroundHealthSync==="function")atelierForegroundHealthSync();
 }
 async function replaceData(next, keepPrevious) {
   if (!db || busy) return false;
@@ -760,6 +761,7 @@ document.addEventListener("click", async (ev) => {
     case "nav":
       page = b.dataset.page;
       if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
+      if(page==="settings"&&b.dataset.section==="settings-health")atelierSelected.settings="settings-health";
       render();
       window.scrollTo(0, 0);
       break;
