@@ -263,3 +263,14 @@
 :root[data-orbit]:not([data-orbit="off"]) #nav button{min-height:49px}
 .orbit-nav-label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 :root[data-orbit]:not([data-orbit="off"]) #nav button .ico{width:24px;height:24px}
+
+/* Local, textured vector illustration — no remote requests or rasterized UI. */
+:root[data-orbit="orbit"] .orbit-hero .orbit-space{background-image:url("../assets/orbit/planet.svg");background-repeat:no-repeat;background-size:cover;background-position:center top}
+:root[data-orbit="orbit"] .orbit-hero .orbit-space>i{display:none}
+:root[data-orbit="orbit"][data-orbit-effects="false"] .orbit-hero .orbit-space{opacity:.72}
+.orbit-greeting{max-width:76%}
+.orbit-greeting h1{text-shadow:0 2px 12px #090910a0}
+:root[data-orbit="light"] .orbit-greeting h1{text-shadow:none}
+.orbit-home .orbit-hero-ring .orbit-ring-center small{max-width:140px}
+.orbit-hero-ring:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:50%}
+@media(max-width:355px){:root[data-orbit="orbit"] .orbit-hero .orbit-space{background-position:54% top}}
