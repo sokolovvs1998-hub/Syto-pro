@@ -10,13 +10,42 @@ function signatureProgressIndex(p){
     ["progress-recovery","Восстановление","Сон и самочувствие"],
     ["progress-report","Отчёт","CSV и PDF"]
   ];
-  return '<section class="card signature-index"><h2>Разделы аналитики</h2><nav aria-label="Разделы аналитики" class="signature-action-grid">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+  return '<section class="card signature-index"><h2>Разделы аналитики</h2><nav aria-label="Разделы аналитики" class="atelier-section-tabs" data-atelier-group="progress">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+}
+// Keep sections mounted so unsaved fields survive switching within a page.
+const atelierSelected={progress:"progress-comparison",settings:"settings-profile",food:"food-journal",sport:"sport-today"};
+function atelierActivate(nav,key){
+  const group=nav.dataset.atelierGroup;
+  const buttons=[...nav.querySelectorAll("[data-signature-target]")];
+  if(!buttons.some(b=>b.dataset.signatureTarget===key&&document.getElementById(key)))return false;
+  atelierSelected[group]=key;
+  for(const b of buttons){
+    const id=b.dataset.signatureTarget,panel=document.getElementById(id),selected=id===key;
+    b.setAttribute("aria-pressed",String(selected));
+    if(panel){panel.hidden=!selected;panel.classList.add("atelier-section-panel");}
+    document.querySelectorAll('[data-atelier-companion="'+id+'"]').forEach(el=>{el.hidden=!selected;el.classList.add("atelier-section-panel");});
+  }
+  return true;
+}
+function atelierRestoreSections(){
+  for(const nav of document.querySelectorAll("[data-atelier-group]")){
+    const group=nav.dataset.atelierGroup;
+    if(!atelierActivate(nav,atelierSelected[group])){
+      const first=nav.querySelector("[data-signature-target]");
+      if(first)atelierActivate(nav,first.dataset.signatureTarget);
+    }
+  }
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-signature-target]");
   if(!button)return;
   const target=document.getElementById(button.dataset.signatureTarget);
   if(!target)return;
+  const nav=button.closest("[data-atelier-group]");
+  if(nav&&atelierActivate(nav,button.dataset.signatureTarget)){
+    button.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});
+    return;
+  }
   target.focus({preventScroll:true});
   target.scrollIntoView({block:"start",behavior:"auto"});
 });
@@ -52,7 +81,7 @@ function signatureSettingsIndex(){
     ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
     ["settings-backup","Резервные копии","Сохранение и перенос"]
   ];
-  return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="signature-action-grid">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+  return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
 }
 
 
