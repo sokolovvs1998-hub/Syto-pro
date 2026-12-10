@@ -12,12 +12,12 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
  for(const width of [320,390,430]){
   const context=await browser.newContext({viewport:{width,height:844},hasTouch:true,locale:"ru-RU",timezoneId:"Europe/Moscow"});
   try{
-   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e)));
+   const page=await context.newPage(),errors=[];page.on("pageerror",e=>{errors.push(String(e));console.error("Orbit pageerror:",e.stack||String(e));});
    const url="http://127.0.0.1:"+server.address().port+"/preview/";
    await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:60000});
    const check=async(name)=>{await page.evaluate(()=>document.fonts.ready);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
    await check("home");
-   await page.locator("[data-orbit-sleep]").first().click();await page.locator(".orbit-sleep").waitFor();await check("sleep");
+   await page.locator(".orbit-hero-ring").click();try{await page.locator(".orbit-sleep").waitFor({timeout:8000});}catch(e){console.error("Recovery diagnostics",JSON.stringify(await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,focus:adaptiveFocus,page,main:document.querySelector("#main")?.innerText.slice(0,400)}))),errors);await check("recovery-failure");throw e;}await check("sleep");
    await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor();
    await page.locator("[data-orbit-back]").click();await page.locator(".orbit-home").waitFor();
    for(const [key,selector] of [["food",".orbit-food-summary"],["sport",".orbit-training-hero"],["progress",".orbit-analytics-overview"],["settings",".orbit-settings-index"]]){
