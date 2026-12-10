@@ -545,6 +545,7 @@ function render() {
   document.documentElement.dataset.dense = String(Boolean(S.view?.dense));
   applyAdaptiveAccent();
   orbitApply();
+  document.documentElement.dataset.orbitPage=page==="home"&&adaptiveFocus==="recover"?"recovery":page;
   syncSignatureTheme();
   const nav = [
     ["home", "Главная", "home"],
@@ -556,7 +557,7 @@ function render() {
   $("#nav").innerHTML = nav
     .map(
       ([p, n, i], index) =>
-        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${n}</button>${index === 1 && !orbitEnabled() ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
+        `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${orbitEnabled()?`<span class="orbit-nav-label">${n}</span>`:n}</button>${index === 1 && !orbitEnabled() ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
     )
     .join("");
   $("#settingsIcon").innerHTML = icon("gear");
