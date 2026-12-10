@@ -27,18 +27,71 @@ function orbitHome(){
  const name=String(S.profile?.name||"").trim(),greeting=day===today()?(name?"Привет, "+esc(name):"Добро пожаловать"):"Дневник дня";
  const score=Number.isFinite(readiness)?num(readiness)+"/5":"—";
  
- return `<div class="orbit-screen orbit-home">${orbitDate()}<section class="orbit-hero">${orbitPlanet()}<div class="orbit-greeting"><h1>${greeting}</h1><p>${day===today()?"Твой день начинается здесь":esc(dateLabel(day))}</p></div><button class="orbit-hero-ring" data-orbit-sleep aria-label="Самооценка готовности, ${score}. Открыть восстановление">${orbitCircle("home",orbitRatio(readiness,5))}<span class="orbit-ring-center"><strong>${score}</strong><small>Готовность · самооценка</small></span></button></section>
+ return `<div class="orbit-screen orbit-home"><section class="orbit-hero">${orbitPlanet()}<div class="orbit-greeting"><h1>${greeting}</h1><p>${day===today()?"Твой день начинается здесь":esc(dateLabel(day))}</p></div><button class="orbit-hero-ring" data-orbit-sleep aria-label="Самооценка готовности, ${score}. Открыть восстановление">${orbitCircle("home",orbitRatio(readiness,5))}<span class="orbit-ring-center"><strong>${score}</strong><small>Готовность · самооценка</small></span></button></section>
  <div class="orbit-triad">${showWidget("recovery")?`<button data-orbit-sleep><i>☾</i><small>Сон</small><b>${orbitSleepText(v.sleep)}</b></button>`:""}<button data-action="nav" data-page="food"><i>♨</i><small>Калории</small><b>${orbitVal(t?.k)}</b></button>${showWidget("sport")?`<button data-action="nav" data-page="sport" data-section="sport-history"><i>${icon("sport")}</i><small>Шаги</small><b>${orbitVal(v.steps)}</b></button>`:""}</div>
  <button class="orbit-recovery-link" data-orbit-sleep><span class="orbit-orb-icon">✧</span><span><b>Восстановление</b><small>${Number.isFinite(v.r.feeling)?"Самочувствие: "+v.r.feeling+" из 5":"Сон, пульс и самочувствие"}</small></span>${icon("right")}</button>
  <div class="orbit-quick"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="athlete-start">${icon("sport")} Тренировка</button></div>
- ${adaptiveWeek()}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
+ ${orbitDate()}${adaptiveWeek()}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
 }
 const orbitStageLabels={deep:"Глубокий",light:"Основной",rem:"REM (быстрый)",awake:"Бодрствование",asleep:"Без уточнения",unknown:"Неизвестная стадия"};
+let orbitNightSelection=null,orbitSleepWeekEnd=null;
+function orbitNightPoint(t,fraction){
+ if(!t||!(t.end>t.start)||!Number.isFinite(fraction))return null;
+ const f=Math.max(0,Math.min(1,fraction)),at=Math.min(t.end-1,t.start+f*(t.end-t.start));
+ const segment=t.segments.find(s=>s.start<=at&&at<s.end)||null;
+ return {fraction:f,at,segment};
+}
+function orbitNightFraction(x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)<.18)return null;
+ return ((Math.atan2(x,-y)/(2*Math.PI))+1)%1;
+}
+function orbitNightClock(ms,offset){return new Date(ms+(offset??0)*60000).toISOString().slice(11,16);}
 function orbitSleepArc(t){
  if(!t||!["recorded","partial"].includes(t.status)||!(t.end>t.start))return "";
  const span=t.end-t.start;
- return `<svg viewBox="0 0 240 240" class="orbit-sleep-arc" role="img" aria-label="Стадии сна по времени от начала записи. Пропуски оставлены пустыми."><circle cx="120" cy="120" r="103" class="orbit-sleep-track"/>${t.segments.map(s=>`<circle cx="120" cy="120" r="103" class="orbit-stage-${s.kind}" pathLength="100" stroke-dasharray="${(s.end-s.start)/span*100} 100" stroke-dashoffset="${-(s.start-t.start)/span*100}" transform="rotate(-90 120 120)"/>`).join("")}</svg>`;
+ return `<svg viewBox="0 0 240 240" class="orbit-sleep-arc" role="img" aria-label="Стадии сна по времени от начала записи. Пропуски оставлены пустыми."><circle cx="120" cy="120" r="103" class="orbit-sleep-track"/>${t.segments.map(s=>`<circle cx="120" cy="120" r="103" class="orbit-stage-${s.kind}" pathLength="100" stroke-dasharray="${(s.end-s.start)/span*100} 100" stroke-dashoffset="${-(s.start-t.start)/span*100}" transform="rotate(-90 120 120)"/>`).join("")}<circle class="orbit-night-marker" cx="120" cy="17" r="5" visibility="hidden"/></svg>`;
 }
+function orbitNightInspect(fraction){
+ const ring=document.querySelector("[data-orbit-night]"),reading=document.getElementById("orbitNightReading");
+ if(!ring||!reading)return;
+ const t=Health.sleepTimeline(Health.state(S),day),point=orbitNightPoint(t,fraction);
+ if(!point)return;
+ orbitNightSelection={date:day,fraction:point.fraction};
+ const s=point.segment,clock=ms=>orbitNightClock(ms,t.offset),text=s?orbitStageLabels[s.kind]+" · "+clock(s.start)+"–"+clock(s.end):"Нет данных · "+clock(point.at);
+ reading.textContent=text;
+ ring.setAttribute("aria-valuenow",String(Math.round(point.fraction*100)));
+ ring.setAttribute("aria-valuetext",text);
+ const marker=ring.querySelector(".orbit-night-marker"),angle=point.fraction*2*Math.PI;
+ if(marker){marker.setAttribute("cx",String(120+103*Math.sin(angle)));marker.setAttribute("cy",String(120-103*Math.cos(angle)));marker.setAttribute("visibility","visible");}
+}
+let orbitNightGesture=null;
+function orbitInspectPointer(e,ring){
+ const box=ring.getBoundingClientRect(),x=(e.clientX-box.left-box.width/2)/(box.width/2),y=(e.clientY-box.top-box.height/2)/(box.height/2);
+ const f=orbitNightFraction(x,y);if(f!==null)orbitNightInspect(f);
+}
+document.addEventListener("pointerdown",e=>{
+ const ring=e.target.closest("[data-orbit-night]");if(!ring||!e.isPrimary||e.button!==0)return;
+ const box=ring.getBoundingClientRect(),radius=Math.hypot((e.clientX-box.left-box.width/2)/(box.width/2),(e.clientY-box.top-box.height/2)/(box.height/2));
+ if(radius<.60||radius>1.12)return;
+ orbitNightGesture={id:e.pointerId,ring,x:e.clientX,y:e.clientY,active:e.pointerType==="mouse"};
+ if(orbitNightGesture.active){ring.setPointerCapture?.(e.pointerId);orbitInspectPointer(e,ring);}
+});
+document.addEventListener("pointermove",e=>{
+ const g=orbitNightGesture;if(!g||g.id!==e.pointerId||!g.ring.isConnected)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(!g.active&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){orbitNightGesture=null;return;}
+ if(!g.active&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.4){g.active=true;g.ring.setPointerCapture?.(e.pointerId);}
+ if(g.active)orbitInspectPointer(e,g.ring);
+});
+document.addEventListener("pointerup",e=>{const g=orbitNightGesture;orbitNightGesture=null;if(g&&g.id===e.pointerId&&g.ring.isConnected&&(g.active||Math.hypot(e.clientX-g.x,e.clientY-g.y)<12))orbitInspectPointer(e,g.ring);});
+document.addEventListener("pointercancel",()=>{orbitNightGesture=null;});
+document.addEventListener("keydown",e=>{
+ const ring=e.target.closest("[data-orbit-night]");if(!ring||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+ e.preventDefault();
+ const current=orbitNightSelection?.date===day?orbitNightSelection.fraction:0;
+ orbitNightInspect(e.key==="Home"?0:e.key==="End"?1:current+(["ArrowRight","ArrowUp"].includes(e.key)?.02:-.02));
+});
+function orbitRestoreNight(){if(orbitNightSelection?.date===day)orbitNightInspect(orbitNightSelection.fraction);}
 function orbitSleepStages(t){
  if(!["recorded","partial"].includes(t.status))return '<p class="orbit-subtle">Стадии сна пока не получены с устройства.</p>';
  const span=t.end-t.start;
@@ -48,11 +101,12 @@ function orbitSleepStages(t){
 }
 function orbitSleepPage(){
  const v=orbitReading(day),t=Health.sleepTimeline(Health.state(S),day);
- const days=Array.from({length:7},(_,i)=>shift(day,i-6)),history=days.map(d=>orbitReading(d).sleep),known=history.filter(Number.isFinite),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:null;
+ const end=orbitSleepWeekEnd&&day>=shift(orbitSleepWeekEnd,-6)&&day<=orbitSleepWeekEnd?orbitSleepWeekEnd:day;orbitSleepWeekEnd=end;
+ const days=Array.from({length:7},(_,i)=>shift(end,i-6)),history=days.map(d=>orbitReading(d).sleep),known=history.filter(Number.isFinite),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:null;
  const max=Math.max(10,...known),clock=ms=>new Date(ms+(t.offset??0)*60000).toISOString().slice(11,16),hasStages=["recorded","partial"].includes(t.status);
  return `<div class="orbit-screen orbit-sleep"><div class="orbit-title"><button class="iconbtn" data-orbit-back aria-label="Главная">${icon("left")}</button><h1>Сон и восстановление</h1><button class="iconbtn" data-action="nav" data-page="settings" data-section="settings-health" aria-label="Источники данных">${icon("gear")}</button></div><nav class="orbit-segments" aria-label="Восстановление">${[["sleep","Сон"],["recovery","Восстановление"],["hrv","HRV"]].map(([k,l])=>`<button data-orbit-sleep-tab="${k}" type="button" aria-pressed="${orbitSleepTab===k}">${l}</button>`).join("")}</nav>${orbitDate()}
- ${orbitSleepTab==="sleep"?`<section class="orbit-night"><div class="orbit-night-ring">${hasStages?orbitSleepArc(t):orbitCircle("night",null)}<div class="orbit-inner-glow"></div><div class="orbit-ring-center"><i>☾</i><strong>${orbitSleepText(v.sleep)}</strong><small>${v.sleep==null?"Нет данных":"Продолжительность сна"}</small></div></div>${hasStages?`<div class="orbit-night-times"><span>☾ ${clock(t.start)}</span><span>☼ ${clock(t.end)}</span></div>`:""}<p class="orbit-subtle">${esc(v.sleepSource||"Подключите источник или внесите запись")}${hasStages&&t.offset===null?" · UTC":""}</p></section>
- <section class="orbit-sleep-week"><div><small>Сон за 7 дней</small><strong>${orbitSleepText(avg)}</strong><span>${known.length} из 7 дней</span></div><div class="orbit-mini-bars">${history.map((x,i)=>`<button data-home-day="${days[i]}" aria-label="${esc(dateLabel(days[i]))}: ${orbitSleepText(x)}">${Number.isFinite(x)?`<i style="height:${x/max*100}%"></i>`:'<em class="orbit-mini-missing">—</em>'}<small>${new Date(days[i]+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"})}</small></button>`).join("")}</div></section>${orbitSleepStages(t)}` :orbitSleepTab==="recovery"?atelierRecoveryOverview(day):atelierDeviceSummary(day,"recovery")||'<p class="orbit-subtle">Нет данных HRV. Подключите совместимое устройство.</p>'}
+ ${orbitSleepTab==="sleep"?`<section class="orbit-night"><div class="orbit-night-ring" ${hasStages?'data-orbit-night tabindex="0" role="slider" aria-label="Позиция на круговой шкале сна" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Начало записи"':""}>${hasStages?orbitSleepArc(t):orbitCircle("night",null)}<div class="orbit-inner-glow"></div><div class="orbit-ring-center"><i>☾</i><strong>${orbitSleepText(v.sleep)}</strong><small>${v.sleep==null?"Нет данных":"Продолжительность сна"}</small></div></div>${hasStages?`<div class="orbit-night-times"><span>☾ ${clock(t.start)}</span><span>☼ ${clock(t.end)}</span></div>`:""}${hasStages?'<p class="orbit-night-reading" id="orbitNightReading" role="status">Коснитесь кольца, чтобы посмотреть стадию</p>':""}<p class="orbit-subtle">${esc(v.sleepSource||"Подключите источник или внесите запись")}${hasStages&&t.offset===null?" · UTC":""}</p></section>
+ <section class="orbit-sleep-week"><div><small>Сон за 7 дней</small><strong>${orbitSleepText(avg)}</strong><span>${known.length} из 7 дней</span></div><div class="orbit-mini-bars">${history.map((x,i)=>`<button data-home-day="${days[i]}" aria-pressed="${days[i]===day}" aria-label="${esc(dateLabel(days[i]))}: ${orbitSleepText(x)}">${Number.isFinite(x)?`<i style="height:${x/max*100}%"></i>`:'<em class="orbit-mini-missing">—</em>'}<small>${new Date(days[i]+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"})}</small></button>`).join("")}</div></section>${orbitSleepStages(t)}` :orbitSleepTab==="recovery"?atelierRecoveryOverview(day):atelierDeviceSummary(day,"recovery")||'<p class="orbit-subtle">Нет данных HRV. Подключите совместимое устройство.</p>'}
  <button class="orbit-recovery-link" data-action="nav" data-page="progress" data-section="progress-recovery"><span class="orbit-orb-icon">↗</span><span><b>История восстановления</b><small>Сон, пульс и динамика</small></span>${icon("right")}</button>${day<=today()?'<button class="btn secondary full" data-action="athlete-recovery">Записать самочувствие</button>':""}</div>`;
 }
 function orbitFoodSummary(){
@@ -72,14 +126,14 @@ document.addEventListener("click",e=>{
  if(accent&&["violet","blue","cyan","green","amber","pink"].includes(accent.dataset.orbitAccent)){orbitAccent=accent.dataset.orbitAccent;orbitSave();render();return;}
  if(!orbitEnabled())return;
  if(tab&&["sleep","recovery","hrv"].includes(tab.dataset.orbitSleepTab)){orbitSleepTab=tab.dataset.orbitSleepTab;render();return;}
- if(e.target.closest("[data-orbit-sleep]")){adaptiveFocus="recover";orbitSleepTab="sleep";render();window.scrollTo(0,0);}
+ if(e.target.closest("[data-orbit-sleep]")){adaptiveFocus="recover";orbitSleepTab="sleep";orbitSleepWeekEnd=day;orbitNightSelection=null;render();window.scrollTo(0,0);}
  else if(e.target.closest("[data-orbit-back]")){adaptiveFocus="fuel";render();window.scrollTo(0,0);}
 });
 document.addEventListener("change",e=>{if(e.target.id==="orbitEffects"){orbitEffects=e.target.checked;orbitSave();orbitApply();}});
 
 /* Orbit program, analytics and body presentation. All readings preserve their actual provenance. */
 function orbitAnatomyArt(){
- const gender=S.person?.sex==="f"?"female":"male",image=window.SytoAtelierAnatomy?.[gender]?.images?.["front-dark"];
+ const gender=S.person?.sex==="f"?"female":"male",image=window.SytoAtelierAnatomy?.[gender]?.images?.[orbitTheme==="light"?"front-light":"front-dark"];
  return image?`<img class="orbit-body-art" src="${esc(image)}" alt="Справочная анатомическая модель" decoding="async">`:"";
 }
 function orbitTrainingHero(){
