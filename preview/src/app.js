@@ -765,13 +765,14 @@ document.addEventListener("click", async (ev) => {
       page = b.dataset.page;
       if(page==="home"&&orbitEnabled())adaptiveFocus="fuel";
       if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
-      if(page==="settings"&&b.dataset.section==="settings-health")atelierSelected.settings="settings-health";
+      if(page==="settings"){orbitSettingsOpen=b.dataset.section==="settings-health";if(orbitSettingsOpen)atelierSelected.settings="settings-health";}
       if(page==="sport"&&b.dataset.section==="sport-history")atelierSelected.sport="sport-history";
       render();
       window.scrollTo(0, 0);
       break;
     case "settings":
       page = "settings";
+      orbitSettingsOpen=false;
       render();
       window.scrollTo(0, 0);
       break;
