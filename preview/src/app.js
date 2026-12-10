@@ -1051,10 +1051,11 @@ function sportPage() {
   return (
     heading("Спорт", "Энергозатраты и тренировки") +
     datebar() +
-    athletePanel() +
+    `<nav class="atelier-section-tabs" data-atelier-group="sport" aria-label="Разделы спорта"><button data-signature-target="sport-today">Сегодня</button><button data-signature-target="sport-history">История и расход</button><button data-signature-target="sport-plans">Планирование</button></nav>` +
+    `<div id="sport-today" tabindex="-1">${athletePanel()}</div>` +
+    `<div id="sport-history" tabindex="-1">` +
     `<section class="card"><p class="muted">Активные калории · приблизительно</p><div class="big">${list.length > e.unknown ? num(e.net) + " ккал" : "—"}</div><p class="notice">${e.unknown ? e.unknown + " записей без расчёта. " : ""}Расход сверх покоя, не измерение. Ориентир питания тренировочного дня можно изменить отдельно на главной.</p>${p && day === today() ? `<p class="notice">Расход без спорта ≈ ${num(p.base)} ккал. Не складываем автоматически с бытовой активностью.</p>` : ""}<button class="btn full" data-action="addsport">Добавить тренировку</button></section><section class="card"><h2>История дня</h2>${list.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.minutes} мин${x.details?.ice ? " · на льду " + num(x.details.ice) + " мин" : ""}${x.details?.distance ? " · " + num(x.details.distance, 2) + " км" : ""}${athletePerformanceText(x)}${x.sets ? " · " + x.sets + " × " + x.reps + " × " + num(x.load, 1) + " кг" : ""}${x.sets ? " · объём " + num(x.sets * x.reps * x.load) + " кг·повт." : ""}</div><div class="muted">${x.energy ? "≈ " + num(x.energy.net) + " активных ккал (" + num(x.energy.low) + "–" + num(x.energy.high) + ") · " + num(x.energy.kg, 1) + " кг" : "Расход неизвестен"}</div></div><button class="iconbtn" data-action="editsport" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}</section>` +
-    sessionPanel() +
-    sessionHistory()
+    sessionHistory() + `</div><div id="sport-plans" tabindex="-1">${sessionPanel()}</div>`
   );
 }
 function sportForm(e) {
