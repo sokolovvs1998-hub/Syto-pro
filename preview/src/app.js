@@ -575,6 +575,7 @@ function render() {
       }[page] || home
     )();
   atelierRestoreSections();
+  if(orbitEnabled())orbitRestoreNight();
   if(previous!==null&&previous!==page)atelierMotion($("#main"));
 }
 let sheetTrigger, sheetTriggerKey;
@@ -589,7 +590,9 @@ function openSheet(title, html) {
   $("#toast").classList.add("hidden");
   $("#sheetbody").innerHTML =
     `<div class="row between sheethead"><h2 id="sheetTitle">${title}</h2><button autofocus class="iconbtn" data-action="close" aria-label="Закрыть">${icon("close")}</button></div>${html}`;
-  if (!$("#sheet").open) $("#sheet").showModal();
+  const opening=!$("#sheet").open;
+  if (opening) $("#sheet").showModal();
+  if(orbitEnabled()&&orbitEffects&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&opening)$("#sheet").animate?.([{opacity:0,transform:"translateY(18px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"cubic-bezier(.2,.75,.25,1)"});
   $("#sheetbody").querySelector('[data-action="close"]').focus({preventScroll:true});
   $("#sheetbody").scrollTop = 0;
 }
