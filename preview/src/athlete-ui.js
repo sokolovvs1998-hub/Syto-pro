@@ -240,8 +240,8 @@ function atelierMuscleFilter(){
 function atelierSyncMuscleFilter(){
   const value=$("#athlete-muscle")?.value||"";
   const front=$("#atelier-muscle-front"),back=$("#atelier-muscle-back"),note=$("#atelier-anatomy-note");
-  if(front)front.innerHTML=atelierMuscleFigure("front",value);
-  if(back)back.innerHTML=atelierMuscleFigure("back",value);
+  const key=atelierAnatomyModel()+"/"+value+"/"+(S.view?.theme||"system")+"/"+matchMedia("(prefers-color-scheme: dark)").matches;
+  for(const [node,side] of [[front,"front"],[back,"back"]])if(node&&node.dataset.artKey!==key){node.innerHTML=atelierMuscleFigure(side,value);node.dataset.artKey=key;}
   if(note)note.textContent=!value?"Выберите группу для подсветки.":atelierAnatomyGroups[value]?"Основная группа: "+Exercises.muscles[value]:"Для этой группы отдельной подсветки пока нет; фильтр работает.";
   document.querySelectorAll("[data-atelier-muscle]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.atelierMuscle===value)));
   document.querySelectorAll("[data-atelier-anatomy-model]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.atelierAnatomyModel===atelierAnatomyModel())));
