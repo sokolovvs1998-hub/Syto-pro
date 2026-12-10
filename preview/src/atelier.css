@@ -409,3 +409,8 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .atelier-rating-unset{display:flex;align-items:center;gap:.4rem;min-height:44px;color:var(--muted);font-size:.77rem;margin:0;}
 .atelier-rating-unset input{width:auto;margin:0;accent-color:var(--atelier-ring-color);}
 @media(prefers-reduced-motion:no-preference){.atelier-water-meter i,.atelier-rating-options span{transition:width .2s ease,background-color .18s ease,color .18s ease;}}
+
+.atelier-health-origin{font-size:.69rem;color:var(--muted);overflow-wrap:anywhere;line-height:1.35;}
+.atelier-sync-settings{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.8rem;}
+.atelier-sync-settings h3{margin:.2rem 0;font-size:1rem;}
+.atelier-sync-settings p{font-size:.78rem;line-height:1.45;}
