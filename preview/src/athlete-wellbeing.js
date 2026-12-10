@@ -64,21 +64,18 @@ document.addEventListener("change",ev=>{
     if(panel)panel.outerHTML=athleteRecoveryPanel();
   }
 });
+const atelierRecoveryScale={quality:["Очень плохое","Отличное"],feeling:["Очень плохое","Отличное"],fatigue:["Нет или почти нет","Очень сильная"],soreness:["Нет или почти нет","Очень сильная"],stress:["Нет или почти нет","Очень сильный"],readiness:["Очень низкая","Очень высокая"]};
+function atelierRecoveryRating(key,label,value){
+  const ends=atelierRecoveryScale[key],selected=[1,2,3,4,5].includes(value)?String(value):"";
+  return `<fieldset class="atelier-rating"><legend>${esc(label)}</legend><div class="atelier-rating-options">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="${key}" value="${n}" ${selected===String(n)?"checked":""}><span>${n}</span></label>`).join("")}</div><div class="atelier-rating-caption"><small>${ends[0]}</small><small>${ends[1]}</small></div><label class="atelier-rating-unset"><input type="radio" name="${key}" value="" ${selected===""?"checked":""}><span>Не отмечено</span></label></fieldset>`;
+}
 function recoveryForm() {
-  const r = recoveryDay(day);
-  openSheet(
-    "Восстановление",
-    `<form id="athleteRecovery"><p class="muted">${dateLabel(day)}. Для шкал 1 означает низкую выраженность, 5 — высокую. Пустое поле оставляет показатель неизвестным.</p>
-    <div class="grid"><label>Сон, часов<input type="number" name="sleep" min="0" max="24" step="0.25" value="${r.sleep ?? ""}"></label>
-    <label>Пульс покоя, уд/мин<input type="number" name="pulse" min="25" max="220" value="${r.pulse ?? ""}"></label>
-    ${Object.entries(recoveryFields)
-      .map(
-        ([k, label]) =>
-          `<label>${label}<select name="${k}">${athleteOptions({ "": "Нет данных", 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }, String(r[k] ?? ""))}</select></label>`,
-      )
-      .join("")}</div>
-    <button class="btn full">Сохранить</button></form>`,
-  );
+  if(day>today())return;
+  const r=recoveryDay(day);
+  openSheet("Восстановление",`<form id="athleteRecovery" data-date="${day}"><p class="muted">${dateLabel(day)} · личные наблюдения. Заполняйте только известные показатели.</p>
+    <section class="atelier-recovery-form-section"><h3>Сон и пульс</h3><div class="atelier-recovery-inputs"><label>Сон, часов<input type="number" inputmode="decimal" name="sleep" min="0" max="24" step="0.25" value="${r.sleep??""}" placeholder="—"></label><label>Пульс покоя, уд/мин<input type="number" inputmode="numeric" name="pulse" min="25" max="220" value="${r.pulse??""}" placeholder="—"></label></div></section>
+    <section class="atelier-recovery-form-section"><h3>Как вы себя чувствуете?</h3>${Object.entries(recoveryFields).map(([k,label])=>atelierRecoveryRating(k,label,r[k])).join("")}</section>
+    <button class="btn full" type="submit">Сохранить наблюдения</button></form>`);
 }
 function sportsPlanPanel() {
   const a = Athlete.state(S),
@@ -232,13 +229,13 @@ document.addEventListener("submit", async (ev) => {
       })
     )
       done("Расписание сохранено");
-  } else if (day <= today()) {
+  } else if (validDate(f.dataset.date) && f.dataset.date <= today()) {
     const r = {
-      date: day,
+      date: f.dataset.date,
       ...Object.fromEntries(
         ["sleep", "pulse", ...Object.keys(recoveryFields)].map((k) => [
           k,
-          d[k] === "" ? null : Number(d[k]),
+          d[k] == null || d[k] === "" ? null : Number(d[k]),
         ]),
       ),
     };
