@@ -303,3 +303,56 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 #sheetbody .everyday-workout-footer {border-radius:16px 16px 0 0;}
 .everyday-workout-footer [data-action="athlete-check-next"] {border-radius:14px;}
 @media(max-width:420px){.everyday-next-set .atelier-set-steppers{grid-template-columns:1fr}.atelier-set-steppers>div{grid-template-columns:minmax(0,1fr) 44px 44px}}
+
+/* Atelier exercise library and program timeline. All graphics are local SVG. */
+.atelier-exercise-map {display:grid;grid-template-columns: minmax(86px, .7fr) minmax(0,1.3fr);align-items:center;gap:.7rem;padding:.8rem;border-radius:18px;border:1px solid var(--line);background:var(--card);margin:.65rem 0;}
+.atelier-map-art {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;}
+.atelier-muscle-figure {width:100%;height:auto;display:block;}
+.atelier-body-base {fill:var(--soft);stroke:var(--muted);stroke-width:.75;stroke-linejoin:round;}
+.atelier-muscle-zone {fill:var(--card);stroke:var(--line);stroke-width:.65;stroke-linejoin:round;}
+.atelier-muscle-zone.is-primary {fill:var(--atelier-ring-color);stroke:var(--atelier-ring-color);}
+.atelier-muscle-zone.is-secondary {fill:var(--atelier-ring-color);opacity:.38;}
+.atelier-muscle-chips {display:flex;flex-wrap:wrap;gap:4px;}
+.atelier-muscle-chips button {min-height:44px;padding:.35rem .5rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:.73rem;text-align:left;}
+.atelier-muscle-chips button[aria-pressed="true"] {background:var(--primary);color:var(--on-primary);border-color:var(--primary);}
+.atelier-exercise-filters {margin:.65rem 0;border:1px solid var(--line);border-radius:13px;padding:.25rem .7rem;}
+.atelier-exercise-filters>summary {min-height:44px;align-content:center;font-size:.84rem;color:var(--muted);}
+.atelier-exercise-filters .atelier-switch-row {width:100%;}
+.atelier-exercise-card {border:1px solid var(--line);border-radius:16px;padding:.75rem;margin:.55rem 0;background:var(--card);}
+.atelier-exercise-card-head {display:grid;grid-template-columns:42px minmax(0,1fr) 44px;gap:.65rem;align-items:center;}
+.atelier-exercise-mini {padding:3px;background:var(--soft);border-radius:10px;}
+.atelier-exercise-name {display:grid;gap:.2rem;min-width:0;}
+.atelier-exercise-name b {font-size:.94rem;overflow-wrap:anywhere;}
+.atelier-exercise-name small {color:var(--muted);font-size:.72rem;}
+.atelier-exercise-card-head .iconbtn {width:44px;height:44px;margin:0;border:0;background:transparent;}
+.atelier-exercise-card>p {font-size:.76rem;margin:.35rem 0;}
+.atelier-exercise-card details summary {min-height:44px;align-content:center;font-size:.82rem;color:var(--muted);}
+.atelier-exercise-card>.btn {min-height:44px;margin:.2rem 0;border-radius:11px;}
+.atelier-program-card {border-radius:22px;padding:1rem;}
+.atelier-program-title,.atelier-program-week,.atelier-program-progress {display:flex;justify-content:space-between;align-items:center;gap:.5rem;}
+.atelier-program-title h2 {margin:.15rem 0 .4rem;}
+.atelier-program-title small,.atelier-program-progress span {font-size:.76rem;color:var(--muted);}
+.atelier-program-week b {font-size:.84rem;text-align:center;}
+.atelier-program-strip {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:.6rem 0 1rem;}
+.atelier-program-strip button {display:grid;justify-items:center;gap:.2rem;min-width:0;min-height:62px;border:1px solid var(--line);background:var(--card);border-radius:12px;color:var(--ink);padding:.35rem 0;}
+.atelier-program-strip button small {font-size:.66rem;color:var(--muted);}
+.atelier-program-strip button b {font-size:1rem;font-variant-numeric:tabular-nums;}
+.atelier-program-strip button[aria-current="date"] {border-color:var(--atelier-ring-color);background:var(--soft);}
+.atelier-program-strip i {width:6px;height:6px;border-radius:50%;background:transparent;}
+.atelier-program-strip i.planned {background:var(--muted);}
+.atelier-program-strip i.done {background:var(--atelier-ring-color);}
+.atelier-program-progress b {font-variant-numeric:tabular-nums;}
+.atelier-program-card progress {width:100%;height:6px;accent-color:var(--atelier-ring-color);margin:.5rem 0;}
+.atelier-program-days {margin:.5rem 0;}
+.atelier-program-day {display:grid;grid-template-columns:minmax(85px,.65fr) minmax(0,1fr);gap:.65rem;border-top:1px solid var(--line);padding:.6rem 0;scroll-margin-block:5rem 7rem;}
+.atelier-program-day-label,.atelier-program-slot {display:grid;gap:.2rem;min-width:0;}
+.atelier-program-day-label b {font-size:.78rem;overflow-wrap:anywhere;}
+.atelier-program-day-label small,.atelier-program-slot small {font-size:.72rem;color:var(--muted);}
+.atelier-program-slot b {font-size:.88rem;overflow-wrap:anywhere;}
+.atelier-program-slot+.atelier-program-slot {border-top:1px solid var(--line);margin-top:.5rem;padding-top:.5rem;}
+.atelier-program-slot .btn {min-height:44px;font-size:.75rem;margin:0;}
+.atelier-program-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;}
+.atelier-program-actions .btn {min-height:46px;font-size:.8rem;margin:0;border-radius:12px;}
+.atelier-preset-card {border:1px solid var(--line);border-radius:16px;padding:.9rem;margin:.55rem 0;background:var(--card);}
+.atelier-preset-card h3 {font-size:1.02rem;margin:0 0 .25rem;}
+@media(max-width:365px){.atelier-exercise-map{grid-template-columns:1fr}.atelier-map-art{max-width:125px;margin:auto}.atelier-program-card{padding:.7rem}.atelier-program-day{gap:.45rem}}
