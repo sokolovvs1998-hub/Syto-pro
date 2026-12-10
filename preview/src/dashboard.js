@@ -375,7 +375,7 @@ function dayWorkspace(date) {
     ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     <details class="card everyday-insights"><summary>Аналитика недели</summary>${intelligenceWeekPanel()}</details>
-    ${showWidget("coach") ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
+    ${showWidget("coach")&&!orbitEnabled() ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
 }
 
 document.addEventListener("submit", async (event) => {
