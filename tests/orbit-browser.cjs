@@ -4,7 +4,7 @@ const fs=require("node:fs/promises"),path=require("node:path"),http=require("nod
 const {chromium,webkit}=require("playwright");
 const root=path.resolve("dist"),screens=path.resolve("test-results/orbit");
 const types={".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".png":"image/png",".webp":"image/webp",".wasm":"application/wasm",".webmanifest":"application/manifest+json"};
-test("Orbit real build: navigation, themes, responsive width, offline", {timeout:240000},async t=>{
+test("Orbit real build: navigation, themes, responsive width", {timeout:240000},async t=>{
  const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(await fs.readFile(file));}catch{if(!res.headersSent)res.writeHead(404);res.end();}});
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
  const engine=process.env.SYTO_BROWSER==="webkit"?webkit:chromium,browser=await engine.launch();t.after(()=>browser.close());
