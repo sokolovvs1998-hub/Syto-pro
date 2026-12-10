@@ -40,6 +40,19 @@
   const sourceKey = (row) =>
     JSON.stringify([row.provider, row.origin, row.method]);
 
+  const sleepStageKinds=["awake","light","deep","rem","asleep","unknown"];
+  function normalizeSleepStages(raw){
+    if(raw.sleepStages==null)return null;
+    if(raw.type!=="sleep"||!Array.isArray(raw.sleepStages)||!raw.sleepStages.length||raw.sleepStages.length>512)return false;
+    const sorted=raw.sleepStages.map(s=>({start:s?.start,end:s?.end,kind:s?.kind})).sort((a,b)=>a.start-b.start||a.end-b.end);
+    let last=raw.start,total=0;
+    for(const s of sorted){
+      if(!time(s.start)||!time(s.end)||s.start<last||s.end<=s.start||s.start<raw.start||s.end>raw.end||!sleepStageKinds.includes(s.kind))return false;
+      last=s.end;if(["light","deep","rem","asleep"].includes(s.kind))total+=s.end-s.start;
+    }
+    return Math.abs(total/3600000-raw.value)<1e-6?sorted:false;
+  }
+
   function normalize(provider, raw, importedAt) {
     if (
       !isProvider(provider) ||
@@ -60,7 +73,10 @@
       (raw.zone != null && !text(raw.zone, 100))
     )
       return null;
+    const sleepStages=normalizeSleepStages(raw);
+    if(sleepStages===false)return null;
     return {
+      ...(sleepStages?{sleepStages}:{}),
       id: keyOf(provider, raw.type, raw.sourceId),
       provider,
       type: raw.type,
@@ -138,6 +154,9 @@
     "updatedAt",
     "zone",
   ];
+  function samePayload(a,b){
+    return payloadKeys.every(k=>a[k]===b[k])&&JSON.stringify(a.sleepStages??null)===JSON.stringify(b.sleepStages??null);
+  }
   function planImport(data, provider, records, range, now) {
     if (
       !isProvider(provider) ||
@@ -173,7 +192,7 @@
       }
       const old = incoming.get(next.id);
       if (old) {
-        if (payloadKeys.every((k) => old[k] === next[k])) continue;
+        if (samePayload(old,next)) continue;
         // Ambiguous duplicates without a monotonic provider revision abort before persistence.
         if (
           old.updatedAt === null ||
@@ -187,11 +206,13 @@
     }
     for (const next of incoming.values()) {
       const old = rows.get(next.id);
+      // A legacy adapter may omit metadata; retain verified stages only when interval and value are unchanged.
+      if(old?.sleepStages&&!next.sleepStages&&old.start===next.start&&old.end===next.end&&old.value===next.value)next.sleepStages=old.sleepStages;
       if (!old) counts.added++;
       else if (
         (old.updatedAt !== null &&
           (next.updatedAt === null || old.updatedAt > next.updatedAt)) ||
-        payloadKeys.every((k) => old[k] === next[k])
+        samePayload(old,next)
       ) {
         counts.unchanged++;
         continue;
@@ -299,6 +320,16 @@
       crossDay,
     };
   }
+  function sleepTimeline(data,date){
+    const series=daily(data,"sleep"),selected=series.selected;
+    const rows=data.records.filter(r=>r.type==="sleep"&&measurementDate(r)===date&&sourceKey(r)===selected).sort((a,b)=>a.start-b.start);
+    if(!series.observations.has(date)||!rows.length)return {status:"unavailable",segments:[],source:null};
+    const segments=rows.flatMap(r=>r.sleepStages||[]).sort((a,b)=>a.start-b.start);
+    if(!segments.length)return {status:"legacy",segments:[],source:selected};
+    const duration=Object.fromEntries(sleepStageKinds.map(k=>[k,0]));
+    for(const s of segments)duration[s.kind]+=(s.end-s.start)/60000;
+    return {status:rows.every(r=>r.sleepStages)?"recorded":"partial",segments,duration,source:selected,start:rows[0].start,end:Math.max(...rows.map(r=>r.end)),corrected:rows.some(r=>r.correction!=null),provider:rows[0].provider,offset:rows[0].offset};
+  }
   function removeProvider(data, provider) {
     const h = writable(data);
     h.records = h.records.filter((r) => r.provider !== provider);
@@ -321,5 +352,6 @@
     valueOf,
     sourceKey,
     removeProvider,
+    sleepTimeline,
   };
 })(globalThis);
