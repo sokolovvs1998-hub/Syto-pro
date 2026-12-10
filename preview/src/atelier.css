@@ -125,3 +125,46 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .atelier-focus-summary .hero-button {background:var(--primary);color:var(--on-primary);}
 @media(min-width:720px){.atelier-widget-section .adaptive-metric-grid {grid-template-columns:1fr;}}
 @media(prefers-reduced-motion:no-preference){.tabs button,.atelier-order-row {transition:background-color .18s ease,opacity .18s ease,border-color .18s ease;}.tabs button:active,.atelier-order-row .iconbtn:active{transform:scale(.97);}}
+
+/* Atelier analytics: one quiet accent, readable hierarchy, no invented data. */
+.atelier-period-card,.atelier-chart-card {border-radius:20px;padding:clamp(.8rem,4vw,1.2rem);}
+.atelier-period-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.atelier-period-head>div {display:grid;gap:.25rem;min-width:0;}
+.atelier-period-head small,.atelier-chart-reading small {font-size:.76rem;color:var(--muted);}
+.atelier-period-head b {font-size:.94rem;font-weight:650;}
+.atelier-period-head .btn {border:0;background:transparent;padding-inline:.45rem;white-space:nowrap;}
+.atelier-period-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:var(--bg);border-radius:13px;padding:3px;margin:.7rem 0 1rem;}
+.atelier-period-tabs button {min-height:44px;min-width:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.78rem;font-weight:600;padding:.2rem;border-radius:10px;}
+.atelier-period-tabs button[aria-pressed="true"] {background:var(--primary);color:var(--on-primary);}
+.atelier-period-coverage {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;}
+.atelier-period-coverage>div {display:grid;gap:.2rem;min-width:0;padding:.3rem .35rem;}
+.atelier-period-coverage>div+div {border-left:1px solid var(--line);padding-left:.6rem;}
+.atelier-period-coverage strong {font-size:1.45rem;font-weight:660;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.atelier-period-coverage strong small {font-size:.8rem;color:var(--muted);font-weight:450;}
+.atelier-period-coverage span {font-size:.73rem;line-height:1.3;color:var(--muted);}
+.atelier-chart-head {display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;}
+.atelier-chart-head h2 {margin:0;}
+.atelier-chart-picker {margin:0;min-width:0;max-width:100%;display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:var(--muted);}
+.atelier-chart-picker select {min-height:44px;width:auto;max-width:100%;margin:0;font-size:.85rem;border-radius:12px;}
+.atelier-chart-reading {display:flex;justify-content:space-between;align-items:end;gap:.6rem;margin:1.1rem 0 .6rem;}
+.atelier-chart-reading strong {font-size:clamp(2rem,9vw,3.3rem);font-weight:680;letter-spacing:-.06em;line-height:1.1;font-variant-numeric:tabular-nums;}
+.atelier-chart-reading span {color:var(--muted);font-size:.85rem;}
+.atelier-chart-coverage {text-align:right;white-space:nowrap;}
+.atelier-chart-coverage small {display:block;}
+.atelier-trend {margin:.2rem 0 0;min-width:0;}
+.atelier-trend svg {display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;user-select:none;-webkit-user-select:none;}
+.atelier-trend svg text {font-size:10px;fill:var(--muted);}
+.atelier-trend .atelier-chart-gridline {stroke:var(--line);stroke-width:1;}
+.atelier-trend .atelier-chart-line {fill:none;stroke:var(--atelier-ring-color);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+.atelier-trend .atelier-chart-dot {fill:var(--atelier-ring-color);stroke:none;}
+.atelier-trend .atelier-chart-goal {fill:var(--muted);opacity:.5;stroke:none;}
+.atelier-trend .atelier-chart-cursor {stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;opacity:.65;}
+.atelier-trend #chartMarker {fill:var(--card);stroke:var(--atelier-ring-color);stroke-width:2.5;}
+.atelier-chart-slider {display:block;margin:.4rem 0;font-size:.76rem;color:var(--muted);}
+.atelier-chart-slider input {width:100%;min-height:44px;accent-color:var(--atelier-ring-color);}
+.atelier-trend figcaption {background:var(--bg);border-radius:12px;padding:.6rem .75rem;font-size:.82rem;line-height:1.45;}
+.atelier-chart-empty {display:grid;justify-items:center;text-align:center;padding:2rem 1rem;gap:.4rem;color:var(--muted);}
+.atelier-chart-empty>span {font-size:2.4rem;font-weight:300;}
+.atelier-chart-empty p {font-weight:650;color:var(--ink);margin:0;}
+.atelier-chart-empty small {max-width:26ch;}
+@media(max-width:365px){.atelier-period-coverage strong{font-size:1.2rem}.atelier-period-tabs button{font-size:.7rem}.atelier-chart-picker{flex-wrap:wrap}.atelier-chart-picker select{max-width:100%}}
