@@ -232,3 +232,5 @@
 @media(max-width:355px){.orbit-training-hero{min-height:225px;padding:13px}.orbit-training-copy h2{font-size:21px}.orbit-body-layout{min-height:235px}.orbit-body-figure{height:235px}.orbit-analytics-bars{gap:5px}.orbit-analysis-pair>div{padding:10px 8px}}
 
 .orbit-mini-missing{align-self:center;font-size:10px;font-style:normal;color:var(--muted)}
+
+.orbit-settings-back:not([hidden]){display:flex;align-items:center;gap:6px;margin:6px 0 14px;min-height:44px}.orbit-settings-back .ico{width:18px;height:18px}.orbit-settings-index[hidden],.orbit-settings-back[hidden]{display:none!important}
