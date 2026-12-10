@@ -177,8 +177,29 @@ class SytoHealthConnectPlugin : Plugin() {
             is SleepSessionRecord -> {
                 val stages = record.stages.filter { it.stage in setOf(2, 4, 5, 6) }.sortedBy { it.startTime }
                 if (stages.isEmpty() || stages.zipWithNext().any { (a,b) -> a.endTime > b.startTime }) null
-                else row(stages.sumOf { Duration.between(it.startTime, it.endTime).toMillis() } / 3600000.0,
-                    record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "asleep")
+                else {
+                    val result = row(stages.sumOf { Duration.between(it.startTime, it.endTime).toMillis() } / 3600000.0,
+                        record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "asleep")
+                    val all = record.stages.sortedBy { it.startTime }
+                    if (all.size <= 512 && all.all { it.startTime >= record.startTime && it.endTime <= record.endTime && it.endTime > it.startTime } &&
+                        all.zipWithNext().none { (a,b) -> a.endTime > b.startTime }) {
+                        val intervals = org.json.JSONArray()
+                        all.forEach { stage ->
+                            val kind = when (stage.stage) {
+                                1, 3, 7 -> "awake"
+                                2 -> "asleep"
+                                4 -> "light"
+                                5 -> "deep"
+                                6 -> "rem"
+                                else -> "unknown"
+                            }
+                            intervals.put(JSObject().put("start", stage.startTime.toEpochMilli())
+                                .put("end", stage.endTime.toEpochMilli()).put("kind", kind))
+                        }
+                        result.put("sleepStages", intervals)
+                    }
+                    result
+                }
             }
             else -> null
         }
