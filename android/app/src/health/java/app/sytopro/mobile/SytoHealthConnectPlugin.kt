@@ -178,7 +178,7 @@ class SytoHealthConnectPlugin : Plugin() {
                 val stages = record.stages.filter { it.stage in setOf(2, 4, 5, 6) }.sortedBy { it.startTime }
                 if (stages.isEmpty() || stages.zipWithNext().any { (a,b) -> a.endTime > b.startTime }) null
                 else {
-                    val result = row(stages.sumOf { Duration.between(it.startTime, it.endTime).toMillis() } / 3600000.0,
+                    val result = row(stages.sumOf { it.endTime.toEpochMilli() - it.startTime.toEpochMilli() } / 3600000.0,
                         record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "asleep")
                     val all = record.stages.sortedBy { it.startTime }
                     if (all.size <= 512 && all.all { it.startTime >= record.startTime && it.endTime <= record.endTime && it.endTime > it.startTime } &&
