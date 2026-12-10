@@ -301,7 +301,7 @@ function home() {
       <div class="atelier-macros">${macros}</div>
       <div class="atelier-food-actions"><button class="btn full" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct" aria-label="Сканировать штрихкод">Штрихкод</button></div>
     </section>`:""}
-    ${adaptiveFocus==="fuel"?`<section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>${adaptiveMetrics(day)}${dayWorkspace(day)}`:adaptiveFocus==="train"?`${adaptiveMetrics(day)}`:`<section class="card"><button class="btn secondary full" data-action="nav" data-page="progress" data-section="progress-recovery">История и аналитика восстановления</button></section>`}
+    ${adaptiveFocus==="fuel"?`<section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>${adaptiveMetrics(day)}${dayWorkspace(day)}`:adaptiveFocus==="train"?`${atelierDeviceSummary(day,"activity")}${adaptiveMetrics(day)}`:`${atelierDeviceSummary(day,"recovery")}<section class="card"><button class="btn secondary full" data-action="nav" data-page="progress" data-section="progress-recovery">История и аналитика восстановления</button></section>`}
     </div>`;
 }
 
