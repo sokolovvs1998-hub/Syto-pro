@@ -32,6 +32,7 @@ function atelierActivate(nav,key,animate=false){
     if(panel){panel.hidden=!selected;panel.classList.add("atelier-section-panel");}
     document.querySelectorAll('[data-atelier-companion="'+id+'"]').forEach(el=>{el.hidden=!selected;el.classList.add("atelier-section-panel");});
   }
+  if(group==="settings"&&orbitEnabled())orbitSettingsView(animate||orbitSettingsOpen);
   if(animate&&previous!==key)atelierMotion(document.getElementById(key),direction);
   return true;
 }
@@ -83,6 +84,22 @@ function signatureBackupSummary(state){
   const n=signatureBackupCounts(state);
   return '<div class="signature-backup-grid">'+[["Питание",n.food],["Тренировки",n.sport],["Измерения веса",n.weights],["Импорт здоровья",n.health]].map(([label,count])=>'<div><span class="muted">'+label+'</span><b>'+num(count)+'</b></div>').join("")+'</div>';
 }
+let orbitSettingsOpen=false;
+function orbitSettingsView(open){
+  const index=document.querySelector(".orbit-settings-index"),back=document.querySelector("[data-orbit-settings-back]");
+  if(!index||!back)return;
+  orbitSettingsOpen=open;index.hidden=open;back.hidden=!open;
+  const nav=index.querySelector("[data-atelier-group]");
+  for(const b of nav.querySelectorAll("[data-signature-target]")){
+    const panel=document.getElementById(b.dataset.signatureTarget);
+    if(panel)panel.hidden=!open||b.dataset.signatureTarget!==atelierSelected.settings;
+  }
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest("[data-orbit-settings-back]"))return;
+  orbitSettingsView(false);window.scrollTo(0,0);
+  document.querySelector(".orbit-settings-index button")?.focus({preventScroll:true});
+});
 function signatureSettingsIndex(){
   const health=SytoHealthData.state(S).records.length;
   const sections=[
@@ -93,7 +110,8 @@ function signatureSettingsIndex(){
     ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
     ["settings-backup","Резервные копии","Сохранение и перенос"]
   ];
-  return '<section class="card signature-index '+(orbitEnabled()?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbitEnabled()?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span>':"")+'<span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+(orbitEnabled()?icon("right"):"")+'</button>').join("")+'</nav></section>';
+  const orbit=orbitEnabled();
+  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back hidden>'+icon("left")+' Все настройки</button>':"");
 }
 
 
