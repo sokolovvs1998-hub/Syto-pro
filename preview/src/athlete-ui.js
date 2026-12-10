@@ -55,10 +55,10 @@ function athletePanel() {
   const d=readLive(),a=Athlete.state(S);
   const date=day,logs=daySport(date),minutes=logs.reduce((sum,w)=>sum+(Number.isFinite(w.minutes)?w.minutes:0),0);
   const p=d?Athlete.progress(d):null;
-  return `<section class="card atelier-sport-hero"><div class="atelier-sport-kicker">${d?"Тренировка в процессе":"Тренировочный дневник"}</div><h2>${d?esc(d.name||"Силовая тренировка"):"Время для движения"}</h2>
+  return `${orbitEnabled()?orbitTrainingHero():""}<section class="card atelier-sport-hero ${orbitEnabled()?"orbit-sport-secondary":""}"><div class="atelier-sport-kicker">${d?"Тренировка в процессе":"Тренировочный дневник"}</div><h2>${d?esc(d.name||"Силовая тренировка"):"Время для движения"}</h2>
     <div class="atelier-sport-stats"><div><strong>${d?num(p.done):logs.length}<small>${d?" / "+p.total:""}</small></strong><span>${d?"Подходы":"Занятий за день"}</span></div><div><strong>${d?athleteTime(Athlete.elapsed(d,Date.now())):num(minutes)}<small>${d?"":" мин"}</small></strong><span>${d?"Длительность":"Записано за день"}</span></div></div>
     ${d?'<p class="muted">'+esc(dateLabel(d.date))+' · черновик сохранён на устройстве</p>':""}
-    <button class="btn full atelier-sport-start" data-action="athlete-start">${d?"Продолжить тренировку":"Начать тренировку"} ${icon("right")}</button>
+    ${orbitEnabled()?"":`<button class="btn full atelier-sport-start" data-action="athlete-start">${d?"Продолжить тренировку":"Начать тренировку"} ${icon("right")}</button>`}
     <div class="atelier-sport-shortcuts"><button class="btn secondary" data-action="athlete-library">Библиотека упражнений</button>${!d?'<button class="btn secondary" data-action="athlete-repeat">Повторить занятие</button>':""}<button class="btn secondary" data-action="addsport">Записать активность</button></div>
     ${a.templates.length?`<details class="atelier-sport-templates"><summary>Мои программы · ${a.templates.length}</summary>${a.templates.map(t=>`<div class="entry row"><button class="btn secondary grow" data-action="athlete-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="athlete-template-edit" data-id="${esc(t.id)}" aria-label="Изменить шаблон">${icon("edit")}</button></div>`).join("")}</details>`:""}</section>
     ${typeof athleteCalendar==="function"?athleteCalendar():""}
