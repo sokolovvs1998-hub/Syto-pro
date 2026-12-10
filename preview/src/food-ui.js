@@ -314,19 +314,23 @@ function foodPicker(m, f, editing = false, plan = null) {
       : editing
         ? "Изменить приём пищи"
         : "Добавить еду",
-    `<form id="batchForm"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<div class="everyday-food-search"><label>Найти продукт<input id="foodSearch" type="search" autocomplete="off" placeholder="Гречка, кофе, хлеб…"></label><div class="everyday-capture" role="group" aria-label="Способы добавления"><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button>${!plan ? '<button type="button" class="btn secondary" data-action="food-photo-cart">Фото блюда</button>' : ""}<button type="button" class="btn secondary" data-action="label-food">Вручную</button><button type="button" class="btn secondary" data-action="ocr-open">С этикетки</button></div><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><details class="everyday-search-options"><summary>Категории и каталог</summary><label>Категория<select id="foodCategory23">${Object.entries(
+    `<form id="batchForm"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<div class="everyday-food-search atelier-search"><label class="atelier-search-label"><span>Найти продукт</span><span class="atelier-search-input"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id="foodSearch" type="search" autocomplete="off" placeholder="Название или бренд"></span></label><div class="everyday-capture" role="group" aria-label="Способы добавления"><button type="button" class="btn secondary" data-action="scan-food">По штрихкоду</button>${!plan ? '<button type="button" class="btn secondary" data-action="food-photo-cart">Фото блюда</button>' : ""}<button type="button" class="btn secondary" data-action="label-food">Вручную</button><button type="button" class="btn secondary" data-action="ocr-open">С этикетки</button></div><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><details class="everyday-search-options"><summary>Категории и каталог</summary><label>Категория<select id="foodCategory23">${Object.entries(
       catLabels23,
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><div class="signature-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">Порции</button></div><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычное питание</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><div class="signature-cart-overview atelier-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К порциям ${icon("right")}</button></div><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычное питание</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
   filterFood("");
   renderCart();
 }
 let foodMode = "all",
   foodCategory23 = "all";
+function atelierSearchResult(f){
+  const id=esc(f.id),name=esc(f.name),source=esc(f.source||"Мой продукт"),base=Food.labels[Food.baseUnit(f)],favorite=S.favorites.includes(f.id);
+  return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${source}</small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
+}
 function filterFood(q) {
   if (!$("#foodList")) return;
   const {items: a, approximate} = foodSearchResults(q, {
@@ -342,14 +346,7 @@ function filterFood(q) {
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Показано продуктов: ")+a.length:"Нет совпадений";
   $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all";
   updateArchiveButton();
-  $("#foodList").innerHTML =
-    a
-      .slice(0, 60)
-      .map(
-        (f) =>
-          `<div class="entry evo-food-result"><div class="row">${adaptiveFoodGlyph(f)}<button class="foodchoice grow" type="button" data-action="cartadd" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="muted">${fmt(f.k)} ккал / 100 ${Food.labels[Food.baseUnit(f)]} · ${esc(f.source || "Мой продукт")}</span><span class="adaptive-food-macros">Б ${fmt(f.p,1)} · Ж ${fmt(f.f,1)} · У ${fmt(f.c,1)} г</span><span class="everyday-add-glyph" aria-hidden="true">+</span></button><button class="iconbtn" type="button" data-action="cartfav" data-id="${esc(f.id)}" aria-label="${esc("Избранное: "+f.name)}" aria-pressed="${S.favorites.includes(f.id)}">${S.favorites.includes(f.id) ? "★" : "☆"}</button></div><details><summary aria-label="${esc("Состав: " + f.name)}">Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${Food.labels[Food.baseUnit(f)]}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details></div>`,
-      )
-      .join("") || '<p class="empty">Нет подходящих продуктов. Попробуйте другое название, сбросьте фильтры или откройте расширенный каталог.</p>';
+  $("#foodList").innerHTML=a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте другое название или откройте расширенный каталог.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>';
   if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
 }
 function renderCart() {
@@ -359,7 +356,7 @@ function renderCart() {
     cart
       .map(
         (x, i) =>
-          `<div class="entry food-edit-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div>${quantityControls(x, "cart", i)}<button type="button" class="iconbtn" data-action="cartdel" data-index="${i}" aria-label="Удалить ${esc(x.product.name)}">×</button></div>`,
+          `<div class="entry food-edit-row atelier-cart-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div><button type="button" class="iconbtn atelier-cart-remove" data-action="cartdel" data-index="${i}" aria-label="Убрать из черновика: ${esc(x.product.name)}">×</button>${quantityControls(x, "cart", i)}<div class="atelier-cart-steps" role="group" aria-label="Изменить количество ${esc(x.product.name)}"><button type="button" data-atelier-cart-step="-1" data-cart-index="${i}" aria-label="Уменьшить количество">−</button><button type="button" data-atelier-cart-step="1" data-cart-index="${i}" aria-label="Увеличить количество">+</button></div></div>`,
       )
       .join("") || '<p class="empty">Выберите продукты из списка.</p>';
   cartTotals();
@@ -959,4 +956,23 @@ document.addEventListener("click",e=>{
   if(![50,100,150,200].includes(value))return;
   if(select)select.value=Food.baseUnit(singleFood.product);
   input.value=String(value);input.dispatchEvent(new Event("input",{bubbles:true}));
+});
+
+// Base units move in 10 g/ml increments; household units in one unit increments.
+// Never silently convert or save a draft: the existing form remains the only commit path.
+function atelierStepAmount(value,step,unit,base,factor){
+  if(!Number.isFinite(value)||!Number.isFinite(factor)||factor<=0||![1,-1].includes(step))return null;
+  const delta=unit===base?10:1, result=Math.round((value+step*delta)*1e6)/1e6;
+  return result>0&&result*factor>=1&&result*factor<=5000&&result<=5000?result:null;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-atelier-cart-step]");if(!b||!b.closest("#batchForm"))return;
+  const row=cart[Number(b.dataset.cartIndex)],editor=b.closest(".atelier-cart-row")?.querySelector("[data-measure-field]");
+  const input=editor?.querySelector("input");if(!row||!input)return;
+  const base=Food.baseUnit(row.product),unit=editor.querySelector("select")?.value||base;
+  const factor=Food.units(row.product).find(x=>x.id===unit)?.factor;
+  if(!input.value.trim())return;
+  const next=atelierStepAmount(Number(input.value),Number(b.dataset.atelierCartStep),unit,base,factor);
+  if(next===null)return;
+  input.value=String(next);input.dispatchEvent(new Event("input",{bubbles:true}));
 });
