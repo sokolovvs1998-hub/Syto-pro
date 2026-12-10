@@ -459,3 +459,70 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .sleep-stage-deep{--stage-color:#526d80;}
 .sleep-stage-asleep{--stage-color:#919a99;}
 .sleep-stage-unknown{--stage-color:#9a968e;}
+
+/* Swiss Sport — independent graphic language, not an Atelier recolor. */
+.swiss-home{--sw-bg:#f4f6fb;--sw-panel:#fff;--sw-ink:#10172b;--sw-muted:#566078;--sw-line:#dfe4f0;--sw-blue:#2848ee;--sw-soft:#e9edff;display:grid;gap:14px;color:var(--sw-ink);min-width:0}
+:root[data-theme="dark"] .swiss-home{--sw-bg:#101522;--sw-panel:#1a2234;--sw-ink:#f1f4ff;--sw-muted:#aebbd5;--sw-line:#33415b;--sw-blue:#95a8ff;--sw-soft:#252f51}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .swiss-home{--sw-bg:#101522;--sw-panel:#1a2234;--sw-ink:#f1f4ff;--sw-muted:#aebbd5;--sw-line:#33415b;--sw-blue:#95a8ff;--sw-soft:#252f51}}
+body:has(.swiss-home){background:var(--bg)}
+.swiss-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.swiss-top .date-field{position:relative;min-width:0;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:650;margin:0}
+.swiss-top .date-field input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.swiss-layout-switch{font:inherit;font-size:12px;min-height:44px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;white-space:nowrap}
+.swiss-hero{position:relative;isolation:isolate;display:flex;justify-content:space-between;align-items:center;overflow:hidden;min-height:142px;border-bottom:2px solid var(--sw-ink);padding:5px 0 13px}
+.swiss-hero>div:first-child{position:relative;z-index:1;min-width:0}
+.swiss-hero small{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--sw-muted)}
+.swiss-hero h1{font-size:clamp(34px,10.4vw,60px);font-weight:950;line-height:.91;letter-spacing:-.075em;margin:8px 0 10px;font-style:italic;color:var(--sw-ink)}
+.swiss-hero h1 span{color:var(--sw-blue)}
+.swiss-hero p{font-size:11px;line-height:1.4;color:var(--sw-muted);margin:0}
+.swiss-mark{display:flex;gap:8px;transform:skewX(-23deg);position:absolute;right:13px;top:23px;height:95px;opacity:.95;z-index:0}
+.swiss-mark i{width:16px;background:var(--sw-blue)}
+.swiss-mark i+ i{width:7px;opacity:.35}
+.swiss-home .adaptive-week{padding:0;background:transparent}
+.swiss-home .adaptive-week-days button{border-radius:8px;min-height:52px}
+.swiss-home .adaptive-week-days button[aria-pressed="true"]{background:var(--sw-blue);color:var(--sw-bg)}
+.swiss-energy,.swiss-week,.swiss-night{background:var(--sw-panel);border:1px solid var(--sw-line);border-radius:12px;padding:16px;min-width:0}
+.swiss-overline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35}
+.swiss-overline b{font-weight:850;letter-spacing:.035em}
+.swiss-overline span{color:var(--sw-muted);text-align:right;font-size:11px;overflow-wrap:anywhere}
+.swiss-energy-number{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:5px 0 11px}
+.swiss-energy-number strong{font-size:clamp(35px,11vw,52px);font-weight:900;letter-spacing:-.065em;line-height:1.1;font-variant-numeric:tabular-nums}
+.swiss-energy-number span{font-size:13px;color:var(--sw-muted)}
+.swiss-track{height:11px;background:var(--sw-soft);border-radius:4px;overflow:hidden}
+.swiss-track i{display:block;height:100%;background:var(--sw-blue);border-radius:4px}
+.swiss-energy-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--sw-muted)}
+.swiss-add{border:0;background:var(--sw-blue);color:var(--sw-bg);border-radius:8px;min-height:44px;padding:0 14px;font-weight:750;font-size:13px;margin:8px 0}
+.swiss-macro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--sw-line);padding-top:11px}
+.swiss-macro>div{display:grid;gap:4px;min-width:0}
+.swiss-macro>div+div{border-left:1px solid var(--sw-line);padding-left:9px}
+.swiss-macro small{font-size:11px;color:var(--sw-muted)}
+.swiss-macro b{font-size:19px;font-weight:850;letter-spacing:-.04em;overflow-wrap:anywhere}
+.swiss-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.swiss-tiles>button{display:grid;align-content:start;gap:4px;min-height:116px;background:var(--sw-panel);border:1px solid var(--sw-line);border-radius:12px;color:var(--sw-ink);padding:12px;text-align:left;min-width:0;font:inherit}
+.swiss-tile-top{display:flex;justify-content:space-between;align-items:center;color:var(--sw-blue);margin-bottom:5px;font-size:24px;line-height:1}
+.swiss-tile-top svg{width:19px;height:19px}
+.swiss-tiles b{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.swiss-tiles strong{font-size:clamp(17px,5.5vw,26px);font-weight:900;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.swiss-tiles small{font-size:11px;color:var(--sw-muted);line-height:1.4}
+.swiss-recover{display:grid;grid-template-columns:38px minmax(0,1fr) 20px;gap:10px;align-items:center;text-align:left;border:0;background:var(--sw-soft);color:var(--sw-ink);border-radius:12px;padding:14px;font:inherit;min-height:76px}
+.swiss-recover>span:nth-child(2){display:grid;gap:4px}
+.swiss-recover small{color:var(--sw-muted);font-size:12px}
+.swiss-bolt{font-size:32px;font-weight:900;color:var(--sw-blue)}
+.swiss-more{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.swiss-more button{min-height:44px;margin:0;font-size:12px}
+.swiss-sleep .swiss-energy-number strong{font-size:clamp(30px,8vw,43px)}
+.swiss-week-chart{display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px;margin-top:16px}
+.swiss-y-axis{display:flex;flex-direction:column;justify-content:space-between;height:146px;text-align:right;font-size:10px;color:var(--sw-muted);padding:0 0 1px}
+.swiss-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;min-width:0}
+.swiss-bars button{min-width:0;display:grid;gap:5px;justify-items:center;border:0;background:transparent;color:var(--sw-ink);padding:0;font:inherit;cursor:pointer}
+.swiss-bar-space{display:flex;position:relative;align-items:end;justify-content:center;height:146px;width:100%;border-bottom:1px solid var(--sw-line);background:linear-gradient(to bottom,var(--sw-line) 1px,transparent 1px,transparent calc(50% - 1px),var(--sw-line) calc(50% - 1px),var(--sw-line) 50%,transparent 50%)}
+.swiss-bar-space i{display:block;width:64%;max-width:34px;background:var(--sw-blue);opacity:.45;border-radius:6px 6px 0 0}
+.swiss-bars button[aria-pressed="true"] .swiss-bar-space i{opacity:1}
+.swiss-bar-space em{font-size:12px;color:var(--sw-muted);align-self:center}
+.swiss-bars small{font-size:11px;color:var(--sw-muted)}
+.swiss-bars b{font-size:12px;font-variant-numeric:tabular-nums}
+.swiss-chart-note{font-size:11px;color:var(--sw-muted);line-height:1.4;margin:12px 0 0}
+.swiss-night{display:grid;gap:9px}
+.swiss-night>strong{font-size:28px;font-weight:900;letter-spacing:-.045em}
+.swiss-night>.btn{min-height:44px;margin:0}
+@media(max-width:355px){.swiss-hero h1{font-size:35px}.swiss-mark{right:8px;height:70px}.swiss-energy,.swiss-week,.swiss-night{padding:12px}.swiss-tiles>button{padding:10px}.swiss-bars{gap:1px}}
