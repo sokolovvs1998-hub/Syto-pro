@@ -52,7 +52,8 @@ document.addEventListener("click",event=>{
   if(!target)return;
   const nav=button.closest("[data-atelier-group]");
   if(nav&&atelierActivate(nav,button.dataset.signatureTarget,true)){
-    button.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});
+    if(nav.dataset.atelierGroup==="settings"&&orbitEnabled()){target.focus({preventScroll:true});window.scrollTo(0,0);}
+    else button.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});
     return;
   }
   for(const candidate of document.querySelectorAll("[data-atelier-group]")){
