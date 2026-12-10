@@ -768,6 +768,9 @@ document.addEventListener("click", async (ev) => {
     case "orbit-sleep":
       if(orbitEnabled())orbitNavigateSleep();
       break;
+    case "orbit-analytics-day":
+      if(orbitEnabled())orbitOpenAnalyticsDay(b.dataset.date);
+      break;
     case "orbit-sleep-tab":
       orbitSelectSleepTab(b.dataset.orbitSleepTab);
       break;
