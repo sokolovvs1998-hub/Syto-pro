@@ -526,3 +526,5 @@ body:has(.swiss-home){background:var(--bg)}
 .swiss-night>strong{font-size:28px;font-weight:900;letter-spacing:-.045em}
 .swiss-night>.btn{min-height:44px;margin:0}
 @media(max-width:355px){.swiss-hero h1{font-size:35px}.swiss-mark{right:8px;height:70px}.swiss-energy,.swiss-week,.swiss-night{padding:12px}.swiss-tiles>button{padding:10px}.swiss-bars{gap:1px}}
+
+.swiss-energy{position:relative;isolation:isolate;overflow:hidden}.swiss-energy>div:not(.swiss-photo){position:relative;z-index:1}.swiss-photo{position:absolute;inset:0;z-index:0;opacity:.19;pointer-events:none}.swiss-photo .home-backdrop{position:absolute;inset:0}.swiss-extra{font-size:14px;min-width:0}.swiss-extra>summary{min-height:44px;align-content:center;font-weight:650;color:var(--sw-muted);cursor:pointer}
