@@ -97,6 +97,7 @@ document.addEventListener("submit", async (event) => {
     })
   ) {
     pendingFoodImage = null;
+    render();
     notify("Фото сохранено на устройстве");
     form.querySelector('button[type="submit"]').disabled = true;
   }
@@ -123,7 +124,9 @@ document.addEventListener("click", async (event) => {
           (x) => x.date !== date || x.meal !== meal,
         );
       })
-    )
+    ) {
+      render();
       openFoodPhoto(date, meal);
+    }
   }
 });
