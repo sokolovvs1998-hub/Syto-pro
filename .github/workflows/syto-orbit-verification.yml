@@ -1,0 +1,38 @@
+name: SYTO Orbit visual verification
+on:
+  push:
+    branches: [develop/atelier-design]
+    paths:
+      - 'preview/**'
+      - 'tests/**'
+      - '.github/workflows/syto-orbit-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  orbit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/orbit.test.cjs
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tests/orbit-browser.cjs
+        env:
+          SYTO_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbit-${{ matrix.browser }}-screens
+          path: test-results/orbit
+          if-no-files-found: ignore
