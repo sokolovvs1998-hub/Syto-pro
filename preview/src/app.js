@@ -759,6 +759,7 @@ document.addEventListener("click", async (ev) => {
   switch (a) {
     case "nav":
       page = b.dataset.page;
+      if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
       render();
       window.scrollTo(0, 0);
       break;
