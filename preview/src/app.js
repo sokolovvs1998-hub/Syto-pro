@@ -539,7 +539,10 @@ function setTargets(s, t, source = "manual", from = effectiveDate(), recommendat
   s.goalHistory = s.goalHistory.filter((x) => x.from !== from);
   s.goalHistory.push({ from, targets, source, basis: SytoIntelligence.basis(s.person), ...(recommendationId ? {recommendationId} : {}) });
 }
+let atelierPreviousPage=null;
 function render() {
+  const previous=atelierPreviousPage;
+  atelierPreviousPage=page;
   document.documentElement.dataset.theme = S.view?.theme || "system";
   document.documentElement.dataset.dense = String(Boolean(S.view?.dense));
   applyAdaptiveAccent();
@@ -572,6 +575,7 @@ function render() {
       }[page] || home
     )();
   atelierRestoreSections();
+  if(previous!==null&&previous!==page)atelierMotion($("#main"));
 }
 let sheetTrigger, sheetTriggerKey;
 function openSheet(title, html) {
