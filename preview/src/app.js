@@ -442,7 +442,7 @@ function foodRows(m,list=dayFood(day).filter(x=>x.meal===m)) {
   return list.length?list.slice(0,100).map(e=>{
     const energy=Number.isFinite(e.product.k)?fmt(e.product.k*e.grams/100):"—";
     const name=esc(e.product.name),key=esc(e.id);
-    return `<div class="atelier-food-row" data-food-swipe><div class="atelier-food-reveal"><button type="button" data-action="editfood" data-id="${key}" tabindex="-1" aria-label="Изменить порцию: ${name}">Порция</button></div><button class="atelier-food-face" type="button" data-action="editfood" data-id="${key}" aria-label="Изменить запись: ${name}"><span class="atelier-food-name"><b>${name}</b><small>${amountLabel(e)}</small></span><span class="atelier-food-energy"><b>${energy}</b><small>ккал</small></span>${icon("right")}</button></div>`;
+    return `<div class="atelier-food-row" data-food-swipe><div class="atelier-food-reveal" inert><button type="button" data-action="editfood" data-id="${key}" tabindex="-1" aria-label="Изменить порцию: ${name}">Порция</button></div><button class="atelier-food-face" type="button" data-action="editfood" data-id="${key}" aria-label="Изменить запись: ${name}"><span class="atelier-food-name"><b>${name}</b><small>${amountLabel(e)}</small></span><span class="atelier-food-energy"><b>${energy}</b><small>ккал</small></span>${icon("right")}</button></div>`;
   }).join("")+(list.length>100?`<p class="muted">Показано 100 из ${num(list.length)} записей. Полный список доступен через редактирование приёма.</p>`:""):'<p class="atelier-meal-empty">Пока ничего не записано</p>';
 }
 function meals() {
