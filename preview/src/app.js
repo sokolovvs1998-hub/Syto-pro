@@ -503,7 +503,7 @@ function settings() {
     `<label>${l}<input name="${k}" type="number" min="${min}" max="${max}" step="${step}" value="${p[k] ?? ""}"></label>`;
   return (
     heading(
-      "Мой профиль",
+      orbitEnabled()?"Настройки":"Мой профиль",
       "Цели, оформление, здоровье и хранение данных.",
     ) +
     signatureSettingsIndex() +
@@ -1057,7 +1057,7 @@ function sportPage() {
     e = energyDay(day),
     p = P.estimate(S.person);
   return (
-    heading("Спорт", "Энергозатраты и тренировки") +
+    heading(orbitEnabled()?"Тренировки":"Спорт", "Энергозатраты и тренировки") +
     datebar() +
     `<nav class="atelier-section-tabs" data-atelier-group="sport" aria-label="Разделы спорта"><button data-signature-target="sport-today">Сегодня</button><button data-signature-target="sport-history">История и расход</button><button data-signature-target="sport-plans">Планирование</button></nav>` +
     `<div id="sport-today" tabindex="-1">${athletePanel()}</div>` +
@@ -2028,9 +2028,9 @@ function progress22() {
     fib: "Клетчатка",
   };
   let h =
-    heading("Прогресс", "Питание, тело, спорт и восстановление") +
+    heading(orbitEnabled()?"Аналитика":"Прогресс", "Питание, тело, спорт и восстановление") +
     datebar() +
-    `<section class="card atelier-period-card"><div class="atelier-period-head"><div><small>Период анализа</small><b>${dateLabel(p.ds[0])} — ${dateLabel(end)}</b></div><button class="btn plain" data-action="custom-period" aria-pressed="${!!customPeriod}">Свой период</button></div><div class="atelier-period-tabs" role="group" aria-label="Длительность периода">${[7, 14, 30, 90, 365].map((n) => `<button type="button" aria-pressed="${periodDays22 === n && !customPeriod}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><div class="atelier-period-coverage"><div><strong>${p.logged}<small> / ${length}</small></strong><span>Дней с питанием</span></div><div><strong>${p.confirmed}<small> / ${length}</small></strong><span>Подтверждено</span></div><div><strong>${p.ws.length}</strong><span>Тренировок</span></div></div></section>${signatureProgressIndex(p)}<div id="progress-comparison" class="signature-section" tabindex="-1">${chartsPanel(p.ds)}${healthAnalyticsPanel(p.ds)}</div><div id="progress-body" class="signature-section" tabindex="-1">${atelierDeviceSummary(end,"body")}${bodyCompositionPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
+    `<section class="card atelier-period-card"><div class="atelier-period-head"><div><small>Период анализа</small><b>${dateLabel(p.ds[0])} — ${dateLabel(end)}</b></div><button class="btn plain" data-action="custom-period" aria-pressed="${!!customPeriod}">Свой период</button></div><div class="atelier-period-tabs" role="group" aria-label="Длительность периода">${[7, 14, 30, 90, 365].map((n) => `<button type="button" aria-pressed="${periodDays22 === n && !customPeriod}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div><div class="atelier-period-coverage"><div><strong>${p.logged}<small> / ${length}</small></strong><span>Дней с питанием</span></div><div><strong>${p.confirmed}<small> / ${length}</small></strong><span>Подтверждено</span></div><div><strong>${p.ws.length}</strong><span>Тренировок</span></div></div></section>${signatureProgressIndex(p)}<div id="progress-comparison" class="signature-section" tabindex="-1">${orbitEnabled()?orbitAnalyticsOverview(p):""}${chartsPanel(p.ds)}${healthAnalyticsPanel(p.ds)}</div><div id="progress-body" class="signature-section" tabindex="-1">${atelierDeviceSummary(end,"body")}${bodyCompositionPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
       .slice(0, 60)
       .map(
         (w) =>
