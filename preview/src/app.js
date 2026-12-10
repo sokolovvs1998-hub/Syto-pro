@@ -432,30 +432,29 @@ function heading(title, sub) {
   return `<h1>${title}</h1><p class="muted">${sub}</p>`;
 }
 function summary() {
-  let t = recorded(day)
-      ? totals(day)
-      : { k: null, p: null, f: null, c: null, fib: null },
-    g = goalsAt(day).k,
-    ratio = g && t.k !== null ? Math.min(1, t.k / g) : 0;
-  return `<section class="card"><div class="summary"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="51" stroke="var(--line)" stroke-width="9" fill="none"/><circle cx="60" cy="60" r="51" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" fill="none" stroke-dasharray="${ratio * 320.44} 320.44"/></svg><div class="ringtext"><b>${fmt(t.k)}</b><small>ккал записано</small></div></div><div>${metric("p", "Белки", "#648bb6", t)}${metric("f", "Жиры", "#c99545", t)}${metric("c", "Углеводы", "#6fa46f", t)}${metric("fib", "Клетчатка", "#a67da5", t)}</div></div><p class="muted" style="margin:12px 0 0">${g ? "Личный ориентир: " + num(g) + " ккал" + (!recorded(day) ? " · нет записей" : t.k === null ? " · неполные данные" : " · " + (t.k <= g ? "осталось " + num(g - t.k) : "выше на " + num(t.k - g)) + " ккал") : "Ориентиры можно задать в настройках."}</p></section>`;
+  const t=recorded(day)?totals(day):null,g=goalsAt(day),k=t?.k??null;
+  const ratio=g.k>0&&Number.isFinite(k)?Math.max(0,Math.min(100,k/g.k*100)):0;
+  const note=g.k>0&&k!==null?(k>g.k?"Сверх ориентира ":"Осталось ")+num(Math.abs(g.k-k))+" ккал":!t?"Нет записей":k===null?"Неполные данные":"Ориентир не задан";
+  const macros=[["p","Белки"],["f","Жиры"],["c","Углеводы"],["fib","Клетчатка"]].map(([key,label])=>`<div><small>${label}</small><strong>${fmt(t?.[key],1)} <small>г</small></strong>${g[key]>0?`<span class="atelier-diary-target">из ${num(g[key])} г</span>`:""}</div>`).join("");
+  return `<section class="card atelier-diary-summary"><div class="atelier-diary-energy"><div><small>Записано за день</small><div><strong>${fmt(k)}</strong> <span>ккал</span></div></div><span class="atelier-diary-note">${note}</span></div>${g.k>0?`<div class="atelier-diary-meter" role="img" aria-label="${k===null?"Нет данных":num(k)+" из "+num(g.k)+" ккал"}"><i style="width:${ratio}%"></i></div>`:""}<div class="atelier-diary-macros">${macros}</div></section>`;
 }
-function foodRows(m) {
-  let list = dayFood(day).filter((x) => x.meal === m);
-  return list.length
-    ? list
-        .slice(0, 100)
-        .map(
-          (e) =>
-            `<div class="entry row"><div class="grow"><b>${esc(e.product.name)}</b><div class="muted">${amountLabel(e)}</div></div><span class="amount">${fmt(e.product.k === null ? null : (e.product.k * e.grams) / 100)} ккал</span><button class="iconbtn" data-action="editfood" data-id="${esc(e.id)}" aria-label="Изменить">${icon("edit")}</button></div>`,
-        )
-        .join("")
-    : '<div class="empty">Пока нет записей</div>';
+function foodRows(m,list=dayFood(day).filter(x=>x.meal===m)) {
+  return list.length?list.slice(0,100).map(e=>{
+    const energy=Number.isFinite(e.product.k)?fmt(e.product.k*e.grams/100):"—";
+    const name=esc(e.product.name),key=esc(e.id);
+    return `<div class="atelier-food-row" data-food-swipe><div class="atelier-food-reveal"><button type="button" data-action="editfood" data-id="${key}" tabindex="-1" aria-label="Изменить порцию: ${name}">Порция</button></div><button class="atelier-food-face" type="button" data-action="editfood" data-id="${key}" aria-label="Изменить запись: ${name}"><span class="atelier-food-name"><b>${name}</b><small>${amountLabel(e)}</small></span><span class="atelier-food-energy"><b>${energy}</b><small>ккал</small></span>${icon("right")}</button></div>`;
+  }).join("")+(list.length>100?`<p class="muted">Показано 100 из ${num(list.length)} записей. Полный список доступен через редактирование приёма.</p>`:""):'<p class="atelier-meal-empty">Пока ничего не записано</p>';
 }
 function meals() {
-  return MEALS.map(
-    (m) =>
-      `<section class="card"><div class="row between"><h2 style="margin:0">${m}</h2><div class="row wrap">${dayFood(day).some((x) => x.meal === m) ? `<button class="btn plain" data-action="edit-meal" data-meal="${m}">Изменить</button>` : ""}<button class="btn secondary" data-action="addfood" data-meal="${m}" aria-label="Добавить продукты, ${m}">${icon("plus")}</button></div></div>${foodRows(m)}${mealPhotoButton(day, m)}</section>`,
-  ).join("");
+  const groups=new Map(MEALS.map(m=>[m,[]]));
+  for(const entry of dayFood(day))groups.get(entry.meal)?.push(entry);
+  return MEALS.map(m=>{
+    const list=groups.get(m),energy=list.length?E.sum(list).k:null;
+    const photo=S.foodPhotos?.find(x=>x.date===day&&x.meal===m);
+    return `<section class="card atelier-meal-card"><div class="atelier-meal-header"><div><h2>${m}</h2><small>${list.length?num(list.length)+" поз. · "+fmt(energy)+" ккал":"Нет записей"}</small></div><div class="atelier-meal-controls">${list.length?`<button class="iconbtn" data-action="edit-meal" data-meal="${m}" aria-label="Изменить приём пищи: ${m}">${icon("edit")}</button>`:""}<button class="iconbtn atelier-meal-add" data-action="addfood" data-meal="${m}" aria-label="Добавить продукты: ${m}">${icon("plus")}</button></div></div>
+    ${photo?`<button class="atelier-meal-photo" type="button" data-action="food-photo" data-date="${day}" data-meal="${m}" aria-label="Открыть фото: ${m}"><img src="${esc(photo.image)}" alt="" loading="lazy" decoding="async"><span>Фото блюда</span></button>`:""}
+    <div class="atelier-meal-entries">${foodRows(m,list)}</div>${photo?"":`<div class="atelier-meal-photo-action">${mealPhotoButton(day,m)}</div>`}</section>`;
+  }).join("");
 }
 function foodPage() {
   return (
@@ -467,10 +466,7 @@ function foodPage() {
       <button class="btn secondary" data-action="open-planner">План питания</button>
     </nav>` +
     resumeDraftPanel() +
-    `<div id="food-journal" class="evo-section" tabindex="-1">${summary()}<section class="card"><h2>Дневник питания</h2><div class="evo-food-actions">
-      <button class="btn" data-action="addfood">Добавить еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button>
-      <button class="btn secondary" data-action="ocr-open">Этикетка</button><button class="btn plain" data-action="copy-day">Скопировать рацион</button>
-    </div></section>` +
+    `<div id="food-journal" class="evo-section" tabindex="-1">${summary()}<section class="atelier-diary-actions" aria-label="Действия с дневником"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button><details><summary>Другие действия</summary><div class="row wrap"><button class="btn secondary" data-action="ocr-open">Этикетка</button><button class="btn plain" data-action="copy-day">Скопировать рацион</button></div></details></section>` +
     meals() + completion22() + `</div>` +
     `<div class="evo-section" id="food-nutrients" tabindex="-1">${nutritionDetails(day)}${trainingPlan23()}${suppPanel()}${sportsPlanPanel()}</div>` +
     recipesPanel() +
