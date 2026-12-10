@@ -230,3 +230,5 @@
 :root[data-orbit]:not([data-orbit="off"]) #chartMarker{fill:var(--orbit-glow);stroke:var(--bg);stroke-width:2}
 :root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-coach-sphere,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-analytics-bar-well i,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-body-art{filter:none;box-shadow:none}
 @media(max-width:355px){.orbit-training-hero{min-height:225px;padding:13px}.orbit-training-copy h2{font-size:21px}.orbit-body-layout{min-height:235px}.orbit-body-figure{height:235px}.orbit-analytics-bars{gap:5px}.orbit-analysis-pair>div{padding:10px 8px}}
+
+.orbit-mini-missing{align-self:center;font-size:10px;font-style:normal;color:var(--muted)}
