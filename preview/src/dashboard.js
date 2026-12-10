@@ -138,7 +138,7 @@ function atelierSwitch(name,label,description,checked){
 function viewOptions() {
   const prefs=S.view||{};
   const descriptions={water:"Быстрая запись воды",sport:"Нагрузка за выбранный день",coach:"Подсказки по рациону",recovery:"Сон и самочувствие"};
-  return `<section class="card atelier-settings-card"><h2>Внешний вид</h2><form id="viewForm">
+  return `${orbitAppearance()}<section class="card atelier-settings-card"><h2>Дополнительные настройки</h2><form id="viewForm">
   <fieldset class="atelier-theme-field"><legend>Тема приложения</legend><div class="atelier-theme-options">${[["system","Авто"],["light","Светлая"],["dark","Тёмная"]].map(([value,label])=>`<label><input type="radio" name="theme" value="${value}" ${(prefs.theme||"system")===value?"checked":""}><span>${label}</span></label>`).join("")}</div></fieldset>
   <button class="atelier-settings-link" type="button" data-home-style><span><b>Фон и акцент</b><small>Фото, заводские фоны или чистый круг</small></span>${icon("right")}</button>
   ${atelierSwitch("dense","Компактный режим","Меньше свободного пространства",!!prefs.dense)}
@@ -328,6 +328,7 @@ function swissSleep(){
 }
 document.addEventListener("click",e=>{const w=e.target.closest("[data-swiss-week]");if(w&&["-7","7"].includes(w.dataset.swissWeek)){const delta=Number(w.dataset.swissWeek);swissWeekEnd=shift(swissWeekEnd||day,delta);day=shift(day,delta);render();return;}if(e.target.closest("[data-swiss-sleep]")){adaptiveFocus="recover";swissWeekEnd=day;render();window.scrollTo(0,0);}else if(e.target.closest("[data-swiss-back]")){adaptiveFocus="fuel";render();window.scrollTo(0,0);}});
 function home() {
+  if(orbitEnabled())return orbitHome();
   if(swissLayout)return adaptiveFocus==="recover"?swissSleep():swissHome();
   const actual = recorded(day) ? totals(day) : null;
   const goals = goalsAt(day);
