@@ -34,6 +34,50 @@ function healthNativeStatus(status, provider) {
         Object.keys(Health.metrics).length
     : "Доступ на чтение пока не предоставлен.";
 }
+// Foreground sync is opt-in, local, and scoped to the two recovery metrics.
+const atelierHealthSyncKey="syto-health-foreground-sync-v1",atelierSyncTypes=["sleep","resting"];
+let atelierSyncRunning=false,atelierSyncAttempt=0,atelierSyncMessage="";
+function atelierSyncEnabled(provider){
+  try{return localStorage.getItem(atelierHealthSyncKey)===provider&&Health.state(S).sources[provider]?.enabled===true;}catch{return false;}
+}
+function atelierSyncSet(provider,enabled){
+  try{if(enabled)localStorage.setItem(atelierHealthSyncKey,provider);else localStorage.removeItem(atelierHealthSyncKey);return true;}catch{return false;}
+}
+function atelierSyncIdle(){return !busy&&!storageProblem&&!!db&&!document.hidden&&!document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");}
+async function atelierForegroundHealthSync(force=false){
+  const provider=SytoPlatform.healthProvider();
+  if(!provider||!atelierSyncEnabled(provider)||atelierSyncRunning||!atelierSyncIdle())return;
+  const now=Date.now();
+  if(!force&&now-atelierSyncAttempt<15*60000)return;
+  atelierSyncAttempt=now;atelierSyncRunning=true;
+  const before=revision;
+  try{
+    const status=await SytoPlatform.healthStatus();
+    if(!status?.available)throw Error("unavailable");
+    const types=atelierSyncTypes.filter(k=>status.types?.includes(k)&&(provider==="apple"||status.granted?.includes(k)));
+    if(!types.length)throw Error("permissions");
+    const range={from:new Date(shift(today(),-6)+"T00:00:00").valueOf(),to:Date.now(),types};
+    const response=await SytoPlatform.healthRead(range);
+    if(!atelierSyncEnabled(provider)||!atelierSyncIdle()||revision!==before)return;
+    if(!Array.isArray(response.records))throw Error("invalid-import");
+    const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
+    if(plan.counts.rejected||response.skipped?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
+    else atelierSyncMessage=response.records.length?"Записи проверены":"Источник не вернул записей";
+    if(plan.counts.added+plan.counts.updated){
+      const ok=await change(s=>{const h=Health.writable(s);h.records=plan.records;h.sources[provider]={enabled:true,lastImport:now};});
+      if(!ok)throw Error("save");
+    }
+    if(atelierSyncIdle())render();
+  }catch{atelierSyncMessage="Не удалось обновить данные. Проверьте доступ в настройках.";if(atelierSyncIdle())render();}
+  finally{atelierSyncRunning=false;}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)atelierForegroundHealthSync();});
+window.addEventListener("focus",()=>atelierForegroundHealthSync());
+function atelierHealthObservation(type,date){
+  const series=importedHealthSeries(type),value=series.observations.get(date);
+  const source=series.sources.find(s=>s.key===series.selected);
+  return {value:Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",conflict:series.sources.length>1&&!series.selected};
+}
 function healthSettingsCard() {
   const local = Health.state(S),
     native = SytoPlatform.healthProvider();
@@ -57,10 +101,11 @@ function healthSettingsCard() {
     })
     .join("");
   return `<section class="card health-analytics-card"><h2>Данные здоровья</h2>
-    <p class="notice">Импорт запускается вручную. Эти измерения остаются в отдельных рядах аналитики. Дневник, цели и калорийность не меняются.</p>
+    <p class="notice">Первый импорт подтверждается вручную. После него можно включить автоматическое обновление сна и пульса покоя при открытии приложения. Ручной дневник, цели и калорийность не перезаписываются.</p>
     ${native?"":'<p class="muted">В браузере нет прямого доступа к Apple Health или Health Connect. Уже импортированные измерения можно просматривать и переносить через резервную копию.</p>'}
     <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
     ${providerCard}
+    ${native&&local.sources[native]?.enabled?`<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Сон и пульс покоя за последние 7 дней. Только чтение, без облака СЫТО PRO.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Синхронизация восстановления</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(native)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>${atelierSyncMessage?`<p class="muted" role="status">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(native)?`<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>`:""}</section>`:""}
     ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и пересечения</button>' : ""}
   </section>`;
 }
@@ -309,7 +354,8 @@ document.addEventListener("click", async (ev) => {
   if (!button) return;
   const action = button.dataset.action,
     provider = button.dataset.id;
-  if (action === "health-open") healthImportForm(provider);
+  if(action==="health-sync-now")await atelierForegroundHealthSync(true);
+  else if (action === "health-open") healthImportForm(provider);
   else if (action === "health-records") {healthListPage=0;healthRecordsForm();}
   else if(action==="health-list-prev"||action==="health-list-next"){
     healthListPage+=action==="health-list-next"?1:-1;
@@ -394,6 +440,7 @@ document.addEventListener("click", async (ev) => {
         Health.writable(s).sources[provider].enabled = false;
       })
     ) {
+      atelierSyncSet(provider,false);
       render();
       notify(
         "Импорт отключён. Системные разрешения можно отозвать в настройках.",
@@ -410,6 +457,7 @@ document.addEventListener("click", async (ev) => {
     busy = true;
     try {
       accept(await Store.eraseHealth(db, revision, provider));
+      atelierSyncSet(provider,false);
       done("Импортированные данные удалены");
     } catch {
       notify(
@@ -420,3 +468,5 @@ document.addEventListener("click", async (ev) => {
     }
   }
 });
+
+document.addEventListener("change",e=>{if(e.target.id!=="atelier-health-sync")return;const provider=SytoPlatform.healthProvider();if(!provider||!atelierSyncSet(provider,e.target.checked)){e.target.checked=false;notify("Не удалось сохранить настройку.");return;}atelierSyncMessage="";render();if(atelierSyncEnabled(provider))atelierForegroundHealthSync(true);});
