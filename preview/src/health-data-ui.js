@@ -382,6 +382,7 @@ document.addEventListener("submit", async (ev) => {
         else delete h.choices[type];
       })
     ) {
+      render();
       healthRecordsForm();
       notify("Источник сохранён");
     }
