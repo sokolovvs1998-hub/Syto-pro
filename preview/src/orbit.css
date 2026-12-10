@@ -180,8 +180,8 @@
 .orbit-analytics-head strong{font-size:30px;font-weight:720;letter-spacing:-.05em;line-height:1.15}
 .orbit-analytics-head small{color:var(--muted);font-size:12px}
 .orbit-analytics-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;padding:4px 0 7px;min-width:0}
-.orbit-analytics-bars>div{display:grid;grid-template-rows:18px 120px 18px;justify-items:center;gap:5px;min-width:0}
-.orbit-analytics-bars>div>span,.orbit-analytics-bars small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.orbit-analytics-bars>button{display:grid;grid-template-rows:18px 120px 18px;justify-items:center;gap:5px;min-width:0}
+.orbit-analytics-bars>button>span,.orbit-analytics-bars small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .orbit-analytics-bar-well{position:relative;height:100%;width:100%;max-width:30px;border-radius:11px;background:var(--card);display:flex;align-items:end;justify-content:center;overflow:hidden}
 .orbit-analytics-bar-well i{display:block;width:100%;border-radius:10px;background:linear-gradient(0deg,var(--orbit-violet) 5%,#b8a0ff 65%,#d6c7ff 100%);box-shadow:0 0 14px #aa85ff3d}
 .orbit-analytics-bar-well em{align-self:center;font-size:12px;font-style:normal;color:var(--muted)}
@@ -274,3 +274,17 @@
 .orbit-home .orbit-hero-ring .orbit-ring-center small{max-width:140px}
 .orbit-hero-ring:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:50%}
 @media(max-width:355px){:root[data-orbit="orbit"] .orbit-hero .orbit-space{background-position:54% top}}
+
+/* Approved macro tile geometry: compact partial rings rather than generic tracks. */
+.orbit-macro{gap:4px;padding:11px 9px}
+.orbit-macro-bottom{display:flex;align-items:center;gap:6px;min-width:0}
+.orbit-macro-dial{width:34px;height:34px;flex:none;fill:none;overflow:visible}
+.orbit-macro-dial circle{stroke-width:4.5}
+.orbit-macro-base{stroke:var(--line)}
+.orbit-macro-value{stroke:var(--orbit-ring-mid);stroke-linecap:round}
+.orbit-macro-bottom small{font-variant-numeric:tabular-nums}
+.orbit-analytics-bars>button{border:0;background:transparent;color:var(--ink);padding:0 2px;border-radius:10px;cursor:pointer}
+.orbit-analytics-bars>button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.orbit-analytics-bars>button:active .orbit-analytics-bar-well{outline:1px solid var(--orbit-glow)}
+.orbit-training-hero .orbit-body-art{right:-2%;top:-10%;width:70%;height:110%;object-fit:cover;object-position:center top;filter:grayscale(1) sepia(.3) hue-rotate(205deg) saturate(1.5) brightness(.8) drop-shadow(-3px 0 10px #bca9ff70);mask-image:linear-gradient(to bottom,#000 0%,#000 45%,transparent 89%)}
+@media(max-width:355px){.orbit-macro{padding:9px 6px}.orbit-macro-bottom{gap:3px}.orbit-macro-dial{width:29px;height:29px}.orbit-training-hero .orbit-body-art{right:-6%}}
