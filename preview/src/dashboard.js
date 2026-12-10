@@ -237,8 +237,18 @@ function adaptiveMetrics(date) {
   const visible=atelierWidgetOrder.map(key=>tiles[key]).filter(Boolean);
   return visible.length?'<section class="atelier-widget-section"><div class="row between"><h2>Показатели дня</h2><button class="btn plain" data-widget-order>Настроить</button></div><div class="adaptive-metric-grid">'+visible.join("")+'</div></section>':"";
 }
+function atelierRecoveryOverview(date){
+  const past=date<=today(),r=past?recoveryDay(date):{};
+  const values=[["Сон",r.sleep,"ч"],["Пульс покоя",r.pulse,"уд/мин"],["Самочувствие",r.feeling,"из 5"],["Готовность",r.readiness,"из 5"]];
+  const observed=values.filter(([,v])=>Number.isFinite(v)).length;
+  const water=Number.isFinite(S.water[date])?S.water[date]:null,goal=goalsAt(date).water;
+  const hasGoal=Number.isFinite(goal)&&goal>0;
+  return `<section class="card atelier-recovery-overview"><div class="atelier-recovery-heading"><div><small>Личные наблюдения</small><h2>Восстановление</h2></div><span class="muted">${observed}/4</span></div><div class="atelier-recovery-metrics">${values.map(([label,v,unit])=>`<div><span>${label}</span><strong>${Number.isFinite(v)?num(v,1):"—"} <small>${unit}</small></strong></div>`).join("")}</div><p class="muted">${!past?"Будущая дата — наблюдений пока нет.":observed?"Записанные значения, не оценка медицинской готовности.":"Заполните известные показатели — оценка не подставляется автоматически."}</p>${past?'<button class="btn full" data-action="athlete-recovery">Записать самочувствие</button>':""}</section>
+  ${showWidget("water")?`<section class="card atelier-water-card"><div class="atelier-recovery-heading"><div><small>Дневник воды</small><h2>${water===null?"—":num(water)} <small>мл</small></h2></div><span class="muted">${hasGoal?"Цель "+num(goal)+" мл":"Цель не задана"}</span></div>${hasGoal?`<div class="atelier-water-meter" role="img" aria-label="${water===null?"Нет записи воды":num(water)+" из "+num(goal)+" мл"}"><i style="width:${Math.max(0,Math.min(100,(water??0)/goal*100))}%"></i></div>`:""}<div class="atelier-water-actions"><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл" ${!(water>0)?"disabled":""}>−</button></div></section>`:""}`;
+}
 function adaptiveFocusPanel(date) {
   if(adaptiveFocus==="fuel")return "";
+  if(adaptiveFocus==="recover")return atelierRecoveryOverview(date);
   const past=date<=today(),training=daySport(date),r=past?recoveryDay(date):{};
   const minutes=training.reduce((sum,x)=>sum+(Number.isFinite(x.minutes)?x.minutes:0),0);
   const train=adaptiveFocus==="train";
@@ -290,9 +300,7 @@ function home() {
       <div class="atelier-macros">${macros}</div>
       <div class="atelier-food-actions"><button class="btn full" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct" aria-label="Сканировать штрихкод">Штрихкод</button></div>
     </section>`:""}
-    <section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
-    ${adaptiveMetrics(day)}
-    ${dayWorkspace(day)}
+    ${adaptiveFocus==="fuel"?`<section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>${adaptiveMetrics(day)}${dayWorkspace(day)}`:adaptiveFocus==="train"?`${adaptiveMetrics(day)}<section class="card"><button class="btn secondary full" data-action="nav" data-page="sport">Дневник и программы тренировок</button></section>`:`<section class="card"><button class="btn secondary full" data-action="nav" data-page="progress">История и аналитика восстановления</button></section>`}
     </div>`;
 }
 
