@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs/promises"),path=require("node:path"),http=require("node:http");
 const {chromium,webkit}=require("playwright");
 const root=path.resolve("dist"),screens=path.resolve("test-results/orbit");
-const types={".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".png":"image/png",".webp":"image/webp",".wasm":"application/wasm",".webmanifest":"application/manifest+json"};
+const types={".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".png":"image/png",".webp":"image/webp",".svg":"image/svg+xml",".wasm":"application/wasm",".webmanifest":"application/manifest+json"};
 test("Orbit real build: navigation, themes, responsive width", {timeout:240000},async t=>{
  const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(await fs.readFile(file));}catch{if(!res.headersSent)res.writeHead(404);res.end();}});
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
@@ -17,11 +17,15 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:60000});
    const check=async(name)=>{await page.evaluate(()=>document.fonts.ready);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
    await check("home");
+   assert.equal(await page.evaluate(async()=>{const img=new Image();img.src="./assets/orbit/planet.svg";try{await img.decode();return img.naturalWidth>0;}catch{return false;}}),true,"local planet artwork must decode");
    await page.locator(".orbit-hero-ring").click();try{await page.locator(".orbit-sleep").waitFor({timeout:8000});}catch(e){console.error("Recovery diagnostics",JSON.stringify(await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,focus:adaptiveFocus,page,main:document.querySelector("#main")?.innerText.slice(0,400)}))),errors);await check("recovery-failure");throw e;}await check("sleep");
-   await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor();
+   await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor({timeout:8000});await check("recovery");
+   await page.locator("[data-orbit-sleep-tab=hrv]").click();await page.locator("[data-orbit-sleep-tab=hrv][aria-pressed=true]").waitFor({timeout:8000});await check("hrv");
    await page.locator("[data-orbit-back]").click();await page.locator(".orbit-home").waitFor();
    for(const [key,selector] of [["food",".orbit-food-summary"],["sport",".orbit-training-hero"],["progress",".orbit-analytics-overview"],["settings",".orbit-settings-index"]]){
-    await page.locator('#nav [data-page="'+key+'"]').click();await page.locator(selector).waitFor();await check(key);
+    await page.locator('#nav [data-page="'+key+'"]').click();await page.locator(selector).waitFor({timeout:10000});await check(key);
+    if(key==="food")assert.equal(await page.locator(".orbit-macro-dial").count(),3);
+    if(key==="progress"){await page.locator("[data-action=orbit-analytics-day]").last().click();await page.locator(".orbit-sleep").waitFor({timeout:8000});await page.locator('#nav [data-page="progress"]').click();await page.locator(selector).waitFor();}
    }
    await page.locator('[data-signature-target="settings-view"]').click();
    await page.locator(".orbit-appearance").waitFor();await check("appearance");
@@ -31,6 +35,6 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator("[data-orbit-settings-back]").click();await page.locator(".orbit-settings-index").waitFor();
    await page.locator('#nav [data-page="home"]').click();await page.reload();await page.locator(".orbit-home").waitFor();assert.equal(await page.locator("html").getAttribute("data-orbit-effects"),"false");
    assert.deepEqual(errors,[]);
-  }finally{await context.close();}
+  }catch(error){const page=context.pages()[0];if(page){console.error("Failed width",width,await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,active:document.activeElement?.outerHTML.slice(0,300),main:document.querySelector("#main")?.innerText.slice(0,400)})).catch(()=>null));await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-failure.png")}).catch(()=>{});}throw error;}finally{await context.close();}
  }
 });
