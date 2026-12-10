@@ -438,3 +438,24 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 .atelier-source-row small{font-size:.73rem;color:var(--muted);overflow-wrap:anywhere;}
 .atelier-source-row .btn{min-height:44px;font-size:.79rem;margin:0;}
 .atelier-source-row .btn:disabled{opacity:.45;}
+
+/* Sleep stage timeline: muted tonal palette, no fabricated segments. */
+.atelier-sleep-card{grid-column:1/-1;border-radius:22px;padding:1.05rem;min-width:0;}
+.atelier-sleep-card .atelier-recovery-heading h2{margin-bottom:.25rem;}
+.atelier-sleep-card .atelier-health-origin{margin:.2rem 0 .8rem;}
+.atelier-sleep-chart{margin:.5rem 0 1rem;}
+.atelier-sleep-chart svg{display:block;width:100%;height:auto;color:var(--ink);}
+.atelier-sleep-axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.73rem;font-variant-numeric:tabular-nums;}
+.atelier-sleep-chart figcaption,.atelier-sleep-card>p.muted{font-size:.75rem;line-height:1.45;}
+.atelier-sleep-legend{display:grid;gap:0;}
+.atelier-sleep-legend>div{display:flex;justify-content:space-between;align-items:center;gap:.6rem;min-height:38px;border-top:1px solid var(--line);font-size:.82rem;}
+.atelier-sleep-legend>div>span{display:flex;align-items:center;gap:.45rem;min-width:0;}
+.atelier-sleep-legend b{font-weight:620;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.atelier-sleep-legend i{width:9px;height:9px;border-radius:3px;flex:none;background:var(--stage-color);}
+.atelier-sleep-chart rect{fill:var(--stage-color);}
+.sleep-stage-awake{--stage-color:#b49b83;}
+.sleep-stage-rem{--stage-color:#a9a4be;}
+.sleep-stage-light{--stage-color:#8daca6;}
+.sleep-stage-deep{--stage-color:#526d80;}
+.sleep-stage-asleep{--stage-color:#919a99;}
+.sleep-stage-unknown{--stage-color:#9a968e;}
