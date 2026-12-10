@@ -76,6 +76,7 @@ async function atelierForegroundHealthSync(force=false){
   try{
     const status=await SytoPlatform.healthStatus();
     if(!status?.available)throw Error("unavailable");
+    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
     const types=atelierSyncPrefs(provider).types.filter(k=>status.types?.includes(k)&&(provider==="apple"||status.granted?.includes(k)));
     if(!types.length)throw Error("permissions");
     const range={from:new Date(shift(today(),-6)+"T00:00:00").valueOf(),to:Date.now(),types};
@@ -99,6 +100,17 @@ function atelierHealthObservation(type,date){
   const series=importedHealthSeries(type),value=series.observations.get(date);
   const source=series.sources.find(s=>s.key===series.selected);
   return {value:Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",conflict:series.sources.length>1&&!series.selected};
+}
+function atelierDeviceSummary(date,kind="activity"){
+  if(date>today())return "";
+  const keys=kind==="body"?["weight","fat"]:kind==="recovery"?["hrv"]:["steps","distance","active","workout"];
+  const labels={steps:"Шаги",distance:"Дистанция",active:"Активная энергия",workout:"Время тренировок",weight:"Вес с весов",fat:"Доля жира",hrv:"Вариабельность ритма"};
+  const values=keys.map(k=>({key:k,...atelierHealthObservation(k,date)}));
+  const hasData=values.some(v=>v.value!==null||v.conflict);
+  if(!hasData&&!SytoPlatform.healthProvider()&&!Health.state(S).records.length)return "";
+  return `<section class="card atelier-device-card"><div class="atelier-recovery-heading"><div><small>Импортированные измерения</small><h2>${kind==="body"?"Умные весы":kind==="recovery"?"Данные восстановления":"Активность с устройств"}</h2></div></div>
+  <div class="atelier-device-grid">${values.map(v=>`<div><span>${labels[v.key]}</span><strong>${v.value===null?"—":num(v.value,["distance","weight","fat","hrv"].includes(v.key)?1:0)} <small>${esc(Health.metrics[v.key][1])}</small></strong><small class="atelier-health-origin">${v.conflict?"Выберите источник":v.value!==null?esc(v.label):"Нет данных"}</small></div>`).join("")}</div>
+  <p class="muted">${kind==="activity"?"Не прибавляются к ручным тренировкам и расходу калорий.":kind==="body"?"Не заменяют ручные измерения и не меняют цели.":"HRV зависит от метода измерения; это не оценка готовности."}</p><button class="btn plain" data-action="nav" data-page="settings" data-section="settings-health">Источники данных</button></section>`;
 }
 function healthSettingsCard() {
   const local = Health.state(S),
