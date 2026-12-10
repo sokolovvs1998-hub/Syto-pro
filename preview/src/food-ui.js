@@ -148,7 +148,7 @@ function quantityControls(row, field, index = 0) {
         ${available.map(({ id, label, factor }) => `<option value="${id}" ${id === selected ? "selected" : ""}>${esc(label)}${factor === 1 ? "" : ` (${num(factor, 2)} ${Food.labels[base]})`}</option>`).join("")}</select>`
           : `<span class="muted">${Food.labels[base]}</span>`
       }
-    </div>`;
+    </div>${field==="single"?`<div class="atelier-portion-presets" role="group" aria-label="Быстрый размер порции">${[50,100,150,200].map(n=>`<button class="btn secondary" type="button" data-atelier-portion="${n}">${n} ${Food.labels[base]}</button>`).join("")}</div>`:""}`;
 }
 
 function newFoodItem(product) {
@@ -891,3 +891,72 @@ function selectRecipeIngredient(product){
 function recipeStillCurrent(){
   return !recipeId||Plan.sameSlot(recipeOriginal,(S.recipes||[]).find(r=>r.id===recipeId));
 }
+
+// Swipe is a shortcut to the existing portion editor, never a delete or save action.
+let atelierFoodSwipe=null,atelierOpenFoodRow=null,atelierFoodClickBlock=null;
+function atelierSetFoodRow(row,open){
+  if(!row)return;
+  row.style.removeProperty("--atelier-swipe-x");
+  row.classList.remove("is-food-dragging");
+  row.classList.toggle("is-food-open",open);
+  const reveal=row.querySelector(".atelier-food-reveal");
+  const button=reveal?.querySelector("button");
+  if(reveal)reveal.inert=!open;
+  if(button)button.tabIndex=open?0:-1;
+  if(open)atelierOpenFoodRow=row;
+  else if(atelierOpenFoodRow===row)atelierOpenFoodRow=null;
+}
+function atelierFoodSwipeResult(dx,dy,wasOpen){
+  if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.5)return wasOpen;
+  return dx<0;
+}
+document.addEventListener("pointerdown",e=>{
+  const face=e.target.closest(".atelier-food-face");
+  if(!face||!e.isPrimary||e.pointerType==="mouse"||e.button!==0)return;
+  const row=face.closest("[data-food-swipe]");
+  if(atelierOpenFoodRow&&atelierOpenFoodRow!==row)atelierSetFoodRow(atelierOpenFoodRow,false);
+  atelierFoodSwipe={id:e.pointerId,row,face,x:e.clientX,y:e.clientY,open:row.classList.contains("is-food-open"),drag:false};
+});
+document.addEventListener("pointermove",e=>{
+  const g=atelierFoodSwipe;if(!g||g.id!==e.pointerId||!g.row.isConnected)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.drag&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){atelierFoodSwipe=null;return;}
+  if(!g.drag&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.5){
+    g.drag=true;g.face.setPointerCapture?.(e.pointerId);g.row.classList.add("is-food-dragging");
+  }
+  if(g.drag)g.row.style.setProperty("--atelier-swipe-x",Math.max(-84,Math.min(0,(g.open?-84:0)+dx))+"px");
+});
+function atelierEndFoodSwipe(e,commit){
+  const g=atelierFoodSwipe;if(!g||g.id!==e.pointerId)return;
+  atelierFoodSwipe=null;
+  if(!g.row.isConnected)return;
+  if(g.drag){
+    atelierSetFoodRow(g.row,commit?atelierFoodSwipeResult(e.clientX-g.x,e.clientY-g.y,g.open):g.open);
+    if(commit)atelierFoodClickBlock={row:g.row,until:performance.now()+400};
+  }
+}
+document.addEventListener("pointerup",e=>atelierEndFoodSwipe(e,true));
+document.addEventListener("pointercancel",e=>atelierEndFoodSwipe(e,false));
+document.addEventListener("click",e=>{
+  if(atelierFoodClickBlock&&performance.now()<atelierFoodClickBlock.until&&e.target.closest(".atelier-food-face")?.closest("[data-food-swipe]")===atelierFoodClickBlock.row){
+    atelierFoodClickBlock=null;e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(atelierOpenFoodRow&&!e.target.closest("[data-food-swipe]")?.isSameNode(atelierOpenFoodRow))atelierSetFoodRow(atelierOpenFoodRow,false);
+},true);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&atelierOpenFoodRow){
+    const row=atelierOpenFoodRow;atelierSetFoodRow(row,false);
+    row.querySelector(".atelier-food-face")?.focus({preventScroll:true});
+  }
+});
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-atelier-portion]");if(!b||!singleFood||b.closest("#portionForm")===null)return;
+  const editor=b.closest("#portionForm").querySelector('[data-measure-field="single"]');
+  const input=editor?.querySelector("input"),select=editor?.querySelector("select");
+  if(!input)return;
+  const value=Number(b.dataset.atelierPortion);
+  if(![50,100,150,200].includes(value))return;
+  if(select)select.value=Food.baseUnit(singleFood.product);
+  input.value=String(value);input.dispatchEvent(new Event("input",{bubbles:true}));
+});
