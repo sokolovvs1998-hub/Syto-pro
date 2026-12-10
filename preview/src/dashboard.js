@@ -20,13 +20,25 @@ function adaptiveBackdrop(p=homeStyle){
   return '<div class="home-backdrop" aria-hidden="true" data-preset="'+p.preset+'" style="--home-blur:'+p.blur+'px;--home-dim:'+p.dim/100+';--home-position:'+p.position+'%">'+(p.preset==="photo"?'<img src="'+p.photo+'" alt="">':'')+'</div>';
 }
 let homeStyleDraft=null;
+function atelierEnergyRing(actual,goals,p=homeStyle,preview=false){
+  const k=actual?.k??null,target=goals.k;
+  const hasTarget=Number.isFinite(target)&&target>0,known=Number.isFinite(k);
+  const fraction=hasTarget&&known?Math.max(0,Math.min(1,k/target)):0;
+  const remaining=hasTarget&&known?Math.abs(target-k):null;
+  const note=remaining!==null?(k>target?"Сверх ориентира":"Осталось"):known?"Записано":actual?"Неполные данные":"Нет записей";
+  const ringLabel=hasTarget&&known?num(k)+" из "+num(target)+" ккал":known?num(k)+" ккал записано":note;
+  return `<div class="atelier-energy-stage" data-preset="${p.preset}" ${preview?'data-preview-accent="'+p.accent+'"':""}>${adaptiveBackdrop(p)}
+    ${preview?"":'<button class="atelier-style-button iconbtn" data-home-style aria-label="Изменить фон и оформление">'+icon("gear")+'</button>'}
+    <div class="atelier-energy-ring"><svg class="atelier-ring-art" viewBox="0 0 240 240" role="img" aria-label="${esc(ringLabel)}"><circle class="atelier-ring-track" cx="120" cy="120" r="110"/><circle class="atelier-ring-value" cx="120" cy="120" r="110" pathLength="100" stroke-dasharray="${fraction*100} 100" transform="rotate(-90 120 120)"/></svg>
+    <div class="atelier-ring-content"><span class="atelier-ring-label">Калории</span><div class="atelier-ring-reading"><strong>${fmt(k)}</strong>${hasTarget?'<span> / '+num(target)+'</span>':""}</div><span class="atelier-ring-unit">ккал</span><div class="atelier-ring-divider"></div><span class="atelier-ring-note">${note}</span>${remaining!==null?'<strong class="atelier-remaining">'+num(remaining)+' <small>ккал</small></strong>':""}${!hasTarget&&!preview?'<button class="atelier-goal-button" data-action="settings">Задать ориентир</button>':""}</div></div></div>`;
+}
 function homeStylePreview(){
-  const t=recorded(day)?totals(day):null,g=goalsAt(day),p=homeStyleDraft||homeStyle;
-  return '<div class="home-style-preview evo-energy" data-preview-accent="'+p.accent+'">'+adaptiveBackdrop(p)+'<div class="home-preview-content"><small>Предпросмотр · '+esc(dateLabel(day))+'</small><div class="evo-energy-reading"><strong>'+fmt(t?.k)+'</strong><span> / '+(g.k?num(g.k):"—")+' ккал</span></div><div class="evo-macros">'+[["p","Белки"],["f","Жиры"],["c","Углеводы"]].map(([k,label])=>'<div><span>'+label+'</span><strong>'+fmt(t?.[k],1)+' г</strong></div>').join("")+'</div><div class="home-preview-cta">Записать еду</div></div></div>';
+  const p=homeStyleDraft||homeStyle;
+  return atelierEnergyRing(recorded(day)?totals(day):null,goalsAt(day),p,true);
 }
 function openHomeStyle(){
   homeStyleDraft={...homeStyle};
-  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">Фон только внутри главной карточки. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>Фон карточки</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Затемнение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset><fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset><button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
+  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">Фон только за кругом калорий. Можно убрать изображение совсем. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>Фон круга калорий</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Приглушение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset><fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset><button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
 }
 function patchHomeStyle(){
   const f=document.getElementById("homeStyleForm");if(!f||!homeStyleDraft)return;
@@ -78,7 +90,7 @@ document.addEventListener("submit",e=>{
 let adaptiveWeekStart=null;
 function adaptiveWeek(){
   if(!adaptiveWeekStart||day<adaptiveWeekStart||day>shift(adaptiveWeekStart,6)){
-    adaptiveWeekStart=shift(day,-5);
+    adaptiveWeekStart=shift(day,-((new Date(day+"T12:00:00").getDay()+6)%7));
   }
   const days=Array.from({length:7},(_,i)=>shift(adaptiveWeekStart,i));
   const label=d=>new Date(d+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"});
@@ -93,6 +105,26 @@ document.addEventListener("click",e=>{
   }
 });
 
+// Horizontal gestures are restricted to the calendar; vertical scrolling is untouched.
+let atelierWeekGesture=null,atelierSuppressClick=false;
+document.addEventListener("pointerdown",e=>{
+  if(!e.isPrimary||e.pointerType==="mouse"||!e.target.closest(".adaptive-week-days"))return;
+  atelierWeekGesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+document.addEventListener("pointercancel",()=>{atelierWeekGesture=null;});
+document.addEventListener("pointerup",e=>{
+  const g=atelierWeekGesture;atelierWeekGesture=null;
+  if(!g||g.id!==e.pointerId)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  atelierSuppressClick=true;
+  setTimeout(()=>{atelierSuppressClick=false;},350);
+  const delta=dx<0?7:-7;
+  adaptiveWeekStart=shift(adaptiveWeekStart||day,delta);day=shift(day,delta);render();
+});
+document.addEventListener("click",e=>{
+  if(atelierSuppressClick&&e.target.closest(".adaptive-week")){e.preventDefault();e.stopImmediatePropagation();}
+},true);
 const widgetNames = {
   water: "Вода",
   sport: "Тренировки",
@@ -190,26 +222,14 @@ function home() {
     return `<div><span>${label}</span><strong>${fmt(entries, 1)} <small>г</small></strong>
       ${goal ? `<small>Ориентир ${num(goal)} г</small>` : ""}${goal > 0 && entries !== null ? `<span class="adaptive-macro-track" role="img" aria-label="${label}: ${num(entries,1)} из ${num(goal)} г"><i style="width:${Math.max(0,Math.min(100,entries/goal*100))}%"></i></span>` : ""}</div>`;
   }).join("");
-  const energyHint = target && calories !== null
-    ? (calories <= target ? "Осталось " + num(target - calories) : "Выше на " + num(calories - target)) + " ккал"
-    : actual && calories === null ? "Часть калорий не указана" : target ? "Нет записей за день" : "";
-  const progress = target && calories !== null
-    ? `<meter class="evo-meter" min="0" max="${target}" value="${Math.min(target, calories)}" aria-label="Доля дневного ориентира калорий"></meter>`
-    : "";
   return `<div class="evo-day-heading"><div><p class="evo-date-label">${esc(visibleDate)}</p><h1>${day === today() ? "Сегодня" : day === shift(today(),-1) ? "Вчера" : day === shift(today(),1) ? "Завтра" : "Дневник"}</h1></div><div class="everyday-date-tools"><label class="date-field everyday-date-field"><span aria-hidden="true">${day.split("-").reverse().join(".")}</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${day !== today() ? '<button class="btn secondary" data-action="today">Сегодня</button>' : ""}</div></div>
     ${adaptiveWeek()}
     <div class="evo-day-layout adaptive-home">
     ${adaptiveContext()}${adaptiveFocusPanel(day)}
-    ${adaptiveFocus==="fuel"?`<section class="evo-energy home-main-hero" aria-label="Питание за день" style="--adaptive-fill:${target > 0 && calories !== null ? Math.max(0,Math.min(100,calories/target*100)) : 0}%">
-      ${adaptiveBackdrop()}<div class="evo-energy-head"><h2>Питание за день</h2><div class="home-hero-actions"><button class="hero-link" data-action="scan-direct">Штрихкод</button><button class="hero-link" data-home-style aria-label="Настроить фон карточки">${icon("gear")}</button></div></div>
-      <div class="evo-energy-reading"><strong>${target > 0 && calories !== null ? num(Math.abs(target-calories)) : fmt(calories)}</strong><span>${target > 0 && calories !== null ? (calories>target?"ккал сверх ориентира":"ккал осталось") : "ккал записано"}</span></div>
-      <div class="evo-energy-context">
-        ${target ? `<span class="hero-target">Ориентир ${num(target)} ккал</span>` : '<button class="hero-link" data-action="settings">Задать ориентиры</button>'}
-        ${target > 0 && calories !== null ? `<span>Записано ${num(calories)} ккал</span>` : energyHint ? `<span>${energyHint}</span>` : ""}
-      </div>
-      ${progress}
-      <div class="evo-macros">${macros}</div>
-      <button class="hero-button full" data-action="addfood">${icon("plus")} Записать еду</button>
+    ${adaptiveFocus==="fuel"?`<section class="atelier-nutrition" aria-label="Питание за день">
+      ${atelierEnergyRing(actual,goals)}
+      <div class="atelier-macros">${macros}</div>
+      <div class="atelier-food-actions"><button class="btn full" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="scan-direct" aria-label="Сканировать штрихкод">Штрихкод</button></div>
     </section>`:""}
     <section class="card meal-overview evo-meals everyday-meals"><div class="row between"><h2>Приёмы пищи</h2><button class="btn plain" data-action="nav" data-page="food">Все записи</button></div>${statuses}</section>
     ${adaptiveMetrics(day)}
