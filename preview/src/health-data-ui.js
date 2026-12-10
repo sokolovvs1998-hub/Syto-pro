@@ -82,9 +82,14 @@ async function atelierForegroundHealthSync(force=false){
     const range={from:new Date(shift(today(),-6)+"T00:00:00").valueOf(),to:Date.now(),types};
     const response=await SytoPlatform.healthRead(range);
     if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
+    if(provider==="android"){
+      const current=await SytoPlatform.healthStatus();
+      if(!current?.available||!types.every(k=>current.granted?.includes(k)))throw Error("permissions");
+    }
+    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
     if(!Array.isArray(response.records))throw Error("invalid-import");
     const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
-    if(plan.counts.rejected||response.skipped?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
+    if(types.length<atelierSyncPrefs(provider).types.length||plan.counts.rejected||response.skipped?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
     else atelierSyncMessage=response.records.length?"Записи проверены":"Источник не вернул записей";
     if(plan.counts.added+plan.counts.updated){
       const ok=await change(s=>{const h=Health.writable(s);h.records=plan.records;h.sources[provider]={enabled:true,lastImport:now};});
@@ -99,7 +104,17 @@ window.addEventListener("focus",()=>atelierForegroundHealthSync());
 function atelierHealthObservation(type,date){
   const series=importedHealthSeries(type),value=series.observations.get(date);
   const source=series.sources.find(s=>s.key===series.selected);
-  return {value:Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",conflict:series.sources.length>1&&!series.selected};
+  const conflict=series.sources.length>0&&!source;
+  return {value:Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",method:source?.method||"",conflict};
+}
+function atelierSourceRow(type,series){
+  const label=Health.metrics[type][0],selected=series.sources.find(s=>s.key===series.selected);
+  const description=selected?healthProviderLabel(selected.provider)+" · "+selected.origin+(type==="hrv"?" · "+(methodNames[selected.method]||selected.method):""):series.sources.length?"Нужно выбрать источник":"Нет импортированных записей";
+  return `<div class="atelier-source-row"><div><b>${esc(label)}</b><small>${esc(description)}</small></div><button class="btn plain" type="button" data-action="health-source-select" data-id="${type}" ${series.sources.length?"":"disabled"}>${selected?"Изменить":"Выбрать"}</button></div>`;
+}
+function atelierSourceSettings(){
+  const keys=["sleep","resting","hrv","steps","distance","active","workout","weight","fat","heart"];
+  return '<section class="atelier-source-settings"><h3>Источники показателей</h3><p class="muted">Для каждого показателя используется один источник и метод. Записи разных часов и приложений не складываются.</p>'+keys.map(k=>atelierSourceRow(k,importedHealthSeries(k))).join("")+'</section>';
 }
 function atelierDeviceSummary(date,kind="activity"){
   if(date>today())return "";
@@ -140,6 +155,7 @@ function healthSettingsCard() {
     <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
     ${providerCard}
     ${native&&local.sources[native]?.enabled?atelierSyncControls(native):""}
+    ${local.records.length?atelierSourceSettings():""}
     ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и пересечения</button>' : ""}
   </section>`;
 }
@@ -357,11 +373,13 @@ document.addEventListener("submit", async (ev) => {
     }
   } else if (form.id === "healthChoice") {
     const value = values.get("source");
+    const type=healthListType;
+    if(value&&!Health.daily(Health.state(S),type).sources.some(s=>s.key===value)){notify("Источник больше недоступен. Откройте список заново.");return;}
     if (
       await change((s) => {
         const h = Health.writable(s);
-        if (value) h.choices[healthListType] = value;
-        else delete h.choices[healthListType];
+        if (value) h.choices[type] = value;
+        else delete h.choices[type];
       })
     ) {
       healthRecordsForm();
@@ -391,6 +409,7 @@ document.addEventListener("click", async (ev) => {
   if(action==="health-sync-now")await atelierForegroundHealthSync(true);
   else if (action === "health-open") healthImportForm(provider);
   else if (action === "health-records") {healthListPage=0;healthRecordsForm();}
+  else if(action==="health-source-select"&&Object.hasOwn(Health.metrics,provider)){healthListType=provider;healthListProvider="all";healthListPage=0;healthRecordsForm();}
   else if(action==="health-list-prev"||action==="health-list-next"){
     healthListPage+=action==="health-list-next"?1:-1;
     healthRecordsForm();
@@ -491,7 +510,7 @@ document.addEventListener("click", async (ev) => {
     busy = true;
     try {
       accept(await Store.eraseHealth(db, revision, provider));
-      atelierSyncSet(provider,false);
+      if(SytoPlatform.healthProvider()===provider)atelierSyncSet(provider,false);
       done("Импортированные данные удалены");
     } catch {
       notify(
