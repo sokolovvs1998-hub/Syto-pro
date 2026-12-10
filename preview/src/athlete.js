@@ -391,6 +391,7 @@
       paused: null,
       pausedMs: 0,
       restUntil: null,
+      restStartedAt: null,
       exercises: rows.map(rowFromLegacy),
     };
   }
@@ -407,6 +408,7 @@
       n(d.pausedMs, 0, 8.64e15) &&
       optional(d.paused, 0, 8.64e15) &&
       optional(d.restUntil, 0, 8.64e15) &&
+      (d.restStartedAt == null || (n(d.restStartedAt,0,8.64e15) && d.restUntil!==null && d.restStartedAt<=d.restUntil)) &&
       (d.slot === null || text(d.slot)) &&
       arrays(d.exercises, 50, (e) => validRow(e, true))
     );
@@ -439,6 +441,7 @@
           ? now + Math.round(set.rest * 1000)
           : null;
     }
+    draft.restStartedAt=draft.restUntil===null?null:now;
     return true;
   }
   function completed(draft) {
@@ -651,6 +654,7 @@
   function adjustRest(draft, seconds, now) {
     if (!n(now,0,8.64e15) || !Number.isInteger(seconds) || seconds<0 || seconds>3600 || draft.restUntil===null) return false;
     draft.restUntil=seconds===0?null:Math.min(now+3600000,Math.max(now,draft.restUntil)+seconds*1000);
+    draft.restStartedAt=seconds===0?null:now;
     return true;
   }
   function progress(draft) {
