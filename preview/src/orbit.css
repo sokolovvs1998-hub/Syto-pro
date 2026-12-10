@@ -154,3 +154,8 @@
 :root[data-orbit="light"] .orbit-horizon{background:linear-gradient(180deg,#cdc3ed55,transparent 55%)}
 :root[data-orbit="light"] .orbit-greeting{color:var(--ink)}
 :root[data-orbit]:not([data-orbit="off"]) .orbit-mini-bars button{min-height:44px}
+
+.orbit-rest-dial{display:none}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-rest-reading{border:0;isolation:isolate}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-rest-dial{display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;z-index:-1}
+.orbit-rest-dial circle{stroke-width:8}.orbit-rest-track{stroke:var(--line)}#orbitRestFill{stroke:var(--orbit-glow);stroke-linecap:round;filter:drop-shadow(0 0 5px var(--orbit-violet))}
