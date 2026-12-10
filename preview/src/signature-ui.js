@@ -15,7 +15,7 @@ function signatureProgressIndex(p){
 // Keep sections mounted so unsaved fields survive switching within a page.
 const atelierSelected={progress:"progress-comparison",settings:"settings-profile",food:"food-journal",sport:"sport-today"};
 function atelierMotion(element,direction=0){
-  if(!element?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!element?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches||(typeof orbitEnabled==="function"&&orbitEnabled()&&!orbitEffects))return;
   for(const animation of element.getAnimations?.()||[])if(animation.id==="atelier-motion")animation.cancel();
   const animation=element.animate([{opacity:.5,transform:"translate3d("+(direction*12)+"px,5px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:210,easing:"cubic-bezier(.2,.75,.25,1)"});
   animation.id="atelier-motion";
@@ -93,7 +93,7 @@ function signatureSettingsIndex(){
     ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
     ["settings-backup","Резервные копии","Сохранение и перенос"]
   ];
-  return '<section class="card signature-index"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+  return '<section class="card signature-index '+(orbitEnabled()?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbitEnabled()?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span>':"")+'<span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+(orbitEnabled()?icon("right"):"")+'</button>').join("")+'</nav></section>';
 }
 
 
