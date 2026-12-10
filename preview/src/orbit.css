@@ -143,9 +143,9 @@
 :root[data-orbit]:not([data-orbit="off"]) .atelier-sport-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 100% 0%,var(--soft),var(--card) 55%);padding:18px}
 :root[data-orbit]:not([data-orbit="off"]) .atelier-sport-hero h2{font-size:26px}
 :root[data-orbit]:not([data-orbit="off"]) #sheet{background:var(--bg);color:var(--ink)}
-:root[data-orbit-effects="false"] .orbit-ring-fill,:root[data-orbit-effects="false"] .orbit-sleep-arc circle{filter:none}
-:root[data-orbit-effects="false"] .orbit-planet,:root[data-orbit-effects="false"] .orbit-inner-glow,:root[data-orbit-effects="false"] .orbit-horizon,:root[data-orbit-effects="false"] .orbit-star{box-shadow:none}
-:root[data-orbit-effects="false"] *{animation-duration:0s!important;transition-duration:0s!important}
+:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-ring-fill,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-sleep-arc circle{filter:none}
+:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-planet,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-inner-glow,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-horizon,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-star{box-shadow:none}
+:root[data-orbit-effects="false"]:not([data-orbit="off"]) *{animation-duration:0s!important;transition-duration:0s!important}
 @media(prefers-reduced-motion:reduce){.orbit-screen *, .orbit-circle{animation:none!important;transition:none!important}}
 @media(max-width:355px){.orbit-hero{min-height:275px}.orbit-hero-ring{width:190px}.orbit-greeting h1{font-size:23px!important}.orbit-triad button{min-height:85px}.orbit-night-ring{width:220px}.orbit-stage-row{font-size:11px;gap:5px;grid-template-columns:minmax(0,1fr) auto 32px}.orbit-title h1{font-size:16px!important}.orbit-colors button{width:30px;height:30px}}
 
@@ -159,3 +159,74 @@
 :root[data-orbit]:not([data-orbit="off"]) .atelier-rest-reading{border:0;isolation:isolate}
 :root[data-orbit]:not([data-orbit="off"]) .orbit-rest-dial{display:block;position:absolute;inset:0;width:100%;height:100%;fill:none;z-index:-1}
 .orbit-rest-dial circle{stroke-width:8}.orbit-rest-track{stroke:var(--line)}#orbitRestFill{stroke:var(--orbit-glow);stroke-linecap:round;filter:drop-shadow(0 0 5px var(--orbit-violet))}
+
+/* Orbit approved compositions: training artwork, weekly rhythm, body and assistant. */
+.orbit-training-hero{position:relative;isolation:isolate;overflow:hidden;min-height:260px;border:1px solid var(--orbit-border);border-radius:19px;padding:16px;display:grid;align-content:end;gap:12px;background:radial-gradient(ellipse at 75% 33%,#594099 0%,#271a51 28%,var(--card) 70%);color:var(--ink)}
+.orbit-training-hero .orbit-body-art{position:absolute;z-index:-1;right:-5%;top:-7%;width:65%;height:100%;object-fit:contain;object-position:top center;filter:grayscale(1) sepia(.22) hue-rotate(205deg) saturate(1.25) brightness(.85) drop-shadow(0 0 12px #bda7ff77);mask-image:linear-gradient(to bottom,#000 0%,#000 45%,transparent 93%)}
+.orbit-training-copy{position:relative;max-width:70%;min-width:0;text-shadow:0 2px 12px #090910}
+.orbit-training-copy h2{font-size:25px;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;margin:9px 0 5px;color:#fff}
+.orbit-training-copy p{font-size:12px;color:#e0daf4;margin:0}
+.orbit-training-tag{display:inline-block;color:#f1eaff;font-size:11px;padding:5px 10px;border-radius:20px;background:#8d68ef3d;border:1px solid #b5a0ff38}
+.orbit-training-hero .btn{min-height:48px;margin:0}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-sport-secondary{background:var(--card);border:0;padding:12px;margin-top:8px}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-sport-secondary h2{font-size:17px}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-program-strip button{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:84px}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-program-strip button[aria-current="date"]{border-color:var(--orbit-glow);box-shadow:inset 0 0 15px #9572ef26}
+.orbit-program-day-caption{font-size:10px;color:var(--muted);line-height:1.1}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-program-strip i.done{background:var(--orbit-glow)}
+.orbit-analytics-overview{display:grid;gap:12px;margin:8px 0 16px}
+.orbit-analytics-head{display:flex;justify-content:space-between;gap:10px}
+.orbit-analytics-head>div{display:grid;gap:4px}
+.orbit-analytics-head strong{font-size:30px;font-weight:720;letter-spacing:-.05em;line-height:1.15}
+.orbit-analytics-head small{color:var(--muted);font-size:12px}
+.orbit-analytics-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;padding:4px 0 7px;min-width:0}
+.orbit-analytics-bars>div{display:grid;grid-template-rows:18px 120px 18px;justify-items:center;gap:5px;min-width:0}
+.orbit-analytics-bars>div>span,.orbit-analytics-bars small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.orbit-analytics-bar-well{position:relative;height:100%;width:100%;max-width:30px;border-radius:11px;background:var(--card);display:flex;align-items:end;justify-content:center;overflow:hidden}
+.orbit-analytics-bar-well i{display:block;width:100%;border-radius:10px;background:linear-gradient(0deg,var(--orbit-violet) 5%,#b8a0ff 65%,#d6c7ff 100%);box-shadow:0 0 14px #aa85ff3d}
+.orbit-analytics-bar-well em{align-self:center;font-size:12px;font-style:normal;color:var(--muted)}
+.orbit-analysis-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.orbit-analysis-pair>div{display:grid;align-content:start;gap:5px;padding:14px 10px;background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:0}
+.orbit-analysis-pair>div>small,.orbit-analysis-pair span{font-size:11px;color:var(--muted)}
+.orbit-analysis-pair b{font-size:clamp(19px,5vw,25px);letter-spacing:-.045em;overflow-wrap:anywhere}
+.orbit-analysis-pair b small{font-size:12px;color:var(--muted)}
+.orbit-analysis-work{display:flex;align-items:center;gap:10px;padding:13px;background:linear-gradient(135deg,var(--soft),var(--card));border-radius:16px}
+.orbit-analysis-work>span:nth-child(2){display:grid;gap:3px}
+.orbit-analysis-work small{color:var(--muted);font-size:12px}
+.orbit-body-overview{display:grid;gap:12px;min-width:0}
+.orbit-body-overview h2{font-size:22px}
+.orbit-body-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:4px;min-height:270px}
+.orbit-body-readings{display:grid;align-content:center;gap:20px;z-index:1}
+.orbit-body-readings>div{display:grid;gap:3px}
+.orbit-body-readings strong{font-weight:720;font-size:clamp(23px,6.4vw,32px);letter-spacing:-.045em;line-height:1.1;font-variant-numeric:tabular-nums}
+.orbit-body-readings small,.orbit-body-readings span{font-size:11px;color:var(--muted)}
+.orbit-body-figure{height:285px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#8164c82a,transparent 70%);min-width:0}
+.orbit-body-figure .orbit-body-art{height:100%;max-width:100%;object-fit:contain;filter:grayscale(1) sepia(.25) hue-rotate(210deg) saturate(1.3) drop-shadow(0 0 9px #ad8eff66)}
+.orbit-coach{display:grid;gap:10px;text-align:center;padding:0 0 5px}
+.orbit-coach-visual{position:relative;isolation:isolate;height:128px;overflow:hidden;display:grid;place-items:center}
+.orbit-coach-visual .orbit-planet,.orbit-coach-visual .orbit-star{display:none}
+.orbit-coach-visual .orbit-horizon{left:50%;top:60px;transform:translateX(-50%) rotate(-12deg);height:75px;width:115%}
+.orbit-coach-sphere{width:94px;height:94px;border-radius:50%;background:radial-gradient(circle at 33% 21%,#d4baff,#7450cf 18%,#342366 43%,#0e0b21 78%);border:1px solid #ad93fa;box-shadow:0 0 32px #8260d75c,inset 1px 2px 8px #e9d6ffb0}
+.orbit-coach h2{font-size:21px;line-height:1.2;max-width:250px;margin:0 auto}
+.orbit-coach>p{font-size:12px;color:var(--muted);max-width:300px;margin:0 auto}
+.orbit-coach-detail{text-align:left}
+.orbit-coach-detail summary{list-style:none;display:grid;grid-template-columns:40px 1fr 18px;align-items:center;gap:10px;min-height:66px;background:linear-gradient(130deg,var(--soft),var(--card));border:1px solid var(--orbit-border);border-radius:16px;padding:10px;font-size:13px;font-weight:650;cursor:pointer}
+.orbit-coach-detail summary::-webkit-details-marker{display:none}
+.orbit-coach-detail summary>.ico{width:16px}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-settings-index{background:none;border:0;padding:0;box-shadow:none}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-settings-index .atelier-section-tabs{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;background:none;padding:0;gap:7px}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-settings-index .signature-action{display:grid;grid-template-columns:38px minmax(0,1fr) 18px;gap:9px;text-align:left;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:65px;padding:10px;color:var(--ink);width:100%;white-space:normal}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-settings-index .signature-action[aria-pressed="true"]{background:var(--soft);border-color:var(--orbit-glow);color:var(--ink)}
+.orbit-settings-icon{display:grid;place-items:center;background:var(--surface-raised);border-radius:50%;width:36px;height:36px;color:var(--accent)}
+.orbit-settings-icon .ico{width:20px;height:20px}
+.orbit-settings-label{display:grid;gap:3px}
+.orbit-settings-label b{font-size:14px}
+.orbit-settings-label small{font-size:11px;color:var(--muted);line-height:1.35}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-settings-index .signature-action>.ico{width:17px;height:17px;color:var(--muted)}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-chart-line{stroke:var(--orbit-violet);stroke-width:2.6}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-chart-dot{fill:var(--orbit-glow)}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-trend svg text{font-size:12px;fill:var(--muted)}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-chart-cursor{stroke:var(--orbit-glow)}
+:root[data-orbit]:not([data-orbit="off"]) #chartMarker{fill:var(--orbit-glow);stroke:var(--bg);stroke-width:2}
+:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-coach-sphere,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-analytics-bar-well i,:root[data-orbit-effects="false"]:not([data-orbit="off"]) .orbit-body-art{filter:none;box-shadow:none}
+@media(max-width:355px){.orbit-training-hero{min-height:225px;padding:13px}.orbit-training-copy h2{font-size:21px}.orbit-body-layout{min-height:235px}.orbit-body-figure{height:235px}.orbit-analytics-bars{gap:5px}.orbit-analysis-pair>div{padding:10px 8px}}
