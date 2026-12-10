@@ -102,7 +102,7 @@ function bodyCompositionPanel(dates){
   }
   const strength=SytoIntelligence.strengthChanges(S.sport,end).slice(0,8);
   const strengthRows=strength.map(s=>`<div class="entry"><b>${esc(s.name)} · ${s.reps} повт.</b><p>${num(s.previous,1)} → ${num(s.current,1)} кг · ${signed22(s.delta,1)} кг</p><small class="muted">${esc(Athlete.loadModes[s.mode])} · ${s.previousDays} и ${s.currentDays} дней</small></div>`).join("");
-  return `<section class="card health-analytics-card"><h2>Состав тела и динамика</h2>
+  return `${orbitEnabled()?orbitBodyOverview(r):""}<section class="card health-analytics-card"><h2>Состав тела и динамика</h2>
     <p class="muted">${dateLabel(r.start)} — ${dateLabel(r.end)} · сравнение с ${dateLabel(r.priorStart)} — ${dateLabel(r.priorEnd)}</p>
     <div class="grid"><div class="entry"><small>Тренд веса за 7 дней</small><h3>${fmt(w.current.median,"кг")}</h3><small class="muted">${w.current.count}/7 измерений</small></div><div class="entry"><small>К предыдущим 7 дням</small><h3>${w.delta===null?"—":signed22(w.delta,1)+" кг"}</h3><small class="muted">${w.previous.count}/7 измерений ранее</small></div></div>
     ${graph}
