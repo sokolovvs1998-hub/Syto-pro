@@ -768,6 +768,18 @@ document.addEventListener("click", async (ev) => {
     case "orbit-sleep":
       if(orbitEnabled())orbitNavigateSleep();
       break;
+    case "orbit-sleep-tab":
+      orbitSelectSleepTab(b.dataset.orbitSleepTab);
+      break;
+    case "orbit-theme":
+      orbitSelectTheme(b.dataset.orbitTheme);
+      break;
+    case "orbit-accent":
+      orbitSelectAccent(b.dataset.orbitAccent);
+      break;
+    case "orbit-settings-back":
+      orbitSettingsView(false);window.scrollTo(0,0);document.querySelector(".orbit-settings-index button")?.focus({preventScroll:true});
+      break;
     case "orbit-back":
       if(orbitEnabled())orbitNavigateHome();
       break;
