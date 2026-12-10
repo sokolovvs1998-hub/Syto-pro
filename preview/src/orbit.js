@@ -26,7 +26,7 @@ function orbitHome(){
  const t=recorded(day)?totals(day):null,g=goalsAt(day),v=orbitReading(day),readiness=v.r.readiness;
  const name=String(S.profile?.name||"").trim(),greeting=day===today()?(name?"Привет, "+esc(name):"Добро пожаловать"):"Дневник дня";
  const score=Number.isFinite(readiness)?num(readiness)+"/5":"—";
- const workout=daySport(day),minutes=workout.reduce((s,x)=>s+(Number.isFinite(x.minutes)?x.minutes:0),0);
+ 
  return `<div class="orbit-screen orbit-home">${orbitDate()}<section class="orbit-hero">${orbitPlanet()}<div class="orbit-greeting"><h1>${greeting}</h1><p>${day===today()?"Твой день начинается здесь":esc(dateLabel(day))}</p></div><button class="orbit-hero-ring" data-orbit-sleep aria-label="Самооценка готовности, ${score}. Открыть восстановление">${orbitCircle("home",orbitRatio(readiness,5))}<span class="orbit-ring-center"><strong>${score}</strong><small>Готовность · самооценка</small></span></button></section>
  <div class="orbit-triad">${showWidget("recovery")?`<button data-orbit-sleep><i>☾</i><small>Сон</small><b>${orbitSleepText(v.sleep)}</b></button>`:""}<button data-action="nav" data-page="food"><i>♨</i><small>Калории</small><b>${orbitVal(t?.k)}</b></button>${showWidget("sport")?`<button data-action="nav" data-page="sport" data-section="sport-history"><i>${icon("sport")}</i><small>Шаги</small><b>${orbitVal(v.steps)}</b></button>`:""}</div>
  <button class="orbit-recovery-link" data-orbit-sleep><span class="orbit-orb-icon">✧</span><span><b>Восстановление</b><small>${Number.isFinite(v.r.feeling)?"Самочувствие: "+v.r.feeling+" из 5":"Сон, пульс и самочувствие"}</small></span>${icon("right")}</button>
