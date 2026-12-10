@@ -34,14 +34,36 @@ function healthNativeStatus(status, provider) {
         Object.keys(Health.metrics).length
     : "Доступ на чтение пока не предоставлен.";
 }
-// Foreground sync is opt-in, local, and scoped to the two recovery metrics.
-const atelierHealthSyncKey="syto-health-foreground-sync-v1",atelierSyncTypes=["sleep","resting"];
+// Explicit per-metric consent. Legacy opt-in stays limited to sleep and resting pulse.
+const atelierHealthSyncKey="syto-health-foreground-sync-v1",atelierDefaultSyncTypes=["sleep","resting"];
+const atelierSyncTypes=["sleep","resting","hrv","steps","distance","active","workout","weight","fat"];
 let atelierSyncRunning=false,atelierSyncAttempt=0,atelierSyncMessage="";
-function atelierSyncEnabled(provider){
-  try{return localStorage.getItem(atelierHealthSyncKey)===provider&&Health.state(S).sources[provider]?.enabled===true;}catch{return false;}
+function atelierSyncNormalize(types){
+  return Array.isArray(types)?atelierSyncTypes.filter(k=>types.includes(k)):[...atelierDefaultSyncTypes];
 }
-function atelierSyncSet(provider,enabled){
-  try{if(enabled)localStorage.setItem(atelierHealthSyncKey,provider);else localStorage.removeItem(atelierHealthSyncKey);return true;}catch{return false;}
+function atelierSyncPrefs(provider){
+  const fallback={provider,enabled:false,types:[...atelierDefaultSyncTypes]};
+  try{
+    const raw=localStorage.getItem(atelierHealthSyncKey);
+    if(raw===provider)return {...fallback,enabled:true};
+    const p=JSON.parse(raw||"null");
+    return p?.provider===provider?{provider,enabled:p.enabled===true,types:atelierSyncNormalize(p.types)}:fallback;
+  }catch{return fallback;}
+}
+function atelierSyncEnabled(provider){
+  const prefs=atelierSyncPrefs(provider);
+  return prefs.enabled&&prefs.types.length>0&&Health.state(S).sources[provider]?.enabled===true;
+}
+function atelierSyncSet(provider,enabled,types=atelierSyncPrefs(provider).types){
+  try{
+    const chosen=atelierSyncNormalize(types);
+    localStorage.setItem(atelierHealthSyncKey,JSON.stringify({provider,enabled:!!enabled&&chosen.length>0,types:chosen}));
+    return true;
+  }catch{return false;}
+}
+function atelierSyncControls(provider){
+  const p=atelierSyncPrefs(provider);
+  return `<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Последние 7 дней. Только выбранные показатели и разрешённые системные источники.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Автоматическая синхронизация</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(provider)?"checked":""} ${p.types.length?"":"disabled"}><span class="atelier-switch-track" aria-hidden="true"></span></label><details><summary>Показатели для обновления · ${p.types.length}</summary><form id="atelierHealthSyncTypes">${atelierSyncTypes.map(k=>`<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>${esc(Health.metrics[k][0])}</b></span><input class="atelier-switch" type="checkbox" role="switch" name="syncType" value="${k}" ${p.types.includes(k)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>`).join("")}<p class="muted">Для новых показателей сначала предоставьте системный доступ через импорт. Детальный ряд пульса импортируется вручную.</p><button type="submit" class="btn secondary full">Сохранить выбор</button></form></details>${atelierSyncMessage?`<p role="status" class="muted">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(provider)?'<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>':""}</section>`;
 }
 function atelierSyncIdle(){return !busy&&!storageProblem&&!!db&&!document.hidden&&!document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");}
 async function atelierForegroundHealthSync(force=false){
@@ -50,15 +72,15 @@ async function atelierForegroundHealthSync(force=false){
   const now=Date.now();
   if(!force&&now-atelierSyncAttempt<15*60000)return;
   atelierSyncAttempt=now;atelierSyncRunning=true;
-  const before=revision;
+  const before=revision,consent=JSON.stringify(atelierSyncPrefs(provider));
   try{
     const status=await SytoPlatform.healthStatus();
     if(!status?.available)throw Error("unavailable");
-    const types=atelierSyncTypes.filter(k=>status.types?.includes(k)&&(provider==="apple"||status.granted?.includes(k)));
+    const types=atelierSyncPrefs(provider).types.filter(k=>status.types?.includes(k)&&(provider==="apple"||status.granted?.includes(k)));
     if(!types.length)throw Error("permissions");
     const range={from:new Date(shift(today(),-6)+"T00:00:00").valueOf(),to:Date.now(),types};
     const response=await SytoPlatform.healthRead(range);
-    if(!atelierSyncEnabled(provider)||!atelierSyncIdle()||revision!==before)return;
+    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
     if(!Array.isArray(response.records))throw Error("invalid-import");
     const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
     if(plan.counts.rejected||response.skipped?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
@@ -101,11 +123,11 @@ function healthSettingsCard() {
     })
     .join("");
   return `<section class="card health-analytics-card"><h2>Данные здоровья</h2>
-    <p class="notice">Первый импорт подтверждается вручную. После него можно включить автоматическое обновление сна и пульса покоя при открытии приложения. Ручной дневник, цели и калорийность не перезаписываются.</p>
+    <p class="notice">Первый импорт подтверждается вручную. Затем можно включить автоматическое обновление выбранных показателей при открытии приложения. Ручной дневник, цели и калорийность не перезаписываются.</p>
     ${native?"":'<p class="muted">В браузере нет прямого доступа к Apple Health или Health Connect. Уже импортированные измерения можно просматривать и переносить через резервную копию.</p>'}
     <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
     ${providerCard}
-    ${native&&local.sources[native]?.enabled?`<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Сон и пульс покоя за последние 7 дней. Только чтение, без облака СЫТО PRO.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Синхронизация восстановления</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(native)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>${atelierSyncMessage?`<p class="muted" role="status">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(native)?`<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>`:""}</section>`:""}
+    ${native&&local.sources[native]?.enabled?atelierSyncControls(native):""}
     ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и пересечения</button>' : ""}
   </section>`;
 }
@@ -470,3 +492,5 @@ document.addEventListener("click", async (ev) => {
 });
 
 document.addEventListener("change",e=>{if(e.target.id!=="atelier-health-sync")return;const provider=SytoPlatform.healthProvider();if(!provider||!atelierSyncSet(provider,e.target.checked)){e.target.checked=false;notify("Не удалось сохранить настройку.");return;}atelierSyncMessage="";render();if(atelierSyncEnabled(provider))atelierForegroundHealthSync(true);});
+
+document.addEventListener("submit",e=>{if(e.target.id!=="atelierHealthSyncTypes")return;e.preventDefault();const provider=SytoPlatform.healthProvider();if(!provider)return;const p=atelierSyncPrefs(provider),types=new FormData(e.target).getAll("syncType");if(!atelierSyncSet(provider,p.enabled,types)){notify("Не удалось сохранить выбор.");return;}atelierSyncMessage="";render();notify("Показатели синхронизации сохранены");if(atelierSyncEnabled(provider))atelierForegroundHealthSync(true);});
