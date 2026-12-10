@@ -218,3 +218,49 @@ main {padding-bottom:calc(6.7rem + env(safe-area-inset-bottom));}
 #portionPreview {font-variant-numeric:tabular-nums;font-size:.9rem;}
 @media(prefers-reduced-motion:no-preference){.atelier-food-face{transition:transform .18s cubic-bezier(.2,.75,.25,1)}.atelier-food-row.is-food-dragging .atelier-food-face{transition:none;}}
 @media(max-width:365px){.atelier-diary-summary{padding:.85rem}.atelier-diary-macros{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:.7rem}.atelier-diary-macros>div:nth-child(3){border-left:0;padding-left:0}.atelier-food-face{gap:.35rem}.atelier-diary-actions>.btn{padding-inline:.55rem}}
+
+/* Atelier food composer: search first, visual quiet, compact actions. */
+#batchForm .atelier-search {padding:.2rem 0;background:transparent;border:0;}
+.atelier-search-label {display:grid;gap:.3rem;font-size:.78rem;color:var(--muted);margin:0 0 .65rem;}
+.atelier-search-input {display:flex;align-items:center;gap:.6rem;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:0 .8rem;color:var(--muted);}
+.atelier-search-input:focus-within {outline:2px solid var(--accent);outline-offset:1px;}
+#batchForm .atelier-search-input input {min-height:50px;width:100%;min-width:0;padding:.2rem 0;margin:0;background:transparent;border:0;box-shadow:none;outline:0;font-size:16px;}
+.atelier-search-input svg {flex:none;}
+#batchForm .everyday-capture {gap:.35rem;margin:.25rem 0 .65rem;}
+#batchForm .everyday-capture .btn {font-size:.77rem;min-height:44px;line-height:1.3;border-radius:12px;box-shadow:none;}
+#batchForm .signature-filters {gap:.3rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;}
+#batchForm .signature-filters .btn {flex:0 0 auto;min-height:44px;padding:.35rem .65rem;font-size:.78rem;border-radius:12px;}
+#batchForm .signature-filters .btn[aria-pressed="true"] {background:var(--primary);color:var(--on-primary);border-color:var(--primary);}
+#batchForm .atelier-cart-overview {border:1px solid var(--line);border-radius:13px;padding:.3rem .6rem;background:var(--card);gap:.4rem;}
+#batchForm .atelier-cart-overview .btn {display:flex;align-items:center;gap:.25rem;font-size:.8rem;min-height:44px;white-space:nowrap;}
+#batchForm .atelier-cart-overview p {font-size:.8rem;margin:0;}
+#batchForm #foodList {border:1px solid var(--line);border-radius:16px;padding:0 .65rem;background:var(--card);}
+.atelier-search-result {position:relative;min-width:0;padding:.45rem 0 .15rem;border-bottom:1px solid var(--line);}
+.atelier-search-result:last-child {border-bottom:0;}
+.atelier-result-main {display:flex;align-items:center;gap:.45rem;min-width:0;}
+.atelier-result-main .adaptive-food-glyph {flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:var(--soft);color:var(--muted);}
+.atelier-result-add {min-width:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto 28px;gap:.45rem;align-items:center;padding:.45rem 0;min-height:52px;text-align:left;background:transparent;color:var(--ink);border:0;font:inherit;}
+.atelier-result-copy,.atelier-result-energy {display:grid;gap:.15rem;min-width:0;}
+.atelier-result-copy b {font-size:.87rem;line-height:1.3;font-weight:650;overflow-wrap:anywhere;}
+.atelier-result-copy small {font-size:.69rem;color:var(--muted);overflow-wrap:anywhere;}
+.atelier-result-energy {text-align:right;font-variant-numeric:tabular-nums;}
+.atelier-result-energy b {font-size:.92rem;font-weight:650;}
+.atelier-result-energy small {font-size:.65rem;color:var(--muted);white-space:nowrap;}
+.atelier-result-plus {display:grid;place-items:center;width:28px;height:28px;background:var(--soft);color:var(--accent);font-size:1.35rem;border-radius:9px;}
+#batchForm .atelier-result-details {margin:0;padding-right:48px;}
+#batchForm .atelier-result-details summary {min-height:44px;align-content:center;font-size:.76rem;color:var(--muted);}
+#batchForm .atelier-result-favorite {position:absolute;right:0;bottom:.1rem;width:44px;height:44px;margin:0;background:transparent;border:0;color:var(--muted);}
+#batchForm .atelier-result-favorite[aria-pressed="true"] {color:var(--accent);}
+.atelier-search-empty {text-align:center;padding:1.4rem .7rem;color:var(--muted);}
+.atelier-search-empty b {color:var(--ink);}
+#batchForm .atelier-cart-row {display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:.4rem;align-items:center;padding:.7rem 0;}
+#batchForm .atelier-cart-row .signature-cart-product {min-width:0;overflow-wrap:anywhere;}
+#batchForm .atelier-cart-remove {justify-self:end;width:44px;height:44px;margin:0;}
+#batchForm .atelier-cart-row .food-quantity {min-width:0;display:flex;gap:.4rem;align-items:center;}
+#batchForm .atelier-cart-row .food-quantity input {min-width:0;font-size:16px;min-height:44px;margin:0;}
+#batchForm .atelier-cart-row .food-quantity select {min-width:0;max-width:55%;font-size:14px;min-height:44px;margin:0;}
+.atelier-cart-steps {display:grid;grid-template-columns:repeat(2,44px);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.atelier-cart-steps button {min-height:44px;padding:0;border:0;background:var(--card);color:var(--ink);font-size:1.25rem;}
+.atelier-cart-steps button+button {border-left:1px solid var(--line);}
+#batchForm .meal-save .btn {border-radius:15px;}
+@media(max-width:365px){.atelier-result-main .adaptive-food-glyph{display:none}.atelier-result-add{gap:.35rem}#batchForm .signature-filters .btn{padding-inline:.45rem}#batchForm .atelier-cart-row{grid-template-columns:minmax(0,1fr) 88px}}
