@@ -765,6 +765,12 @@ document.addEventListener("click", async (ev) => {
   const a = b.dataset.action,
     i = b.dataset.id;
   switch (a) {
+    case "orbit-sleep":
+      if(orbitEnabled())orbitNavigateSleep();
+      break;
+    case "orbit-back":
+      if(orbitEnabled())orbitNavigateHome();
+      break;
     case "nav":
       page = b.dataset.page;
       if(page==="home"&&orbitEnabled())adaptiveFocus="fuel";
