@@ -412,3 +412,15 @@
 :root[data-orbit="orbit"][data-orbit-accent="green"] .atelier-chart-card{background:var(--card);border-color:var(--line)}
 
 :root[data-orbit]:not([data-orbit="off"]) .orbit-day-heading h1{font-size:18px;margin:0;min-width:0;line-height:1.2}
+
+/* Family Beta — measured body composition, not decorative body silhouettes. */
+.orbit-body-overview .orbit-body-layout{display:block;min-height:0}
+.orbit-body-overview .orbit-body-readings{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.orbit-body-overview .orbit-body-readings>div{background:var(--surface-raised);border:1px solid var(--line);border-radius:13px;padding:10px 8px;min-width:0;align-content:start}
+.orbit-body-overview .orbit-body-readings strong{font-size:clamp(18px,5vw,25px);overflow-wrap:anywhere}
+.orbit-body-overview .orbit-body-readings span{overflow-wrap:anywhere}
+.orbit-body-overview .orbit-body-readings strong small{font-size:11px;letter-spacing:0}
+.family-readiness strong{color:var(--ink);font-variant-numeric:tabular-nums}
+:root[data-orbit]:not([data-orbit="off"]) .family-quick button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:root[data-orbit]:not([data-orbit="off"]) .family-quick button:active{background:var(--soft)}
+@media(max-width:355px){.orbit-body-overview .orbit-body-readings{gap:5px}.orbit-body-overview .orbit-body-readings>div{padding:8px 5px}}
