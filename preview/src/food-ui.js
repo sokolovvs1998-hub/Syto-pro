@@ -24,6 +24,7 @@ function foodSearchState() {
     recent,
     frequency: C.frequent(S.food),
     favorite: new Set(S.favorites),
+    regionalPriority:true,
   };
   return searchState;
 }
@@ -329,7 +330,8 @@ let foodMode = "all",
   foodCategory23 = "all";
 function atelierSearchResult(f){
   const id=esc(f.id),name=esc(f.name),source=esc(f.source||"Мой продукт"),base=Food.labels[Food.baseUnit(f)],favorite=S.favorites.includes(f.id);
-  return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${source}</small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
+  const brand=String(f.brand||"").trim(),brandLine=brand&&!C.normalize(f.name).includes(C.normalize(brand))?esc(brand)+" · ":"";
+  return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${brandLine}${source}</small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
 }
 function filterFood(q) {
   if (!$("#foodList")) return;
@@ -346,7 +348,7 @@ function filterFood(q) {
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Показано продуктов: ")+a.length:"Нет совпадений";
   $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all";
   updateArchiveButton();
-  $("#foodList").innerHTML=a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте другое название или откройте расширенный каталог.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>';
+  $("#foodList").innerHTML=a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте название, бренд или штрихкод. Если нужной жирности нет, проверьте этикетку и добавьте продукт вручную.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>';
   if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
 }
 function renderCart() {
