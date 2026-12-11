@@ -56,7 +56,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    s=await state();assert.equal(s.food.length,1);assert.equal(s.food[0].grams,200);assert.equal(s.completedDays.some(x=>x.date===current),false);
    await p.reload();await p.locator(".orbit-home").waitFor();await nav("food");
    assert.equal((await state()).food[0].grams,200);
-   assert.equal(await p.locator(".orbit-food-ring strong").innerText(),await p.evaluate(()=>num(totals(day).k)));
+   assert.equal((await p.locator(".family-food-energy strong").innerText()).replace(/\s*ккал\s*$/,""),await p.evaluate(()=>num(totals(day).k)));
    // Create prior-day history through the same validated storage path.
    assert.equal(await p.evaluate(()=>change(s=>{s.food.push({...structuredClone(s.food[0]),id:"portion-history-fixture",date:shift(day,-1),grams:175,quantity:undefined});})),true);
    await p.evaluate(()=>render());
@@ -96,19 +96,19 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal((await state()).food[0].grams,200);
  });
  await scenario("recovery and weight: observations survive reload",async()=>{
-   await nav("home");await p.locator(".orbit-hero-ring").click();
+   await nav("home");await p.locator(".orbit-home .orbit-recovery-link").click();
    await p.locator(".orbit-sleep").waitFor();await action("athlete-recovery");
    await p.locator('#athleteRecovery input[name="sleep"]').fill("7.5");
    await p.locator('#athleteRecovery input[name="pulse"]').fill("62");
    await p.locator('#athleteRecovery input[name="readiness"][value="4"]').check();
    await p.locator('#athleteRecovery button[type=submit]').click();await stable();
    assert.equal((await state()).wellbeing.find(x=>x.date===current).sleep,7.5);
-   await action("orbit-back");assert.equal(await p.locator(".orbit-hero-ring strong").innerText(),"4/5");
+   await action("orbit-back");assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
    await nav("progress");await p.locator('[data-signature-target="progress-body"]').click();
    await p.locator('.orbit-body-overview [data-action="weight"]').click();
    await p.locator('#weightForm input[name="kg"]').fill("83.4");await submit("weightForm");await stable();
    assert.equal((await state()).weights.find(x=>x.date===current).kg,83.4);
-   await p.reload();await p.locator(".orbit-home").waitFor();assert.equal(await p.locator(".orbit-hero-ring strong").innerText(),"4/5");
+   await p.reload();await p.locator(".orbit-home").waitFor();assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
  });
  await scenario("active training: valid set, real countdown, saved draft and resume",async()=>{
    await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();await action("athlete-add");
