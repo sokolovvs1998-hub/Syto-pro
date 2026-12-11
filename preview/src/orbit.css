@@ -392,3 +392,21 @@
 :root[data-orbit="light"] .family-energy-card:has(.home-backdrop){--ink:#f2f7f5;--muted:#c4d8d0;--line:#42635a;--accent:#7affbb;color:var(--ink)}
 @media(max-width:355px){.family-energy-card,.family-food-summary{padding:10px}.family-energy-layout{gap:8px}.family-quick{gap:4px}.family-quick button{font-size:10px}.family-macro b{font-size:11px}.family-food-summary .family-macro-tracks{gap:5px}}
 @media(prefers-reduced-motion:reduce){.family-quick button,.family-track>i{transition:none!important;animation:none!important}}
+
+/* Real camera guide: never show a simulated feed or a fake recognized product. */
+.family-scan-frame{position:relative;overflow:hidden;border-radius:18px;isolation:isolate;min-width:0}
+.family-scan-frame:has(video[hidden]){display:none}
+.family-scan-frame video:not([hidden]){display:block;width:100%;max-height:45vh;object-fit:contain;background:#081114;border-radius:inherit}
+.family-scan-guide{pointer-events:none;position:absolute;inset:25% 12%;border:2px solid #d9fff0;border-radius:14px;box-shadow:0 0 0 160px #0004}
+.family-scan-guide i{position:absolute;left:5%;right:5%;top:50%;height:2px;background:#61ffc0;box-shadow:0 0 9px #45efac}
+:root[data-orbit]:not([data-orbit="off"]) #scanForm{display:grid;gap:10px;min-width:0}
+:root[data-orbit]:not([data-orbit="off"]) #scanForm .scan-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+:root[data-orbit]:not([data-orbit="off"]) #scanForm [data-action="scan-live"]{grid-column:1/-1}
+:root[data-orbit]:not([data-orbit="off"]) #scanForm .scan-file{min-width:0;text-align:center;white-space:normal}
+:root[data-orbit]:not([data-orbit="off"]) #recipeLibraryCards{display:grid;gap:9px}
+:root[data-orbit]:not([data-orbit="off"]) #recipeLibraryCards .entry{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-raised);min-width:0}
+:root[data-orbit]:not([data-orbit="off"]) #recipeLibraryCards .entry b{font-size:16px;overflow-wrap:anywhere}
+:root[data-orbit]:not([data-orbit="off"]) #recipeLibraryCards .entry .btn{font-size:12px;min-height:44px}
+:root[data-orbit]:not([data-orbit="off"]) #food-recipes #recipeLibrarySearch{min-height:44px}
+:root[data-orbit="orbit"][data-orbit-accent="green"] .orbit-orb-icon{background:#2ddb9122;color:var(--accent)}
+:root[data-orbit="orbit"][data-orbit-accent="green"] .atelier-chart-card{background:var(--card);border-color:var(--line)}
