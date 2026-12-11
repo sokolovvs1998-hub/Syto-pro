@@ -586,8 +586,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       page.on("pageerror",error=>errors.push(String(error)));
       await start(page,url);
       await page.getByRole("button",{name:"Записать еду",exact:true}).click();
-      await click(page,"load-archive");
-      await page.waitForFunction(()=>SytoArchive.current().length===8620&&SytoFoodPacks.ready());
+      await page.waitForFunction(()=>SytoArchive.current().length===8620&&SytoFoodPacks.ready()&&SytoBrands.ready());
       const info=await page.evaluate(()=>{
         const pack=SytoFoodPacks.current();
         if(pack.length!==5413)throw Error("Expected real imported FNDDS pack");
@@ -2378,10 +2377,8 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       await page
         .getByRole("button", { name: "Записать еду", exact: true })
         .click();
-      await click(page, "load-archive");
-      await page
-        .getByText("Расширенный каталог подключён", { exact: true })
-        .waitFor();
+      await page.waitForFunction(()=>SytoArchive.current().length>0&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady());
+      await page.locator('[data-action="load-archive"]').waitFor({state:"hidden"});
       assert.equal(
         await page.evaluate(() => SytoArchive.current().length),
         8620,
