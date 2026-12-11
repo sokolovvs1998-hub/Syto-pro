@@ -5,13 +5,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function home(date) {
+function home(date, actual=null, goals={}) {
   const now = "2026-12-11";
   const context = vm.createContext({
     day:date, today:()=>now,
     shift:(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);},
     dateLabel:d=>d, esc:String, num:String, adaptiveFocus:"fuel",
-    S:{profile:{}}, recorded:()=>false, totals:()=>null, goalsAt:()=>({}),
+    S:{profile:{}}, recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
     recoveryDay:()=>({}), atelierHealthObservation:()=>({value:null,label:""}),
     adaptiveWeek:picker=>'<div id="test-calendar" data-picker="'+picker+'"></div>',
     showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"",
@@ -39,4 +39,26 @@ test("Orbit date heading clearly marks past and future dates with a return to to
     assert.ok(html.includes("<strong>"+label+"</strong>"));
     assert.match(html,/data-action="today">К сегодня/);
   }
+});
+
+test("Family Beta energy card uses only recorded nutrition and goals",()=>{
+  const empty=home("2026-12-11",null,{k:2200,p:150,f:70,c:250});
+  assert.match(empty,/Нет записей питания/);
+  assert.match(empty,/<strong>—<\/strong>/);
+  const html=home("2026-12-11",{k:1782,p:112,f:56,c:198},{k:2200,p:150,f:70,c:250});
+  assert.match(html,/<strong>1782<\/strong>/);
+  assert.match(html,/из 2200/);
+  for(const label of ["Белки","Жиры","Углеводы"])assert.ok(html.includes(label));
+  assert.match(html,/112 \/ 150 г/);
+  assert.match(html,/data-section="food-recipes"/);
+  assert.match(html,/data-action="orbit-favorites"/);
+  assert.doesNotMatch(html,/Нет записей питания/);
+});
+test("Family Beta clamps macro tracks while retaining actual values",()=>{
+  const html=home("2026-12-11",{k:3000,p:200,f:null,c:0},{k:2200,p:150,f:70,c:250});
+  assert.match(html,/200 \/ 150 г/);
+  assert.match(html,/width:100%/);
+  assert.match(html,/— \/ 70 г/);
+  assert.match(html,/0 \/ 250 г/);
+  assert.doesNotMatch(html,/NaN/);
 });
