@@ -153,3 +153,36 @@ test("Orbit offline: cached cold start, regional barcode and durable diary", {ti
  const after=await page.evaluate(()=>({food:S.food,energy:totals(day).k}));
  assert.deepEqual(after,before);assert.deepEqual(errors,[]);
 });
+
+test("Orbit large diary: real annual analytics, historical goals and reload",{timeout:180000},async t=>{
+ const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
+ const engine=process.env.SYTO_BROWSER==="webkit"?webkit:chromium,browser=await engine.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});t.after(()=>context.close());
+ const p=await context.newPage(),errors=[];p.on("pageerror",e=>errors.push(String(e)));
+ await p.goto("http://127.0.0.1:"+server.address().port+"/preview/");await p.locator(".orbit-home").waitFor({timeout:60000});
+ const fixture=await p.evaluate(async()=>{
+  const end=today(),product=C.snapshot(C.products.find(x=>x.id==="sr28-20445"));
+  const base=baseGoalsAt(end),expected=E.sum([{product,grams:100}]).k;
+  const ok=await change(s=>{
+   s.food=Array.from({length:10000},(_,i)=>({id:"stress-"+i,date:shift(end,-Math.floor(i/10)),meal:"Обед",product,grams:100}));
+   s.goalHistory=Array.from({length:365},(_,i)=>({from:shift(end,i-364),targets:{...base,k:1800+i%7*50},source:"manual"}));
+   s.weights=Array.from({length:365},(_,i)=>({date:shift(end,-i),kg:80+i%5*.1}));
+  });
+  if(!ok)throw Error("Synthetic diary rejected");
+  if(!await change(s=>{s.completedDays=Array.from({length:365},(_,i)=>({date:shift(end,-i)}));}))throw Error("Synthetic confirmations rejected");
+  render();return {end,expected:expected*10};
+ });
+ await p.locator('#nav [data-page="progress"]').click();await p.locator(".orbit-analytics-overview").waitFor();
+ const started=Date.now();await p.locator('[data-action="period22"][data-n="365"]').click();
+ await p.locator('[data-action="period22"][data-n="365"][aria-pressed="true"]').waitFor();
+ const elapsed=Date.now()-started;
+ const result=await p.evaluate(()=>{const x=period22(365,day);return {records:S.food.length,logged:x.logged,confirmed:x.confirmed,mean:x.means.k,current:baseGoalsAt(day).k,historical:baseGoalsAt(shift(day,-1)).k};});
+ assert.equal(result.records,10000);assert.equal(result.logged,365);assert.equal(result.confirmed,365);
+ assert.ok(Math.abs(result.mean-fixture.expected)<.001);assert.equal(result.current,1800);assert.equal(result.historical,2100);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ t.diagnostic("Annual analytics switch (CI, not handset): "+elapsed+" ms");
+ await p.reload();await p.locator(".orbit-home").waitFor();
+ assert.equal(await p.evaluate(()=>S.food.length),10000);assert.equal(await p.evaluate(()=>completeDay(today())),true);
+ assert.deepEqual(errors,[]);
+});
