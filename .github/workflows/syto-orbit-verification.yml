@@ -1,12 +1,19 @@
-name: SYTO Orbit visual verification
+name: SYTO Orbit verification
 on:
   push:
     branches: [develop/atelier-design]
     paths:
       - 'preview/**'
       - 'tests/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'scripts/**'
+      - 'package*.json'
       - '.github/workflows/syto-orbit-verification.yml'
   workflow_dispatch:
+concurrency:
+  group: orbit-verification-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -24,10 +31,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --test tests/orbit.test.cjs
+      - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: node --test tests/orbit-browser.cjs
+      - run: node --test tests/orbit-browser.cjs tests/orbit-functional.cjs
         env:
           SYTO_BROWSER: ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
@@ -36,3 +43,33 @@ jobs:
           name: orbit-${{ matrix.browser }}-screens
           path: test-results/orbit
           if-no-files-found: ignore
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+      - run: npm ci
+      - run: npm run build:android
+      - run: python3 scripts/verify-apk.py
+      - run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-orbit-internal-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
