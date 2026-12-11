@@ -23,7 +23,7 @@ function openScanner(code = "") {
     <label class="btn secondary scan-file">Снять штрихкод<input id="scanCapture" type="file" accept="image/*" capture="environment"></label>
     <label class="btn secondary scan-file">Из галереи<input id="scanPhoto" type="file" accept="image/*"></label>
     </div>
-    <video id="scanVideo" playsinline muted hidden aria-label="Камера для штрихкода"></video>
+    <div class="family-scan-frame"><video id="scanVideo" playsinline muted hidden aria-label="Камера для штрихкода"></video><div class="family-scan-guide" aria-hidden="true"><i></i></div></div>
     <label>Штрихкод<input name="code" inputmode="numeric" pattern="[0-9]{8,14}" minlength="8" maxlength="14" required autocomplete="off" value="${esc(code)}"></label>
     <p class="muted">Фото остаётся на устройстве. Для поиска по сети передаётся только код в Open Food Facts.</p>
     <button class="btn full" type="submit">Найти продукт</button>
