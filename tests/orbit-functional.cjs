@@ -65,6 +65,19 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await previous.click();
    assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"175");
    assert.equal(await p.evaluate(()=>S.food.find(x=>x.date===day).grams),200,"draft must not change diary until saved");
+   // Repeating a prior meal is a draft operation; undo retains the pre-copy portion.
+   await p.locator("#cartRows input[type=number]").first().fill("190");
+   await p.locator("#everydayRepeat > summary").click();
+   assert.match(await p.locator("#repeatMealShortcut small").innerText(),/ккал/);
+   await p.locator("#repeatMealShortcut").click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"175");
+   await p.locator("#mealReplacementUndo").click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"190");
+   assert.equal(await p.evaluate(()=>S.food.find(x=>x.date===day).grams),200);
+   assert.equal(await p.evaluate(()=>loadScanDraft().meal.items[0].grams),190);
+   await p.locator("#repeatMealShortcut").click();
+   await p.locator("#cartRows input[type=number]").first().fill("180");
+   await p.locator("#mealReplacementUndo").waitFor({state:"hidden"});
    await p.locator('#sheet [data-action="close"]').click();await stable();
    assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="portion-history-fixture");})),true);
    await p.evaluate(()=>render());
