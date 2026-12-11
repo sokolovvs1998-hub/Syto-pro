@@ -133,6 +133,33 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.getByText("Копия восстановлена",{exact:true}).waitFor();
    const restored=await state();assert.deepEqual(restored.food,data.food);assert.deepEqual(restored.foodPhotos,data.foodPhotos);assert.deepEqual(restored.water,data.water);
  });
+ await scenario("recipe: live nutrition preview, portion logging and immutable historical nutrition",async()=>{
+   await nav("food");await p.locator('[data-signature-target="food-recipes"]').click();await action("recipe-new");
+   await p.locator('#recipeForm [name="title"]').fill("Домашний рис — тест");
+   await p.locator("#recipeSearch").fill("рис длиннозёрный отварной");
+   await p.locator('[data-action="recipe-add"][data-id="sr28-20445"]').click();
+   await p.locator("#recipeRows input[type=number]").first().fill("200");
+   await p.locator('#recipeForm [name="servings"]').fill("2");
+   assert.match(await p.locator("#recipeTotal").innerText(),/Всё блюдо/);
+   assert.match(await p.locator("#recipeTotal").innerText(),/На одну из 2 порций/);
+   assert.equal(await p.locator('#recipeForm button[type="submit"]').isDisabled(),true);
+   await p.locator('#recipeForm [name="cooked"]').fill("250");
+   assert.match(await p.locator("#recipeTotal").innerText(),/На 100 г готового блюда/);
+   await p.locator('#recipeForm button[type="submit"]').click();await stable();
+   const recipe=await p.evaluate(()=>S.recipes.find(x=>x.name==="Домашний рис — тест"));
+   assert.ok(recipe);assert.equal(recipe.cooked,250);
+   await p.locator('[data-action="addcustom"][data-id="'+recipe.id+'"]:visible').first().click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"125");
+   await p.locator('#batchForm button[type="submit"]').click();await stable();
+   const saved=await p.evaluate(id=>S.food.find(x=>x.product.id===id),recipe.id);
+   assert.equal(saved.grams,125);
+   await p.locator('[data-signature-target="food-recipes"]').click();
+   await p.locator('[data-action="recipe-edit"][data-id="'+recipe.id+'"]').click();
+   await p.locator('#recipeForm [name="cooked"]').fill("300");
+   await p.locator('#recipeForm button[type="submit"]').click();await stable();
+   const after=await p.evaluate(id=>({saved:S.food.find(x=>x.product.id===id),current:S.custom.find(x=>x.id===id)}),recipe.id);
+   assert.deepEqual(after.saved,saved);assert.notEqual(after.current.k,saved.product.k);
+ });
  assert.deepEqual(errors,[]);
  }catch(e){console.error("Orbit acceptance failure",await p.evaluate(()=>({page,day,main:document.querySelector("#main")?.innerText.slice(0,300),sheet:document.querySelector("#sheetbody")?.innerText.slice(0,300)})).catch(()=>null));await fs.mkdir("test-results/orbit",{recursive:true});await p.screenshot({path:"test-results/orbit/"+engine.name()+"-functional-failure.png"}).catch(()=>{});throw e;}
 });
