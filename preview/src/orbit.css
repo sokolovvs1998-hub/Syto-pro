@@ -288,3 +288,26 @@
 .orbit-analytics-bars>button:active .orbit-analytics-bar-well{outline:1px solid var(--orbit-glow)}
 .orbit-training-hero .orbit-body-art{right:-2%;top:-10%;width:70%;height:110%;object-fit:cover;object-position:center top;filter:grayscale(1) sepia(.3) hue-rotate(205deg) saturate(1.5) brightness(.8) drop-shadow(-3px 0 10px #bca9ff70);mask-image:linear-gradient(to bottom,#000 0%,#000 45%,transparent 89%)}
 @media(max-width:355px){.orbit-macro{padding:9px 6px}.orbit-macro-bottom{gap:3px}.orbit-macro-dial{width:29px;height:29px}.orbit-training-hero .orbit-body-art{right:-6%}}
+
+/* Final visual alignment against the approved Orbit plate. */
+.orbit-segments{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,.85fr);gap:2px}
+.orbit-segments button{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:clamp(10px,2.95vw,12px);padding:6px 2px}
+.orbit-training-cover{position:absolute;right:-1%;top:0;width:67%;height:91%;object-fit:contain;object-position:right top;z-index:0;pointer-events:none;filter:drop-shadow(0 0 9px #a993ed36)}
+.orbit-training-copy,.orbit-training-hero>.btn{position:relative;z-index:1}
+.orbit-training-copy{max-width:65%}
+.orbit-training-copy h2{text-shadow:0 2px 8px #0a0916}
+.orbit-training-hero{background:radial-gradient(ellipse at 75% 27%,#493473 0%,#231a43 31%,#151323 72%)}
+.orbit-body-figure .orbit-body-art{display:block;width:100%;height:100%;max-width:100%;overflow:visible}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-period-card{padding:0;border:0;background:transparent;margin:10px 0 8px}
+.orbit-period-details{margin:8px 0 0;padding:0 4px}
+.orbit-period-details>summary{font-size:12px;color:var(--muted);min-height:32px;align-content:center;cursor:pointer}
+.orbit-period-details[open]{padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.orbit-period-details .date{justify-content:center}
+.orbit-period-details .atelier-period-head{margin:9px 0}
+.orbit-analytics-overview{margin:10px 0 16px;gap:10px}
+.orbit-analytics-head strong{font-size:clamp(24px,6.8vw,30px)}
+:root[data-orbit]:not([data-orbit="off"]) .orbit-analysis-pair>div{min-height:108px}
+:root[data-orbit]:not([data-orbit="off"]) .atelier-program-card{margin-top:12px}
+.orbit-home .adaptive-week{margin-top:3px}
+:root[data-orbit="light"] .orbit-training-cover{filter:drop-shadow(0 0 9px #a993ed28)}
+@media(max-width:355px){.orbit-training-cover{width:71%;right:-5%}.orbit-segments button{font-size:10px}}
