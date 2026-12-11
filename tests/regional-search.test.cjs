@@ -22,3 +22,9 @@ test("valid GTIN is exact, and regional labels take priority over imported retai
  assert.equal(S.search(index,"йогурт",{regionalPriority:true})[0].id,"local");
  assert.equal(S.search(index,"йогурт us brand",{regionalPriority:true})[0].id,"us");
 });
+
+test("household Russian names locate the intended food without treating different meatball dishes as identical",()=>{
+ const index=S.index([row("potato","Картофель отварной"),row("beet","Свёкла свежая"),row("milk","Молоко сгущённое"),row("aubergine","Баклажан свежий"),row("millet","Пшено"),row("barley","Крупа перловая"),row("tefteli","Тефтели"),row("meatballs","Фрикадельки")],p=>p.category23);
+ for(const [q,id] of [["картоха","potato"],["буряк","beet"],["сгущенка","milk"],["синенькие","aubergine"],["пшёнка","millet"],["перловка","barley"],["тефтели","tefteli"]])assert.equal(S.search(index,q)[0]?.id,id,q);
+ assert.deepEqual(S.search(index,"тефтели").map(p=>p.id),["tefteli"]);
+});
