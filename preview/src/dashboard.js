@@ -88,13 +88,13 @@ document.addEventListener("submit",e=>{
 });
 // Seven-day strip is separate from the dashboard focus, but shares the diary date.
 let adaptiveWeekStart=null;
-function adaptiveWeek(){
+function adaptiveWeek(datePicker=false){
   if(!adaptiveWeekStart||day<adaptiveWeekStart||day>shift(adaptiveWeekStart,6)){
     adaptiveWeekStart=shift(day,-((new Date(day+"T12:00:00").getDay()+6)%7));
   }
   const days=Array.from({length:7},(_,i)=>shift(adaptiveWeekStart,i));
   const label=d=>new Date(d+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"short"});
-  return '<section class="adaptive-week" aria-label="История по дням"><div class="adaptive-week-head"><button class="iconbtn" data-home-week="-7" aria-label="Предыдущая неделя">'+icon("left")+'</button><span>'+esc(dateLabel(days[0]))+' — '+esc(dateLabel(days[6]))+'</span><button class="iconbtn" data-home-week="7" aria-label="Следующая неделя">'+icon("right")+'</button></div><div class="adaptive-week-days">'+days.map(d=>'<button type="button" data-home-day="'+d+'" aria-pressed="'+(day===d)+'" '+(d===today()?'aria-current="date" ':'')+'aria-label="'+esc(dateLabel(d)+(d===today()?", сегодня":d===shift(today(),-1)?", вчера":d===shift(today(),1)?", завтра":"")+(recorded(d)?", есть записи питания":", нет записей питания"))+'"><small>'+esc(label(d))+'</small><b>'+Number(d.slice(-2))+'</b><i class="'+(recorded(d)?"has-food":"")+'" aria-hidden="true"></i></button>').join("")+'</div></section>';
+  return '<section class="adaptive-week" aria-label="История по дням"><div class="adaptive-week-head"><button class="iconbtn" data-home-week="-7" aria-label="Предыдущая неделя">'+icon("left")+'</button>'+(datePicker?'<label class="date-field orbit-week-date"><span>'+esc(dateLabel(days[0]))+' — '+esc(dateLabel(days[6]))+'</span><input id="dateInput" type="date" value="'+day+'" aria-label="Выбрать дату"></label>':'<span>'+esc(dateLabel(days[0]))+' — '+esc(dateLabel(days[6]))+'</span>')+'<button class="iconbtn" data-home-week="7" aria-label="Следующая неделя">'+icon("right")+'</button></div><div class="adaptive-week-days">'+days.map(d=>'<button type="button" data-home-day="'+d+'" aria-pressed="'+(day===d)+'" '+(d===today()?'aria-current="date" ':'')+'aria-label="'+esc(dateLabel(d)+(d===today()?", сегодня":d===shift(today(),-1)?", вчера":d===shift(today(),1)?", завтра":"")+(recorded(d)?", есть записи питания":", нет записей питания"))+'"><small>'+esc(label(d))+'</small><b>'+Number(d.slice(-2))+'</b><i class="'+(recorded(d)?"has-food":"")+'" aria-hidden="true"></i></button>').join("")+'</div></section>';
 }
 document.addEventListener("click",e=>{
   const d=e.target.closest("[data-home-day]"),w=e.target.closest("[data-home-week]");
