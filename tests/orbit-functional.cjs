@@ -17,15 +17,17 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  const state=()=>p.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return (await SytoStorage.read(db)).data;}finally{db.close();}});
  const date=()=>p.evaluate(()=>today());
  const waitForState=(fn,arg)=>p.waitForFunction(fn,arg);
+ // A dependent scenario must not execute after an earlier failure.
+ const scenario=async(name,fn)=>{let failure;await t.test(name,async()=>{try{await fn();}catch(error){failure=error;throw error;}});if(failure)throw failure;};
  try{
  await p.goto("http://127.0.0.1:"+server.address().port+"/preview/");
  await p.locator(".orbit-home").waitFor({timeout:60000});
  const current=await date(),yesterday=await p.evaluate(()=>shift(today(),-1));
- await t.test("calendar and water: correct day, repeated increments, retained open panel",async()=>{
+ await scenario("calendar and water: correct day, repeated increments, retained open panel",async()=>{
    await p.locator("#dateInput").fill(yesterday);
    await p.waitForFunction(d=>day===d,yesterday);
-   await p.locator('[data-orbit-remember="day-metrics"] summary').click();
-   await p.locator('[data-action="water"][data-delta="250"]').click();
+   await p.locator('[data-orbit-remember="day-metrics"] > summary').click();
+   await p.locator('[data-orbit-remember="day-metrics"] [data-action="water"][data-delta="250"]:visible').first().click();
    await waitForState(d=>S.water[d]===250,yesterday);
    assert.equal(await p.locator('[data-orbit-remember="day-metrics"]').getAttribute("open"),"");
    await p.locator('[data-action="water"][data-delta="250"]').click();
@@ -34,7 +36,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#dateInput").fill(current);await p.waitForFunction(d=>day===d,current);
    assert.equal((await state()).water[current]||0,0);
  });
- await t.test("food: search, portion, confirm, edit and persisted totals",async()=>{
+ await scenario("food: search, portion, confirm, edit and persisted totals",async()=>{
    await nav("food");
    await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
    await p.locator("#foodSearch").fill("рис длиннозёрный отварной");
@@ -51,8 +53,8 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal((await state()).food[0].grams,200);
    assert.equal(await p.locator(".orbit-food-ring strong").innerText(),await p.evaluate(()=>num(totals(day).k)));
  });
- await t.test("meal photo: upload, save, reload and retain original diary",async()=>{
-   await p.locator('[data-orbit-remember="meal-details"] summary').click();
+ await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
+   await p.locator('[data-orbit-remember="meal-details"] > summary').click();
    await p.locator('[data-action="food-photo"][data-meal="Завтрак"]').click();
    const image=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=80;c.height=80;const ctx=c.getContext("2d");ctx.fillStyle="#7a4151";ctx.fillRect(0,0,80,80);return c.toDataURL("image/png").split(",")[1];});
    await p.locator('#foodPhotoForm input[name="gallery"]').setInputFiles({name:"meal.png",mimeType:"image/png",buffer:Buffer.from(image,"base64")});
@@ -64,7 +66,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator('.orbit-meal[data-meal="Завтрак"] img').waitFor();
    assert.equal((await state()).food[0].grams,200);
  });
- await t.test("recovery and weight: observations survive reload",async()=>{
+ await scenario("recovery and weight: observations survive reload",async()=>{
    await nav("home");await p.locator(".orbit-hero-ring").click();
    await p.locator(".orbit-sleep").waitFor();await action("athlete-recovery");
    await p.locator('#athleteRecovery input[name="sleep"]').fill("7.5");
@@ -79,7 +81,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal((await state()).weights.find(x=>x.date===current).kg,83.4);
    await p.reload();await p.locator(".orbit-home").waitFor();assert.equal(await p.locator(".orbit-hero-ring strong").innerText(),"4/5");
  });
- await t.test("active training: valid set, real countdown, saved draft and resume",async()=>{
+ await scenario("active training: valid set, real countdown, saved draft and resume",async()=>{
    await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();await action("athlete-add");
    await p.locator("#athlete-search").fill("жим лёжа");await p.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
    const first=p.locator('[data-ex-index="0"] [data-set-index="0"]');
@@ -93,7 +95,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await action("athlete-rest-end");assert.equal((await draft()).restUntil,null);
    await action("close");await stable();
  });
- await t.test("backup: checksum envelope contains actual records and restore preserves them",async()=>{
+ await scenario("backup: checksum envelope contains actual records and restore preserves them",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();
    const downloaded=p.waitForEvent("download");await action("export");const file=await fs.readFile(await (await downloaded).path());
    const envelope=JSON.parse(file);assert.equal(envelope.format,"syto-pro-backup-v3");assert.equal(envelope.sha256.length,64);
