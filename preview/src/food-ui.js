@@ -135,6 +135,33 @@ function amountLabel(record) {
     : base;
 }
 
+// Suggestions are evidence from saved diary portions, never inferred weights.
+let portionHistorySnapshot,portionHistoryIndex=new Map();
+function historicalPortions(state,product,date,now){
+  if(portionHistorySnapshot!==state){
+    portionHistorySnapshot=state;portionHistoryIndex=new Map();
+    for(const [order,item] of state.food.entries()){
+      if(!item.product?.id||!Number.isFinite(item.grams)||item.grams<1||item.grams>5000)continue;
+      const key=JSON.stringify([item.product.id,Food.baseUnit(item.product)]);
+      if(!portionHistoryIndex.has(key))portionHistoryIndex.set(key,[]);
+      portionHistoryIndex.get(key).push({date:item.date,grams:item.grams,order});
+    }
+    for(const list of portionHistoryIndex.values())list.sort((a,b)=>b.date.localeCompare(a.date)||b.order-a.order);
+  }
+  if(!product?.id)return [];
+  const key=JSON.stringify([product.id,Food.baseUnit(product)]),seen=new Set(),result=[];
+  for(const item of portionHistoryIndex.get(key)||[]){
+    if(item.date>=date||item.date>now||seen.has(item.grams))continue;
+    seen.add(item.grams);result.push(item.grams);
+    if(result.length===3)break;
+  }
+  return result;
+}
+function portionSuggestionButtons(row,index){
+  const values=historicalPortions(S,row.product,cartDay,today()),base=Food.labels[Food.baseUnit(row.product)];
+  if(!values.length)return "";
+  return `<div class="atelier-portion-history"><small>Ранее записывали</small><div class="atelier-portion-presets" role="group" aria-label="Предыдущие порции: ${esc(row.product.name)}">${values.map(n=>`<button class="btn secondary" type="button" data-history-portion="${n}" data-cart-index="${index}">${num(n,3)} ${base}</button>`).join("")}</div></div>`;
+}
 function quantityControls(row, field, index = 0) {
   const { product, grams, quantity } = row;
   const available = Food.units(product);
@@ -359,7 +386,7 @@ function renderCart() {
     cart
       .map(
         (x, i) =>
-          `<div class="entry food-edit-row atelier-cart-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div><button type="button" class="iconbtn atelier-cart-remove" data-action="cartdel" data-index="${i}" aria-label="Убрать из черновика: ${esc(x.product.name)}">×</button>${quantityControls(x, "cart", i)}<div class="atelier-cart-steps" role="group" aria-label="Изменить количество ${esc(x.product.name)}"><button type="button" data-atelier-cart-step="-1" data-cart-index="${i}" aria-label="Уменьшить количество">−</button><button type="button" data-atelier-cart-step="1" data-cart-index="${i}" aria-label="Увеличить количество">+</button></div></div>`,
+          `<div class="entry food-edit-row atelier-cart-row"><div class="signature-cart-product"><b>${esc(x.product.name)}</b><small class="muted" data-cart-energy="${i}"></small></div><button type="button" class="iconbtn atelier-cart-remove" data-action="cartdel" data-index="${i}" aria-label="Убрать из черновика: ${esc(x.product.name)}">×</button>${quantityControls(x, "cart", i)}<div class="atelier-cart-steps" role="group" aria-label="Изменить количество ${esc(x.product.name)}"><button type="button" data-atelier-cart-step="-1" data-cart-index="${i}" aria-label="Уменьшить количество">−</button><button type="button" data-atelier-cart-step="1" data-cart-index="${i}" aria-label="Увеличить количество">+</button></div>${portionSuggestionButtons(x,i)}</div>`,
       )
       .join("") || '<p class="empty">Выберите продукты из списка.</p>';
   cartTotals();
@@ -992,4 +1019,18 @@ document.addEventListener("click",e=>{
   const next=atelierStepAmount(Number(input.value),Number(b.dataset.atelierCartStep),unit,base,factor);
   if(next===null)return;
   input.value=String(next);input.dispatchEvent(new Event("input",{bubbles:true}));
+});
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-history-portion]");if(!b||!b.closest("#batchForm"))return;
+  const index=Number(b.dataset.cartIndex),row=cart[index],grams=Number(b.dataset.historyPortion);
+  if(!row||!historicalPortions(S,row.product,cartDay,today()).includes(grams))return;
+  row.grams=grams;delete row.quantity;
+  const editor=b.closest(".atelier-cart-row")?.querySelector("[data-measure-field]");
+  if(!editor)return;
+  const unit=editor.querySelector("select"),input=editor.querySelector("input");
+  if(unit)unit.value=Food.baseUnit(row.product);
+  input.value=String(grams);
+  input.setCustomValidity("");
+  cartTotals();
 });
