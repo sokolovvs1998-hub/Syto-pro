@@ -107,3 +107,38 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  assert.deepEqual(errors,[]);
  }catch(e){console.error("Orbit acceptance failure",await p.evaluate(()=>({page,day,main:document.querySelector("#main")?.innerText.slice(0,300),sheet:document.querySelector("#sheetbody")?.innerText.slice(0,300)})).catch(()=>null));await fs.mkdir("test-results/orbit",{recursive:true});await p.screenshot({path:"test-results/orbit/"+engine.name()+"-functional-failure.png"}).catch(()=>{});throw e;}
 });
+
+test("Orbit offline: cached cold start, regional barcode and durable diary", {timeout:180000,skip:process.env.SYTO_BROWSER==="webkit"?"Offline transport emulation is verified in Chromium only":false},async t=>{
+ const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});t.after(()=>context.close());
+ const url="http://127.0.0.1:"+server.address().port+"/preview/",barcode="4600338010984";
+ let page=await context.newPage();const errors=[];
+ const observe=p=>p.on("pageerror",e=>errors.push(String(e)));observe(page);
+ await page.goto(url);
+ await page.locator(".orbit-home").waitFor({timeout:60000});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:120000});
+ const cached=await page.evaluate(async()=>{const keys=await caches.keys();const key=keys.find(k=>k.startsWith("syto-pro-v03-"));if(!key)return false;const cache=await caches.open(key);return !!(await cache.match("./assets/orbit/planet.svg"))&&!!(await cache.match("./catalog/sr28.bin"));});
+ assert.equal(cached,true);
+ await context.setOffline(true);
+ await page.close();page=await context.newPage();observe(page);
+ await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:30000});
+ assert.equal(await page.evaluate(()=>navigator.onLine),false);
+ await page.locator('#nav [data-page="food"]').click();
+ await page.locator('[data-action="scan-direct"]').click();
+ await page.locator('#scanForm [name=code]').fill(barcode);
+ await page.locator('#scanForm button[type=submit]').click();
+ await page.getByText(/Найден в офлайн-библиотеке Open Food Facts/).waitFor();
+ await page.locator('#sheet [data-action="close"]').click();
+ await page.locator('.orbit-meal[data-meal="Завтрак"]').click();
+ await page.locator("#foodSearch").fill(barcode);
+ await page.locator('[data-action="cartadd"][data-id="off-'+barcode.padStart(14,"0")+'"]').click();
+ await page.locator('#batchForm button[type=submit]').click();
+ await page.locator("#sheet").waitFor({state:"hidden"});
+ const before=await page.evaluate(()=>({food:S.food,energy:totals(day).k}));
+ assert.equal(before.food.length,1);assert.equal(before.food[0].product.barcode,barcode);
+ await page.reload();await page.locator(".orbit-home").waitFor();await page.locator('#nav [data-page="food"]').click();
+ const after=await page.evaluate(()=>({food:S.food,energy:totals(day).k}));
+ assert.deepEqual(after,before);assert.deepEqual(errors,[]);
+});
