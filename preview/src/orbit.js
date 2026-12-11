@@ -31,7 +31,7 @@ function orbitHome(){
  <div class="orbit-triad">${showWidget("recovery")?`<button data-orbit-sleep data-action="orbit-sleep"><i>☾</i><small>Сон</small><b>${orbitSleepText(v.sleep)}</b></button>`:""}<button data-action="nav" data-page="food"><i>♨</i><small>Калории</small><b>${orbitVal(t?.k)}</b></button>${showWidget("sport")?`<button data-action="nav" data-page="sport" data-section="sport-history"><i>${icon("sport")}</i><small>Шаги</small><b>${orbitVal(v.steps)}</b></button>`:""}</div>
  <button class="orbit-recovery-link" data-orbit-sleep data-action="orbit-sleep"><span class="orbit-orb-icon">✧</span><span><b>Восстановление</b><small>${Number.isFinite(v.r.feeling)?"Самочувствие: "+v.r.feeling+" из 5":"Сон, пульс и самочувствие"}</small></span>${icon("right")}</button>
  <div class="orbit-quick"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="athlete-start">${icon("sport")} Тренировка</button></div>
- ${adaptiveWeek()}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
+ ${adaptiveWeek(true)}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
 }
 const orbitStageLabels={deep:"Глубокий",light:"Основной",rem:"REM (быстрый)",awake:"Бодрствование",asleep:"Без уточнения",unknown:"Неизвестная стадия"};
 let orbitNightSelection=null,orbitSleepWeekEnd=null;
