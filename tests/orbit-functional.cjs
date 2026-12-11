@@ -57,6 +57,17 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.reload();await p.locator(".orbit-home").waitFor();await nav("food");
    assert.equal((await state()).food[0].grams,200);
    assert.equal(await p.locator(".orbit-food-ring strong").innerText(),await p.evaluate(()=>num(totals(day).k)));
+   // Create prior-day history through the same validated storage path.
+   assert.equal(await p.evaluate(()=>change(s=>{s.food.push({...structuredClone(s.food[0]),id:"portion-history-fixture",date:shift(day,-1),grams:175,quantity:undefined});})),true);
+   await p.evaluate(()=>render());
+   await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
+   const previous=p.locator('#cartRows [data-history-portion="175"]');
+   await previous.click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"175");
+   assert.equal(await p.evaluate(()=>S.food.find(x=>x.date===day).grams),200,"draft must not change diary until saved");
+   await p.locator('#sheet [data-action="close"]').click();await stable();
+   assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="portion-history-fixture");})),true);
+   await p.evaluate(()=>render());
  });
  await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
    await p.locator('[data-orbit-remember="meal-details"] > summary').click();
