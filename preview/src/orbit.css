@@ -319,3 +319,10 @@
 .atelier-portion-history>small{color:var(--muted);font-size:11px}
 .atelier-portion-history .atelier-portion-presets{display:flex;flex-wrap:wrap;gap:5px;margin:0}
 .atelier-portion-history .btn{min-height:36px;padding:6px 10px;font-size:12px;white-space:nowrap}
+
+.recipe-preview{display:grid;gap:8px}
+.recipe-preview-row{display:grid;gap:3px;padding-bottom:7px;border-bottom:1px solid var(--line);min-width:0}
+.recipe-preview-row:last-child{border-bottom:0;padding-bottom:0}
+.recipe-preview-row>span,.recipe-preview-note{font-size:12px;color:var(--muted)}
+.recipe-preview-row>b{font-size:13px;overflow-wrap:anywhere}
+.recipe-preview-note{line-height:1.5}
