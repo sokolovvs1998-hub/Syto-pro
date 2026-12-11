@@ -33,6 +33,11 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator('[data-action="water"][data-delta="250"]').click();
    await waitForState(d=>S.water[d]===500,yesterday);
    assert.equal((await state()).water[yesterday],500);
+   // Simulate a burst before the first IndexedDB transaction commits.
+   await p.locator('[data-orbit-remember="day-metrics"] [data-action="water"][data-delta="250"]:visible').first().evaluate(el=>{for(let i=0;i<6;i++)el.click();});
+   await p.locator("#dateInput").fill(current);
+   await p.evaluate(()=>waterWrites);
+   assert.equal((await state()).water[yesterday],2000);
    await p.locator("#dateInput").fill(current);await p.waitForFunction(d=>day===d,current);
    assert.equal((await state()).water[current]||0,0);
  });
@@ -99,7 +104,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();
    const downloaded=p.waitForEvent("download");await action("export");const file=await fs.readFile(await (await downloaded).path());
    const envelope=JSON.parse(file);assert.equal(envelope.format,"syto-pro-backup-v3");assert.equal(envelope.sha256.length,64);
-   const data=JSON.parse(envelope.payload);assert.equal(data.food[0].grams,200);assert.equal(data.water[yesterday],500);assert.equal(data.weights.find(x=>x.date===current).kg,83.4);assert.equal(data.foodPhotos.length,1);
+   const data=JSON.parse(envelope.payload);assert.equal(data.food[0].grams,200);assert.equal(data.water[yesterday],2000);assert.equal(data.weights.find(x=>x.date===current).kg,83.4);assert.equal(data.foodPhotos.length,1);
    await p.locator("#importFile").setInputFiles({name:"orbit-backup.json",mimeType:"application/json",buffer:file});
    await p.getByText("Копия восстановлена",{exact:true}).waitFor();
    const restored=await state();assert.deepEqual(restored.food,data.food);assert.deepEqual(restored.foodPhotos,data.foodPhotos);assert.deepEqual(restored.water,data.water);
