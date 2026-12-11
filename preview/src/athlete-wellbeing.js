@@ -8,8 +8,14 @@ const recoveryFields = {
   stress: "Стресс",
   readiness: "Готовность к занятию",
 };
+let recoveryIndexSnapshot,recoveryIndex=new Map();
 function recoveryDay(date) {
-  const r = Athlete.state(S).recovery.find((x) => x.date === date);
+  if(recoveryIndexSnapshot!==S){
+    recoveryIndexSnapshot=S;recoveryIndex=new Map();
+    // Keep first observation, matching the original lookup.
+    for(const row of Athlete.state(S).recovery)if(!recoveryIndex.has(row.date))recoveryIndex.set(row.date,row);
+  }
+  const r = recoveryIndex.get(date);
   const old = byDate("wellbeing", date)[0];
   return {
     date,
