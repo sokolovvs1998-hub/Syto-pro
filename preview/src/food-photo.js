@@ -90,7 +90,11 @@ document.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!pendingFoodImage) return;
   const { date, meal } = form.dataset,
-    image = pendingFoodImage;
+    image = pendingFoodImage,
+    request = foodPhotoRequest;
+  const submit=form.querySelector('button[type="submit"]');
+  submit.disabled=true;
+  for(const input of form.querySelectorAll('input[type="file"]'))input.disabled=true;
   if (
     await change((state) => {
       state.foodPhotos = (state.foodPhotos || []).filter(
@@ -99,11 +103,13 @@ document.addEventListener("submit", async (event) => {
       state.foodPhotos.push({ date, meal, image });
     })
   ) {
-    foodPhotoRequest++;
-    pendingFoodImage = null;
+    if(request===foodPhotoRequest){foodPhotoRequest++;pendingFoodImage=null;}
     render();
     notify("Фото сохранено на устройстве");
-    form.querySelector('button[type="submit"]').disabled = true;
+  }
+  if(form.isConnected){
+    for(const input of form.querySelectorAll('input[type="file"]'))input.disabled=false;
+    submit.disabled=!pendingFoodImage;
   }
 });
 document.addEventListener("click", async (event) => {
