@@ -319,6 +319,20 @@ async function replaceData(next, keepPrevious) {
     busy = false;
   }
 }
+// Serialise repeated water taps; capture the day at the time of the tap.
+let waterWrites=Promise.resolve();
+function queueWater(date,delta){
+  if(!validDate(date)||!Number.isSafeInteger(delta)||Math.abs(delta)>20000)return Promise.resolve(false);
+  const operation=waterWrites.then(async()=>{
+    if(busy){notify("Идёт сохранение другой записи. Повторите действие.");return false;}
+    const saved=await change(s=>{s.water[date]=Math.max(0,Math.min(20000,(s.water[date]||0)+delta));});
+    if(saved)render();
+    return saved;
+  });
+  // A failed action must not poison the following taps.
+  waterWrites=operation.catch(()=>{notify("Не удалось сохранить воду. Повторите действие.");return false;});
+  return waterWrites;
+}
 async function change(fn) {
   if (storageProblem) {
     notify(storageProblem);
@@ -853,16 +867,7 @@ document.addEventListener("click", async (ev) => {
         done("Запись удалена");
       break;
     case "water":
-      if (
-        await change(
-          (s) =>
-            (s.water[day] = Math.max(
-              0,
-              Math.min(20000, (s.water[day] || 0) + Number(b.dataset.delta)),
-            )),
-        )
-      )
-        render();
+      await queueWater(day,Number(b.dataset.delta));
       break;
     case "addsport":
       sportForm();
