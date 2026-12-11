@@ -754,11 +754,13 @@ document.addEventListener("click", (event) => {
   if (action === "back-to-meal") restoreMealDraft();
   if (!["repeat-meal", "repeat-combination", "copy-meal"].includes(action)) return;
   const form = $("#batchForm");
+  if(!form||!$("#sheet").open)return;
   const selected = form.elements.meal.value;
   const previous =
     action === "copy-meal"
       ? form.elements.copyFrom.value
       : action === "repeat-combination" ? recurringMeal(selected)?.date : recentMealDates().get(selected);
+  if(!validDate(previous)||previous>today()){notify("Выберите дату с сохранённым приёмом пищи.");return;}
   const items = dayFood(previous).filter((x) => x.meal === selected);
   if (!items.length) {
     notify("На выбранную дату нет записей для этого приёма пищи.");
@@ -766,8 +768,7 @@ document.addEventListener("click", (event) => {
   }
   if (cart.length && !confirm("Заменить выбранные продукты этим приёмом пищи?"))
     return;
-  cart = items.map(storedFoodItem);
-  renderCart();
+  replaceMealCart(items,selected);
 });
 let editingSport = null;
 function weightForm() {
@@ -1325,9 +1326,8 @@ document.addEventListener("change", (ev) => {
         ev.target.value="";
         return;
       }
-      cart = JSON.parse(JSON.stringify(t.items));
-      $("#batchForm [name=meal]").value = t.meal;
-      renderCart();
+      replaceMealCart(t.items,t.meal);
+      ev.target.value="";
     }
   }
   if (ev.target.id === "sportType") {
