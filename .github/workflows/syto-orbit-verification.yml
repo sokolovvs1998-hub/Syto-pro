@@ -1,7 +1,7 @@
 name: SYTO Orbit verification
 on:
   push:
-    branches: [develop/atelier-design]
+    branches: [develop/atelier-design, develop/core-experience, develop/family-beta-design]
     paths:
       - 'preview/**'
       - 'tests/**'
