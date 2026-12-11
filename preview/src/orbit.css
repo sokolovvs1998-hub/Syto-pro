@@ -326,3 +326,10 @@
 .recipe-preview-row>span,.recipe-preview-note{font-size:12px;color:var(--muted)}
 .recipe-preview-row>b{font-size:13px;overflow-wrap:anywhere}
 .recipe-preview-note{line-height:1.5}
+
+/* Core Experience: keep selected date and quick capture visible before secondary cards. */
+.orbit-day-control{display:grid;gap:4px;min-width:0}
+.orbit-day-heading{min-height:44px;gap:8px}
+.orbit-day-heading strong{font-size:16px;font-weight:720;overflow-wrap:anywhere;min-width:0}
+.orbit-day-heading .btn{flex:none;font-size:12px;padding:6px 12px;margin:0;min-height:44px}
+.orbit-quick .orbit-quick-scan{grid-column:1 / -1;min-height:44px}
