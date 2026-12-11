@@ -76,7 +76,7 @@ function replaceMealCart(items,meal){
 }
 function currentMealUndo(){
   const u=mealReplacementUndo,form=$("#batchForm");
-  return u&&u.form===form&&u.meal===form.elements.meal.value&&u.after===JSON.stringify(cart)?u:null;
+  return u&&form&&u.form===form&&u.meal===form.elements.meal.value&&u.after===JSON.stringify(cart)?u:null;
 }
 function undoMealReplacement(){
   const u=currentMealUndo();if(!u)return;
@@ -1058,7 +1058,7 @@ document.addEventListener("click",e=>{
   if(unit)unit.value=Food.baseUnit(row.product);
   input.value=String(grams);
   input.setCustomValidity("");
-  cartTotals();
+  cartTotals();rememberScanDraft();
 });
 
 document.addEventListener("click",e=>{if(e.target.closest('#batchForm [data-action="undo-meal-replacement"]'))undoMealReplacement();});
