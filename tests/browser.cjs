@@ -215,6 +215,34 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
   const platform =
     process.env.SYTO_BROWSER === "webkit" ? "webkit" : "chromium";
 
+  await t.test("Family Beta: emerald home, shortcuts and navigation at mobile widths",async()=>{
+    for(const width of [320,390,430]){
+      const context=await browser.newContext({viewport:{width,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow",colorScheme:"dark"});
+      try{
+        const page=await context.newPage(),errors=[];
+        page.on("pageerror",e=>errors.push(String(e)));
+        await start(page,url);
+        await page.locator(".family-energy-card").waitFor();
+        assert.equal(await page.locator("html").getAttribute("data-orbit-accent"),"green");
+        assert.equal(await page.locator(".family-quick button").count(),4);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+        await screen(page,"family-beta-home-"+platform+"-"+width);
+        await page.locator('.family-quick [data-section="food-recipes"]').click();
+        await page.locator("#food-recipes").waitFor({state:"visible"});
+        await page.locator('#nav [data-page="home"]').click();
+        await page.locator('.family-quick [data-action="orbit-favorites"]').click();
+        await page.locator("#batchForm").waitFor();
+        assert.equal(await page.locator('#batchForm [data-action="favfilter"]').getAttribute("aria-pressed"),"true");
+        await click(page,"close");await stable(page);
+        await page.locator('.family-quick [data-action="scan-direct"]').click();
+        await page.locator("#scanForm").waitFor();
+        assert.equal(await page.locator("#scanVideo").isVisible(),false);
+        await click(page,"close");await stable(page);
+        assert.deepEqual(errors,[]);
+      }finally{await context.close();}
+    }
+  });
+
   await t.test("Nutrition Intelligence: weekly plan controls and confirmed food habits", async () => {
     const context = await browser.newContext({viewport:{width:320,height:740},locale:"ru-RU",timezoneId:"Europe/Moscow"});
     try {
