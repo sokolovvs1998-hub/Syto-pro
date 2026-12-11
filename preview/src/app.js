@@ -540,12 +540,15 @@ function setTargets(s, t, source = "manual", from = effectiveDate(), recommendat
 let atelierPreviousPage=null;
 function render() {
   const previous=atelierPreviousPage;
+  const view=page==="home"&&adaptiveFocus==="recover"?"recovery":page;
+  const restoreDetails=orbitEnabled()&&document.documentElement.dataset.orbitPage===view
+    ? [...document.querySelectorAll("#main details[data-orbit-remember][open]")].map(el=>el.dataset.orbitRemember):[];
   atelierPreviousPage=page;
   document.documentElement.dataset.theme = S.view?.theme || "system";
   document.documentElement.dataset.dense = String(Boolean(S.view?.dense));
   applyAdaptiveAccent();
   orbitApply();
-  document.documentElement.dataset.orbitPage=page==="home"&&adaptiveFocus==="recover"?"recovery":page;
+  document.documentElement.dataset.orbitPage=view;
   syncSignatureTheme();
   const nav = [
     ["home", "Главная", "home"],
@@ -576,7 +579,10 @@ function render() {
       }[page] || home
     )();
   atelierRestoreSections();
-  if(orbitEnabled())orbitRestoreNight();
+  if(orbitEnabled()){
+    for(const el of document.querySelectorAll("#main details[data-orbit-remember]"))if(restoreDetails.includes(el.dataset.orbitRemember))el.open=true;
+    orbitRestoreNight();
+  }
   if(previous!==null&&previous!==page)atelierMotion($("#main"));
 }
 let sheetTrigger, sheetTriggerKey;
