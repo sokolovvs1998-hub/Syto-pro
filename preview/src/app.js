@@ -380,8 +380,22 @@ const dayFood = (d) => byDate("food", d),
   daySport = (d) => byDate("sport", d),
   daySupp = (d) => byDate("supps", d);
 const totals = (d) => E.sum(dayFood(d), daySupp(d));
+// A committed diary snapshot is immutable; index its target history once.
+let goalIndexSnapshot, goalIndex=[];
+function indexedTargetAt(history,date){
+  if(goalIndexSnapshot!==history){
+    goalIndexSnapshot=history;
+    goalIndex=[...history].sort((a,b)=>a.from.localeCompare(b.from));
+  }
+  let low=0,high=goalIndex.length;
+  while(low<high){
+    const mid=(low+high)>>>1;
+    if(goalIndex[mid].from<=date)low=mid+1;else high=mid;
+  }
+  return low?goalIndex[low-1].targets:null;
+}
 const baseGoalsAt = (d) =>
-  E.targetAt(S.goalHistory, d) ||
+  indexedTargetAt(S.goalHistory,d) ||
   Object.fromEntries(targetKeys.map((k) => [k, 0]));
 const goalsAt = (d) => {
   const b = baseGoalsAt(d),
@@ -1911,7 +1925,8 @@ function period22(n, end) {
       goal: average22(paired.map((x) => x.goal[k])),
     };
   }
-  const ws = S.sport.filter((w) => ds.includes(w.date)),
+  const dateSet=new Set(ds);
+  const ws = S.sport.filter((w) => dateSet.has(w.date)),
     known = ws.filter((w) => w.energy);
   return {
     ds,
