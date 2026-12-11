@@ -59,12 +59,36 @@ function foodSearchResults(query, options = {}) {
   return Search.searchDetailed(catalog, query, { ...context, ...options });
 }
 
-let repeatMealState;
+let repeatMealState,mealReplacementUndo=null;
+function repeatedMealSummary(items){
+  const names=items.slice(0,3).map(x=>x.product.name).join(", ");
+  const energy=E.sum(items).k;
+  return names+(items.length>3?" и ещё "+(items.length-3):"")+" · "+items.length+" поз. · "+fmt(energy)+" ккал";
+}
+function replaceMealCart(items,meal){
+  const form=$("#batchForm");if(!form)return;
+  const before={items:structuredClone(cart),meal:form.elements.meal.value};
+  cart=structuredClone(items.map(storedFoodItem));
+  form.elements.meal.value=meal;
+  mealReplacementUndo={form,before,after:JSON.stringify(cart),meal};
+  renderCart();
+  rememberScanDraft();
+}
+function currentMealUndo(){
+  const u=mealReplacementUndo,form=$("#batchForm");
+  return u&&u.form===form&&u.meal===form.elements.meal.value&&u.after===JSON.stringify(cart)?u:null;
+}
+function undoMealReplacement(){
+  const u=currentMealUndo();if(!u)return;
+  cart=u.before.items;u.form.elements.meal.value=u.before.meal;
+  mealReplacementUndo=null;renderCart();rememberScanDraft();
+}
+
 function recentMealDates() {
   if (repeatMealState?.state === S && repeatMealState.date === cartDay) return repeatMealState.meals;
   const meals = new Map(MEALS.map(meal => [meal, ""]));
   for (const item of S.food) {
-    if (item.date < cartDay && item.date > meals.get(item.meal)) meals.set(item.meal, item.date);
+    if (item.date <= today() && item.date < cartDay && item.date > meals.get(item.meal)) meals.set(item.meal, item.date);
   }
   repeatMealState = {state:S,date:cartDay,meals};
   return meals;
@@ -77,6 +101,7 @@ function recurringMeal(meal) {
   const groups=new Map();
   let latestCombination;
   for(const date of dates22(56,shift(cartDay,-1))){
+    if(date>today())continue;
     const entries=dayFood(date).filter(item=>item.meal===meal);
     const keys=[...new Set(entries.map(({product})=>product.id||C.normalize(product.name)))].sort();
     if(keys.length<2)continue;
@@ -97,15 +122,15 @@ function updateMealShortcut() {
   const date = recentMealDates().get(meal);
   shortcut.hidden = !date;
   if (date) {
-    const count = dayFood(date).filter(item => item.meal === meal).length;
-    shortcut.querySelector("small").textContent = dateLabel(date) + " · позиций: " + count;
+    const items=dayFood(date).filter(item=>item.meal===meal);
+    shortcut.querySelector("small").textContent=dateLabel(date)+" · "+repeatedMealSummary(items);
   }
   const recurring=$("#recurringMealShortcut");
   const combination=date ? recurringMeal(meal) : null;
   recurring.hidden=!combination;
   const repeatPanel=$("#everydayRepeat");
   if(repeatPanel) repeatPanel.hidden=!date&&!combination;
-  if(combination)recurring.querySelector("small").textContent="Повторялось в разные дни: "+combination.days+" · порции от "+dateLabel(combination.date);
+  if(combination)recurring.querySelector("small").textContent="Дней: "+combination.days+" · "+dateLabel(combination.date)+" · "+repeatedMealSummary(dayFood(combination.date).filter(item=>item.meal===meal));
 }
 
 function updateMealVisualReference() {
@@ -312,6 +337,7 @@ let cart = [],
   cartPlan = null;
 function foodPicker(m, f, editing = false, plan = null) {
   returnToMeal = null;
+  mealReplacementUndo=null;
   cartPlan = plan;
   editedMeal = editing ? m : null;
   editedProducts = editing
@@ -348,7 +374,7 @@ function foodPicker(m, f, editing = false, plan = null) {
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><div class="signature-cart-overview atelier-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К порциям ${icon("right")}</button></div><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычное питание</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><div id="cartRows"></div><p class="advice" id="cartTotals"></p></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><div class="signature-cart-overview atelier-cart-overview"><p id="cartOverview" role="status">Продукты пока не выбраны</p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">К порциям ${icon("right")}</button></div><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить поиск</button></div><div class="composer-results" id="foodList"></div><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычное питание</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><button type="button" class="btn plain full" id="mealReplacementUndo" data-action="undo-meal-replacement" hidden>Отменить замену продуктов</button><div id="cartRows"></div><p class="advice" id="cartTotals"></p></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom" max="${today()}"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save"><p class="signature-save-summary muted" id="cartSaveSummary"></p><button class="btn full" type="submit">${plan ? "Сохранить план" : "Сохранить приём пищи"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
   filterFood("");
   renderCart();
@@ -395,6 +421,7 @@ function cartTotals() {
   if (!$("#cartTotals")) return;
   updateMealShortcut();
   updateMealVisualReference();
+  const undo=$("#mealReplacementUndo");if(undo){undo.hidden=!currentMealUndo();if(undo.hidden)mealReplacementUndo=null;}
   const invalid=cart.some(x=>!finite(x.grams,1,5000));
   const t = invalid?null:E.sum(cart);
   const energy=invalid?"Проверьте количество":!cart.length?"Нет продуктов":t.k===null?"Калорийность неполная":num(t.k)+" ккал";
@@ -893,8 +920,7 @@ document.addEventListener("click",event=>{
 
 document.addEventListener("change", (event) => {
   if (event.target.name !== "meal" || event.target.form?.id !== "batchForm") return;
-  updateMealShortcut();
-  updateMealVisualReference();
+  cartTotals();
 });
 
 
@@ -1034,3 +1060,5 @@ document.addEventListener("click",e=>{
   input.setCustomValidity("");
   cartTotals();
 });
+
+document.addEventListener("click",e=>{if(e.target.closest('#batchForm [data-action="undo-meal-replacement"]'))undoMealReplacement();});
