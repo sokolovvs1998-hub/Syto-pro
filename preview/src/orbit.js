@@ -24,14 +24,14 @@ function orbitDate(){return `<div class="orbit-date">${datebar()}</div>`;}
 function orbitHome(){
  if(adaptiveFocus==="recover")return orbitSleepPage();
  const t=recorded(day)?totals(day):null,g=goalsAt(day),v=orbitReading(day),readiness=v.r.readiness;
- const name=String(S.profile?.name||"").trim(),greeting=day===today()?(name?"Привет, "+esc(name):"Добро пожаловать"):"Дневник дня";
+ const name=String(S.profile?.name||"").trim(),greeting=day===today()?(name?((new Date().getHours()<12?"Доброе утро":new Date().getHours()<18?"Добрый день":"Добрый вечер")+", "+esc(name)):"Добро пожаловать"):"Дневник дня";
  const score=Number.isFinite(readiness)?num(readiness)+"/5":"—";
  
  return `<div class="orbit-screen orbit-home"><section class="orbit-hero">${orbitPlanet()}<div class="orbit-greeting"><h1>${greeting}</h1><p>${day===today()?"Твой день начинается здесь":esc(dateLabel(day))}</p></div><button class="orbit-hero-ring" data-orbit-sleep data-action="orbit-sleep" aria-label="Самооценка готовности, ${score}. Открыть восстановление">${orbitCircle("home",orbitRatio(readiness,5))}<span class="orbit-ring-center"><strong>${score}</strong><small>Готовность · самооценка</small></span></button></section>
  <div class="orbit-triad">${showWidget("recovery")?`<button data-orbit-sleep data-action="orbit-sleep"><i>☾</i><small>Сон</small><b>${orbitSleepText(v.sleep)}</b></button>`:""}<button data-action="nav" data-page="food"><i>♨</i><small>Калории</small><b>${orbitVal(t?.k)}</b></button>${showWidget("sport")?`<button data-action="nav" data-page="sport" data-section="sport-history"><i>${icon("sport")}</i><small>Шаги</small><b>${orbitVal(v.steps)}</b></button>`:""}</div>
  <button class="orbit-recovery-link" data-orbit-sleep data-action="orbit-sleep"><span class="orbit-orb-icon">✧</span><span><b>Восстановление</b><small>${Number.isFinite(v.r.feeling)?"Самочувствие: "+v.r.feeling+" из 5":"Сон, пульс и самочувствие"}</small></span>${icon("right")}</button>
  <div class="orbit-quick"><button class="btn" data-action="addfood">${icon("plus")} Записать еду</button><button class="btn secondary" data-action="athlete-start">${icon("sport")} Тренировка</button></div>
- ${orbitDate()}${adaptiveWeek()}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
+ ${adaptiveWeek()}${showWidget("coach")?orbitCoachPanel():""}<details class="orbit-extra"><summary>Показатели и планирование</summary>${adaptiveMetrics(day)}${dayWorkspace(day)}</details></div>`;
 }
 const orbitStageLabels={deep:"Глубокий",light:"Основной",rem:"REM (быстрый)",awake:"Бодрствование",asleep:"Без уточнения",unknown:"Неизвестная стадия"};
 let orbitNightSelection=null,orbitSleepWeekEnd=null;
@@ -141,7 +141,7 @@ document.addEventListener("change",e=>{if(e.target.id==="orbitEffects"){orbitEff
 /* Orbit program, analytics and body presentation. All readings preserve their actual provenance. */
 function orbitAnatomyArt(){
  const gender=S.person?.sex==="f"?"female":"male",image=window.SytoAtelierAnatomy?.[gender]?.images?.[orbitTheme==="light"?"front-light":"front-dark"];
- return image?`<img class="orbit-body-art" src="${esc(image)}" alt="Справочная анатомическая модель" decoding="async">`:"";
+ return image?`<svg class="orbit-body-art" viewBox="0 0 361.16 541.87" role="img" aria-label="Справочная анатомическая модель"><image width="361.16" height="541.87" href="${esc(image)}"/></svg>`:"";
 }
 function orbitTrainingHero(){
  const a=Athlete.state(S),draft=readLive(),finished=new Set(S.sport.map(w=>w.athlete?.slot).filter(Boolean));
@@ -149,7 +149,7 @@ function orbitTrainingHero(){
  const name=draft?.name||template?.name||"Твоя тренировка",progress=draft?Athlete.progress(draft):null;
  const action=draft||!pending?"athlete-start":"athlete-slot-start",future=!draft&&day>today();
  const exerciseCount=draft?.exercises?.length??template?.rows?.length??null;
- return `<section class="orbit-training-hero">${orbitAnatomyArt()}<div class="orbit-training-copy"><small class="orbit-training-tag">${draft?"В процессе":template?"По плану":"Свободная тренировка"}</small><h2>${esc(name)}</h2><p>${progress?progress.done+" из "+progress.total+" подходов":template?esc(pending.time||"Запланированное занятие"):"Выберите упражнения и нагрузку"}${Number.isInteger(exerciseCount)?" · "+exerciseCount+" упр.":""}</p></div><button class="btn full" data-action="${action}" ${action==="athlete-slot-start"?'data-id="'+esc(pending.id)+'"':""} ${future?"disabled":""}>${draft?"Продолжить":"▶ Начать"}</button></section>`;
+ return `<section class="orbit-training-hero"><img class="orbit-training-cover" src="assets/orbit/training-cover.svg" alt="" aria-hidden="true"><div class="orbit-training-copy"><small class="orbit-training-tag">${draft?"В процессе":template?"По плану":"Свободная тренировка"}</small><h2>${esc(name)}</h2><p>${progress?progress.done+" из "+progress.total+" подходов":template?esc(pending.time||"Запланированное занятие"):"Выберите упражнения и нагрузку"}${Number.isInteger(exerciseCount)?" · "+exerciseCount+" упр.":""}</p></div><button class="btn full" data-action="${action}" ${action==="athlete-slot-start"?'data-id="'+esc(pending.id)+'"':""} ${future?"disabled":""}>${draft?"Продолжить":"▶ Начать"}</button></section>`;
 }
 function orbitAnalyticsOverview(p){
  const sleeps=p.ds.map(d=>orbitReading(d).sleep),known=sleeps.filter(Number.isFinite),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:null;
