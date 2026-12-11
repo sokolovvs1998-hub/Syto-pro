@@ -32,6 +32,8 @@
     return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
   }
 
+  // Explicit label percentages are not interchangeable: 2,5% != 5% != 15%.
+  const percentages=value=>[...String(value??"").matchAll(/(?:^|[^\d.,])(\d{1,3}(?:[.,]\d{1,3})?)\s*%/g)].map(m=>Number(m[1].replace(",",".")));
   function index(products, category) {
     const byId = new Map();
     const rows = [];
@@ -42,9 +44,10 @@
       rows.push({
         product,
         name,
-        extra: C.normalize(product.syn),
+        percentages:percentages(product.name),
+        extra: C.normalize([product.syn,product.brand].filter(Boolean).join(" ")),
         tokens: name.split(" "),
-        fuzzyTokens: [...new Set((name + " " + C.normalize(product.syn)).split(" "))],
+        fuzzyTokens: [...new Set((name + " " + C.normalize([product.syn,product.brand].filter(Boolean).join(" "))).split(" "))],
         category: category(product),
       });
     }
@@ -94,7 +97,9 @@
     const codeMatch=/^(?:sr28 )?(\d{5})$/.exec(q);
     const fnddsMatch=/^(?:fndds )?(\d{8})$/.exec(q);
     const barcode=/^\d{8,14}$/.test(q)?root.SytoScan?.canonical(q):null;
-    const tokens = q ? q.split(" ") : [];
+    const explicitPercentages=percentages(input);
+    const textQuery=explicitPercentages.length?C.normalize(String(input).replace(/\d{1,3}(?:[.,]\d{1,3})?\s*%/g," ")).slice(0,120):q;
+    const tokens = textQuery ? textQuery.split(" ") : [];
     const expanded = tokens.map(variants);
     const favorite = options.favorite || new Set();
     const recent = options.recent || new Map();
@@ -109,6 +114,7 @@
           options.category !== category)
       )
         continue;
+      if(explicitPercentages.length&&!explicitPercentages.every(v=>row.percentages.includes(v)))continue;
       const fav = favorite.has(product.id);
       const last = recent.get(product.id) ?? recent.get(name) ?? 0;
       const used = frequency.get(product.id) ?? frequency.get(name) ?? 0;
@@ -121,6 +127,7 @@
       let score = 0,
         matched = true,
         typoUsed = false;
+      if(barcode&&!root.SytoScan.equivalent(product.barcode,barcode))continue;
       if((barcode&&root.SytoScan.equivalent(product.barcode,barcode))||(codeMatch&&product.sourceId===codeMatch[1]&&product.id==="sr28-"+codeMatch[1])||(fnddsMatch&&product.sourceId===fnddsMatch[1]&&product.id==="fndds-"+fnddsMatch[1]))score+=300;
       else for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i],
@@ -159,6 +166,9 @@
         (last ? 3 : 0);
       // Favor known regional sales markets for similarly matching text, never override exact GTIN.
       if(q&&!barcode&&product.source==="Open Food Facts · ODbL"&&Array.isArray(product.market)&&product.market.length)score+=product.market.includes("en:russia")?16:12;
+      // Text search prioritizes local labels and general ingredients over US retail labels.
+      // Exact barcodes and explicit brand/name queries remain searchable.
+      if(q&&!barcode&&product.source==="USDA Branded · этикетка"&&options.regionalPriority)score-=24;
       if (!q || options.mode === "recent") score += Math.min(30, last / 2);
       if (options.mode === "frequent") score += Math.min(500, used) * 2;
       hits.push({ row, score });
