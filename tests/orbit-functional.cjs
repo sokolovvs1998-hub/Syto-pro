@@ -109,7 +109,8 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
 });
 
 test("Orbit offline: cached cold start, regional barcode and durable diary", {timeout:180000,skip:process.env.SYTO_BROWSER==="webkit"?"Offline transport emulation is verified in Chromium only":false},async t=>{
- const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
+ let disconnected=false,networkAttempts=0;
+ const server=http.createServer(async(req,res)=>{if(disconnected){networkAttempts++;req.socket.destroy();return;}try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
  const browser=await chromium.launch();t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow"});t.after(()=>context.close());
@@ -121,10 +122,15 @@ test("Orbit offline: cached cold start, regional barcode and durable diary", {ti
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:120000});
  const cached=await page.evaluate(async()=>{const keys=await caches.keys();const key=keys.find(k=>k.startsWith("syto-pro-v03-"));if(!key)return false;const cache=await caches.open(key);return !!(await cache.match("./assets/orbit/planet.svg"))&&!!(await cache.match("./catalog/sr28.bin"));});
  assert.equal(cached,true);
- await context.setOffline(true);
  await page.close();page=await context.newPage();observe(page);
+ disconnected=true;
+ server.closeAllConnections?.();
+ await context.setOffline(true);
  await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:30000});
- assert.equal(await page.evaluate(()=>navigator.onLine),false);
+ // navigator.onLine is advisory: test actual transport, not the browser flag.
+ const reachable=await page.evaluate(async()=>{try{await fetch("./offline-probe-"+Date.now(),{cache:"no-store"});return true;}catch{return false;}});
+ assert.equal(reachable,false,"uncached network request must fail");
+ t.diagnostic("Server refused "+networkAttempts+" requests; navigator.onLine="+await page.evaluate(()=>navigator.onLine));
  await page.locator('#nav [data-page="food"]').click();
  await page.locator('[data-action="scan-direct"]').click();
  await page.locator('#scanForm [name=code]').fill(barcode);
