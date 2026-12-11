@@ -325,6 +325,7 @@ function foodPicker(m, f, editing = false, plan = null) {
   );
   filterFood("");
   renderCart();
+  loadArchiveForForm($("#batchForm"),false);
 }
 let foodMode = "all",
   foodCategory23 = "all";
@@ -404,6 +405,7 @@ function recipeForm(r, copying = false) {
   );
   recipeSearch("");
   drawRecipe();
+  loadArchiveForForm($("#recipeForm"),false);
 }
 function recipeSearch(q) {
   const root = $("#recipeResults");
@@ -798,31 +800,44 @@ document.addEventListener("click",async event=>{
 });
 
 const archiveAttempts=new WeakSet();
+function primaryCatalogReady(){
+  return SytoArchive.current().length>0&&SytoFoodPacks.ready()&&SytoBrands.ready();
+}
 function updateArchiveButton(){
   const button=document.querySelector('#batchForm [data-action="load-archive"],#recipeForm [data-action="load-archive"]');
-  if(button&&SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady()){
-    button.disabled=true;
-    button.textContent="Расширенный каталог подключён";
-    button.title="Доступно "+num(SytoArchive.current().length+SytoFoodPacks.current().length+SytoBrands.current().length+SytoBrands.usda().length)+" дополнительных позиций · USDA и Open Food Facts (ODbL). Проверяйте брендовые данные по упаковке.";
+  if(!button)return;
+  if(primaryCatalogReady()&&SytoBrands.usdaReady()){
+    button.disabled=true;button.hidden=true;
+    button.title="Основные локальные справочники подключены";
   }
 }
+function refreshCatalogForm(form){
+  if(!form.isConnected)return;
+  if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
+  if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
+}
 async function loadArchiveForForm(form,manual){
-  if(!form||(SytoArchive.current().length&&SytoFoodPacks.ready()&&SytoBrands.ready()&&SytoBrands.usdaReady())||(!manual&&archiveAttempts.has(form)))return;
+  if(!form||(primaryCatalogReady()&&SytoBrands.usdaReady())||(!manual&&archiveAttempts.has(form)))return;
   const button=form.querySelector('[data-action="load-archive"]');
   if(!button||button.disabled)return;
   archiveAttempts.add(form);
-  button.disabled=true;button.textContent="Загружаем локальный каталог…";
+  button.hidden=false;button.disabled=true;button.textContent="Загружаем локальный каталог…";
   try{
-    const results = await Promise.allSettled([SytoArchive.load(),SytoFoodPacks.load(),SytoBrands.load(),SytoBrands.loadUsda()]);
+    // Regional retail and general food references become searchable independently
+    // of the much larger imported retail collection.
+    const publish=promise=>Promise.resolve(promise).then(value=>{refreshCatalogForm(form);return value;});
+    const primary=await Promise.allSettled([publish(SytoBrands.load()),publish(SytoArchive.load()),publish(SytoFoodPacks.load())]);
     if(!form.isConnected)return;
+    button.textContent="Подключаем остальные справочники…";
+    const international=await Promise.allSettled([SytoBrands.loadUsda()]);
+    if(!form.isConnected)return;
+    refreshCatalogForm(form);
+    if([...primary,...international].some(r=>r.status==="rejected"))throw Error("incomplete catalog");
     updateArchiveButton();
-    if(form.id==="batchForm")filterFood(form.querySelector("#foodSearch").value);
-    if(form.id==="recipeForm")recipeSearch(form.querySelector("#recipeSearch").value);
-    if(results.some(r=>r.status==="rejected"))throw Error("incomplete catalog");
   }catch{
     if(!form.isConnected)return;
-    button.disabled=false;button.textContent="Расширенная библиотека продуктов";
-    if(manual)notify("Каталог не загрузился. Повторите после первого запуска с интернетом.");
+    button.hidden=false;button.disabled=false;button.textContent="Повторить загрузку каталога";
+    if(manual)notify("Часть каталога недоступна. Повторите после первого запуска с интернетом.");
   }
 }
 document.addEventListener("click",event=>{
