@@ -824,6 +824,7 @@ document.addEventListener("click", async (ev) => {
     case "nav":
       page = b.dataset.page;
       if(page==="home"&&orbitEnabled())adaptiveFocus="fuel";
+      if(page==="food"&&["food-journal","food-recipes","food-nutrients"].includes(b.dataset.section))atelierSelected.food=b.dataset.section;
       if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
       if(page==="settings"){orbitSettingsOpen=b.dataset.section==="settings-health";if(orbitSettingsOpen)atelierSelected.settings="settings-health";}
       if(page==="sport"&&b.dataset.section==="sport-history")atelierSelected.sport="sport-history";
@@ -853,6 +854,10 @@ document.addEventListener("click", async (ev) => {
       break;
     case "close":
       closeSheet();
+      break;
+    case "orbit-favorites":
+      foodPicker();
+      document.querySelector('#batchForm [data-action="favfilter"]')?.click();
       break;
     case "addfood":
       foodPicker(b.dataset.meal);
