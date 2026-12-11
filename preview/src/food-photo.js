@@ -34,7 +34,9 @@ function mealPhotoButton(date, meal) {
   return `<button class="btn plain" type="button" data-action="food-photo" data-date="${date}" data-meal="${meal}">${photo ? "Фото" : "Фото блюда"}</button>`;
 }
 let pendingFoodImage = null;
+let foodPhotoRequest = 0;
 function openFoodPhoto(date, meal, inCart = false) {
+  foodPhotoRequest++;
   pendingFoodImage = null;
   if (inCart) saveMealDraft();
   const previous = S.foodPhotos?.find(
@@ -61,6 +63,7 @@ document.addEventListener("change", async (event) => {
     form = field.form;
   if (form?.id !== "foodPhotoForm" || field.type !== "file" || !field.files[0])
     return;
+  const request = ++foodPhotoRequest;
   pendingFoodImage = null;
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
@@ -68,7 +71,7 @@ document.addEventListener("change", async (event) => {
   try {
     const canvas = await SytoImages.canvasFrom(field.files[0], { max: 1000 });
     const image = canvas.toDataURL("image/jpeg", 0.65);
-    if (!form.isConnected) return;
+    if (!form.isConnected || request !== foodPhotoRequest) return;
     if (image.length > 450000) throw new Error("size");
     pendingFoodImage = image;
     const preview = form.querySelector("img");
@@ -76,7 +79,7 @@ document.addEventListener("change", async (event) => {
     preview.src = image;
     submit.disabled = false;
   } catch {
-    if (form.isConnected)
+    if (form.isConnected && request === foodPhotoRequest)
       status.textContent =
         "Не удалось открыть фото. Выберите другое изображение.";
   }
@@ -96,6 +99,7 @@ document.addEventListener("submit", async (event) => {
       state.foodPhotos.push({ date, meal, image });
     })
   ) {
+    foodPhotoRequest++;
     pendingFoodImage = null;
     render();
     notify("Фото сохранено на устройстве");
@@ -117,6 +121,8 @@ document.addEventListener("click", async (event) => {
     else foodPicker(button.form.dataset.meal);
   }
   if (action === "delete-food-photo") {
+    foodPhotoRequest++;
+    pendingFoodImage = null;
     const { date, meal } = button.form.dataset;
     if (
       await change((state) => {
