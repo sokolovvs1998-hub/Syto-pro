@@ -358,7 +358,7 @@
 .family-energy-card,.family-food-summary{position:relative;isolation:isolate;overflow:hidden;min-width:0;border:1px solid var(--orbit-border);border-radius:18px;background:var(--card);padding:12px;display:grid;gap:10px}
 .family-energy-card>.home-backdrop{border-radius:inherit;z-index:-1}
 .family-energy-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
-:root[data-orbit]:not([data-orbit="off"]) .family-energy-heading h1{font-size:17px;letter-spacing:-.025em;margin:0}
+:root[data-orbit]:not([data-orbit="off"]) .family-energy-heading h2{font-size:17px;letter-spacing:-.025em;margin:0}
 .family-energy-heading .iconbtn{flex:none}
 .family-energy-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px}
 .orbit-home .family-energy-layout .orbit-hero-ring{width:100%;max-width:190px;margin:0 auto}
@@ -410,3 +410,5 @@
 :root[data-orbit]:not([data-orbit="off"]) #food-recipes #recipeLibrarySearch{min-height:44px}
 :root[data-orbit="orbit"][data-orbit-accent="green"] .orbit-orb-icon{background:#2ddb9122;color:var(--accent)}
 :root[data-orbit="orbit"][data-orbit-accent="green"] .atelier-chart-card{background:var(--card);border-color:var(--line)}
+
+:root[data-orbit]:not([data-orbit="off"]) .orbit-day-heading h1{font-size:18px;margin:0;min-width:0;line-height:1.2}
