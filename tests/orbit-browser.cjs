@@ -19,13 +19,14 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await check("home");
    assert.equal(await page.evaluate(async()=>{const img=new Image();img.src="./assets/orbit/planet.svg";try{await img.decode();return img.naturalWidth>0;}catch{return false;}}),true,"local planet artwork must decode");
    await page.locator(".orbit-hero-ring").click();try{await page.locator(".orbit-sleep").waitFor({timeout:8000});}catch(e){console.error("Recovery diagnostics",JSON.stringify(await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,focus:adaptiveFocus,page,main:document.querySelector("#main")?.innerText.slice(0,400)}))),errors);await check("recovery-failure");throw e;}await check("sleep");
-   await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor({timeout:8000});await check("recovery");
+   await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor({timeout:8000});await check("recovery");assert.equal(await page.locator("[data-orbit-sleep-tab=recovery]").evaluate(el=>getComputedStyle(el).whiteSpace),"nowrap");
    await page.locator("[data-orbit-sleep-tab=hrv]").click();await page.locator("[data-orbit-sleep-tab=hrv][aria-pressed=true]").waitFor({timeout:8000});await check("hrv");
    await page.locator("[data-orbit-back]").click();await page.locator(".orbit-home").waitFor();
    for(const [key,selector] of [["food",".orbit-food-summary"],["sport",".orbit-training-hero"],["progress",".orbit-analytics-overview"],["settings",".orbit-settings-index"]]){
     await page.locator('#nav [data-page="'+key+'"]').click();await page.locator(selector).waitFor({timeout:10000});await check(key);
     if(key==="food")assert.equal(await page.locator(".orbit-macro-dial").count(),3);
-    if(key==="progress"){await page.locator("[data-action=orbit-analytics-day]").last().click();await page.locator(".orbit-sleep").waitFor({timeout:8000});await page.locator('#nav [data-page="progress"]').click();await page.locator(selector).waitFor();}
+    if(key==="sport"){assert.equal(await page.locator(".orbit-training-cover").evaluate(async img=>{await img.decode();const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let opaque=0;for(let i=3;i<data.length;i+=4)if(data[i]>128)opaque++;return opaque>canvas.width*canvas.height*.12;}),true,"approved cover artwork must be visible");assert.equal(await page.locator(".atelier-program-card").count(),1);}
+    if(key==="progress"){await page.locator("[data-action=orbit-analytics-day]").last().click();await page.locator(".orbit-sleep").waitFor({timeout:8000});await page.locator('#nav [data-page="progress"]').click();await page.locator(selector).waitFor();await page.locator('[data-signature-target="progress-body"]').click();await page.locator(".orbit-body-overview").waitFor();await check("body");await page.locator('[data-signature-target="progress-comparison"]').click();await page.locator(selector).waitFor();}
    }
    await page.locator('[data-signature-target="settings-view"]').click();
    await page.locator(".orbit-appearance").waitFor();await check("appearance");
