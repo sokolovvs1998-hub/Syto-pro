@@ -455,6 +455,24 @@ function foodPicker(m, f, editing = false, plan = null) {
 }
 let foodMode = "all",
   foodCategory23 = "all";
+function normalizeMealSearchContext(raw,categories=catLabels23){
+  const query=typeof raw?.query==="string"?raw.query.slice(0,500):"";
+  const mode=["all","fav","recent","frequent"].includes(raw?.mode)?raw.mode:"all";
+  const category=typeof raw?.category==="string"&&Object.hasOwn(categories,raw.category)?raw.category:"all";
+  return {query,mode,category};
+}
+function mealSearchContext(){
+  return normalizeMealSearchContext({query:$("#foodSearch")?.value,mode:foodMode,category:foodCategory23});
+}
+function restoreMealSearchContext(raw){
+  const input=$("#foodSearch"),category=$("#foodCategory23");
+  if(!input||!category)return;
+  const state=normalizeMealSearchContext(raw);
+  foodMode=state.mode;foodCategory23=state.category;
+  input.value=state.query;category.value=state.category;
+  filterFood(state.query);
+}
+
 function cartSelectionText(rows,id){
   const amounts=new Map();
   let invalid=false,found=false;
