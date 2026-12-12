@@ -424,3 +424,14 @@
 :root[data-orbit]:not([data-orbit="off"]) .family-quick button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 :root[data-orbit]:not([data-orbit="off"]) .family-quick button:active{background:var(--soft)}
 @media(max-width:355px){.orbit-body-overview .orbit-body-readings{gap:5px}.orbit-body-overview .orbit-body-readings>div{padding:8px 5px}}
+
+/* Family Beta Experience — visible draft state and quick, explicit portions. */
+#batchForm .family-cart-selection{color:var(--accent);font-weight:650;overflow-wrap:anywhere}
+#batchForm .family-cart-selection[hidden],#batchForm .family-cart-save[hidden]{display:none!important}
+#batchForm .atelier-cart-overview{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}
+#batchForm #cartOverview{min-width:0;overflow-wrap:anywhere}
+#batchForm .family-cart-save{grid-column:1/-1;min-height:44px;justify-content:center}
+#batchForm .family-cart-presets{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#batchForm .family-cart-presets .btn{min-height:44px;padding:4px 2px;font-size:12px;white-space:nowrap;margin:0}
+#batchForm .family-cart-presets .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:355px){#batchForm .family-cart-presets{gap:3px}#batchForm .family-cart-presets .btn{font-size:11px}}
