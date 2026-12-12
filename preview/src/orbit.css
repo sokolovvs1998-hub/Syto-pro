@@ -517,3 +517,16 @@
 .family-chart-summary strong{font-size:clamp(13px,3.8vw,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #chartKind{max-width:min(100%,210px)}
 @media(max-width:355px){.family-chart-summary{gap:4px}.family-chart-summary>div{padding:7px 5px}.family-chart-summary small,.family-chart-summary span{font-size:10px}}
+
+/* Paired composition and goal comparison keep actual observations distinct. */
+.family-body-actions,.family-composition-labels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.family-body-actions .btn{margin:0;min-height:44px;white-space:normal}
+.family-body-pair{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0}
+.family-body-pair h3,.family-body-pair p{margin:0;overflow-wrap:anywhere}
+.family-body-pair small{font-size:12px;color:var(--muted)}
+.family-composition-labels>div{display:grid;gap:4px;min-width:0}
+.family-composition-labels b{font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.family-composition-track{display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--soft)}
+.family-composition-track i:first-child{background:#c9935b}
+.family-composition-track i:last-child{background:var(--accent)}
+.family-goal-gap{font-size:13px;font-weight:600}

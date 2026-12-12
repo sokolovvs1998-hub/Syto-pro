@@ -43,10 +43,13 @@
       const date=offset(start,i),window=summarize(offset(date,-6),date,"weight");
       return {date,weight:map.get(date)?.values.weight??null,median:window.median,count:window.count};
     });
+    const paired=list.filter(r=>r.date>=start&&r.date<=end&&Number.isFinite(r.values.fatMass)&&Number.isFinite(r.values.leanMass)).at(-1);
+    const pairedComposition=paired?{date:paired.date,weight:paired.values.weight,fat:paired.values.fat,fatMass:paired.values.fatMass,leanMass:paired.values.leanMass}:null;
     const latest=timeline.at(-1),targetWeight=n(target,25,400)?target:null;
     const baseline=summarize(offset(end,-13),offset(end,-7),"weight");
     const goalGap=targetWeight!==null&&latest.median!==null?latest.median-targetWeight:null;
-    return {start,end,days,priorStart,priorEnd,metrics,timeline,weekly:{current:{count:latest.count,median:latest.median},previous:baseline,delta:latest.median!==null&&baseline.median!==null?latest.median-baseline.median:null},target:{weight:targetWeight,gap:goalGap}};
+    const lastWeight=metrics.weight.current.last;
+    return {start,end,days,priorStart,priorEnd,metrics,timeline,pairedComposition,weekly:{current:{count:latest.count,median:latest.median},previous:baseline,delta:latest.median!==null&&baseline.median!==null?latest.median-baseline.median:null},target:{weight:targetWeight,gap:goalGap,lastGap:targetWeight!==null&&lastWeight?lastWeight.value-targetWeight:null,lastWeight}};
   }
   function training(sessions){
     const muscles=new Map(),exercises=new Map(),disciplines=new Map();

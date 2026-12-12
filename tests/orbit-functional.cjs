@@ -159,6 +159,17 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.match(await p.locator("#chartSelectedValue").innerText(),/7[,.]5/);
    await p.locator("#chartKind").selectOption("weight");
  });
+ await scenario("body composition: paired measurements and distinct goal gap",async()=>{
+   assert.equal(await p.evaluate(()=>change(s=>{
+     s.measurements=[...(s.measurements||[]).filter(x=>x.date!==today()),{date:today(),waist:95,hips:null,chest:null,arm:null,bodyFat:20}];
+   })),true);
+   await p.evaluate(()=>render());
+   await p.locator('[data-signature-target="progress-body"]').click();
+   assert.equal(await p.locator(".family-composition-track").count(),1);
+   assert.match(await p.locator(".family-composition-labels").first().innerText(),/16[,.]7 кг/);
+   assert.match(await p.locator(".family-composition-labels").first().innerText(),/66[,.]7 кг/);
+   assert.equal(await p.locator('.orbit-body-overview [data-action="measure-add22"]').count(),1);
+ });
  await scenario("active training: valid set, real countdown, saved draft and resume",async()=>{
    await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();await action("athlete-add");
    await p.locator("#athlete-search").fill("жим лёжа");await p.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
