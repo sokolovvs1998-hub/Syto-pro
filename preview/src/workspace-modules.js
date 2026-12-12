@@ -38,6 +38,11 @@ function familyModulePageAllowed(screen,enabled=familyEnabledModules){
  const has=k=>enabled.includes(k);
  return ["home","settings"].includes(screen)||(screen==="progress"&&enabled.some(k=>k!=="kitchen"))||(screen==="food"&&(has("nutrition")||has("kitchen")))||(screen==="planner"&&has("kitchen"))||(screen==="sport"&&has("athlete"));
 }
+function familyDefaultProgress(enabled=familyEnabledModules){
+ const relevant=enabled.filter(id=>id!=="kitchen");
+ const routes={nutrition:"progress-nutrition",athlete:"progress-sport",recovery:"progress-recovery",body:"progress-body"};
+ return relevant.length===1?routes[relevant[0]]||"progress-comparison":"progress-comparison";
+}
 const familyModuleSections={
  "food-journal":"nutrition","food-nutrients":"nutrition","food-recipes":"kitchen",
  "progress-nutrition":"nutrition","progress-body":"body","progress-measurements":"body","progress-sport":"athlete","progress-recovery":"recovery"
@@ -120,5 +125,6 @@ document.addEventListener("submit",event=>{
  if(!selected.length){notify("Оставьте хотя бы один модуль.");return;}
  try{localStorage.setItem(familyModuleKey,JSON.stringify(selected));}catch{notify("Не удалось сохранить настройки модулей.");return;}
  familyEnabledModules=selected;adaptiveFocus="fuel";
+ atelierSelected.progress=familyDefaultProgress(selected);
  render();notify("Рабочее пространство обновлено. История сохранена.");
 });
