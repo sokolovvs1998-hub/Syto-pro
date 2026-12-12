@@ -346,8 +346,9 @@ async function change(fn) {
   const next = structuredClone(S);
   fn(next);
   if (next.completedDays?.length) {
-    const before = nutritionByDate(S),
-      after = nutritionByDate(next);
+    const confirmedDates=new Set(next.completedDays.map(row=>row.date));
+    const before = nutritionByDate(S,confirmedDates),
+      after = nutritionByDate(next,confirmedDates);
     next.completedDays = next.completedDays.filter(
       ({ date }) =>
         JSON.stringify(before.get(date)) === JSON.stringify(after.get(date)),
@@ -359,9 +360,10 @@ async function change(fn) {
   }
   return replaceData(next, false);
 }
-function nutritionByDate(state) {
+function nutritionByDate(state,dates=null) {
   const values = new Map();
   for (const entries of [state.food,state.supps]) for(const entry of entries) {
+    if(dates&&!dates.has(entry.date))continue;
     if (!values.has(entry.date)) values.set(entry.date, []);
     values.get(entry.date).push(entry);
   }
