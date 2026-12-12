@@ -88,6 +88,26 @@
     return {rows:copy,light:true,week};
   }
   function repRange(row){return row.unit==="reps"&&validRepRange(row.repRange)?{...row.repRange}:{min:8,max:12};}
+  function setRepRange(row,min,max){
+    const range={min,max};
+    if(row?.unit!=="reps"||!validRepRange(range))return false;
+    row.repRange=range;return true;
+  }
+  // A new attempt may inherit planned repetitions and load, never observed effort.
+  function freshSet(set){return {...blankSet(),...set,rir:null,rpe:null,done:false};}
+  function progressionEvidence(sessions,{asOf,mode="implement",unit="reps",min=8,max=12}={}){
+    const days=new Map();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf||"")||!Number.isFinite(Date.parse(asOf))||!Object.hasOwn(loadModes,mode)||!["reps","seconds"].includes(unit)||!validRepRange({min,max}))return [];
+    for(const row of sessions){
+      if(typeof row.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||!Number.isFinite(Date.parse(row.date))||row.date>asOf||!Array.isArray(row.sets))continue;
+      const sets=row.sets.filter(s=>s?.done===true&&s.kind==="work"&&validSet(s));
+      if(sets.length){if(!days.has(row.date))days.set(row.date,[]);days.get(row.date).push(...sets);}
+    }
+    return [...days.keys()].sort().reverse().slice(0,2).map(date=>{
+      const sets=days.get(date),loads=sets.map(s=>s.load),effort=sets.filter(s=>s.rir!=null||s.rpe!=null);
+      return {date,count:sets.length,total:sets.reduce((n,s)=>n+s.reps,0),loadMin:mode==="body"?null:Math.min(...loads),loadMax:mode==="body"?null:Math.max(...loads),effort:effort.length,hard:effort.filter(s=>(s.rir!=null&&s.rir<=1)||(s.rpe!=null&&s.rpe>=9)).length,atTarget:unit==="reps"?sets.filter(s=>s.reps>=max).length:null};
+    });
+  }
   function validRow(e, draft = false) {
     return (
       e &&
@@ -376,7 +396,7 @@
       unit: e.unit || "reps",
       mode: e.mode || "implement",
       group: e.group || "",
-      sets: e.sets.map((s) => ({ ...blankSet(), ...s, done: false })),
+      sets: e.sets.map(freshSet),
     };
   }
   function makeDraft(id, date, name, rows, now, slot = null) {
@@ -745,6 +765,9 @@
     recoveryAnalytics,
     validRepRange,
     repRange,
+    setRepRange,
+    freshSet,
+    progressionEvidence,
     validCycle,
     cycleWeek,
     plannedRows,

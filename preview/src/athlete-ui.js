@@ -130,7 +130,7 @@ function refreshLiveClock() {
   const e=p.next?liveWorkout.exercises[p.next.i]:null;
   const s=e?e.sets[p.next.j]:null;
   const target=s&&s.reps!=null&&(e.mode==="body"||s.load!=null)? " · "+num(s.reps,1)+(e.unit==="seconds"?" с":" повт.")+(e.mode==="body"?" · вес тела":" · "+num(s.load,1)+" кг"):"";
-  for(const b of document.querySelectorAll("#athlete-rows .family-set-repeat"))b.disabled=liveWorkout.paused!==null;
+  for(const b of document.querySelectorAll("#athlete-rows .family-set-repeat,#athlete-rows [data-action='athlete-range-save']"))b.disabled=liveWorkout.paused!==null;
   const caption = p.next ? "Подход " + (p.next.j + 1) + " · " + e.name+target
     : p.total ? "Все подходы отмечены" : "Добавьте упражнение";
   if (label.textContent !== caption) label.textContent = caption;
@@ -209,10 +209,12 @@ function drawLive() {
         const prior = last.get(JSON.stringify([e.exerciseId,e.mode,e.unit]));
         const exercise = catalog.get(e.exerciseId);
         const light=e.sets.some(s=>s.kind==="light")&&!e.sets.some(s=>s.kind==="work");
-        const advice=light?{title:"Облегчённая нагрузка",reason:"В этой тренировке не предлагается повышать вес.",...Athlete.repRange(e)}:Athlete.progression(progressionHistory.get(JSON.stringify([e.exerciseId,e.mode,e.unit]))||[],{mode:e.mode,unit:e.unit,asOf:liveWorkout.date,recovery:Athlete.state(S).recovery,...Athlete.repRange(e)});
+        const history=progressionHistory.get(JSON.stringify([e.exerciseId,e.mode,e.unit]))||[];
+        const opts={mode:e.mode,unit:e.unit,asOf:liveWorkout.date,recovery:familyHasModule("recovery")?Athlete.state(S).recovery:[],...Athlete.repRange(e)};
+        const advice=light?{title:"Облегчённая нагрузка",reason:"В этой тренировке не предлагается повышать вес.",...Athlete.repRange(e)}:Athlete.progression(history,opts);
         return `<section class="entry athlete-exercise" data-ex-index="${i}"><div class="row between wrap"><h3>${esc(e.name)}</h3><span class="muted">${e.sets.filter(s=>s.done).length}/${e.sets.length} подх.</span></div>
       <p class="muted">${prior ? "Прошлый раз · " + dateLabel(prior.date) + " · " + prior.sets.slice(0,4).map((s) => s.reps + (e.unit === "seconds" ? " с" : " повт.") + (s.load ? " × " + num(s.load, 1) + " кг" : "")).join(" · ") + (prior.sets.length>4?" · ещё "+(prior.sets.length-4):"") : "Для этого варианта пока нет истории"}</p>
-      <details data-detail="${i}-progression" ${openSets.has(i+"-progression")?"open":""}><summary>Прогрессия · ${esc(advice.title)}</summary><p>${esc(advice.reason)}</p><p class="muted">${e.unit==="reps"?`Ориентир ${advice.min}–${advice.max} повторений для обычных рабочих подходов. `:""}Вес не изменяется автоматически.</p></details>
+      <details data-detail="${i}-progression" ${openSets.has(i+"-progression")?"open":""}><summary>Прогрессия · ${esc(advice.title)}</summary><p>${esc(advice.reason)}</p><p class="muted">${e.unit==="reps"?`Ориентир ${advice.min}–${advice.max} повторений для обычных рабочих подходов. `:""}Вес не изменяется автоматически.</p>${familyProgressionEvidence(Athlete.progressionEvidence(history,opts),e.unit,e.mode)}${e.unit==="reps"?`<div class="family-range-editor"><div class="grid"><label>Цель: от повторений<input type="number" aria-label="Минимум повторений" min="1" max="100" step="1" data-family-range="min" value="${advice.min}"></label><label>До повторений<input type="number" aria-label="Максимум повторений" min="1" max="100" step="1" data-family-range="max" value="${advice.max}"></label></div><button type="button" class="btn secondary full" data-action="athlete-range-save">Применить диапазон</button><small class="muted">Только для текущего упражнения. Вес и выполненные подходы не изменятся.</small></div>`:""}</details>
       <details class="everyday-exercise-options" data-detail="${i}-options" ${openSets.has(i+"-options")?"open":""}><summary>Настройки упражнения</summary><div class="row wrap"><button class="btn plain" data-action="athlete-replace">Заменить</button><button class="iconbtn" data-action="athlete-up" aria-label="Поднять упражнение" ${i === 0 ? "disabled" : ""}>↑</button><button class="iconbtn" data-action="athlete-down" aria-label="Опустить упражнение" ${i === liveWorkout.exercises.length - 1 ? "disabled" : ""}>↓</button><button class="iconbtn" data-action="athlete-remove" aria-label="Удалить упражнение">×</button></div>
       ${(exercise?.techniqueRu||exercise?.technique) ? `<details data-detail="${i}-tech" ${openSets.has(i + "-tech") ? "open" : ""}><summary>Техника</summary><p>${esc(exercise.techniqueRu||exercise.technique)}</p></details>` : ""}
       <div class="grid"><label>Учёт веса<select data-athlete-row="mode">${athleteOptions(Athlete.loadModes, e.mode)}</select></label><label>Группа суперсета<select data-athlete-row="group">${athleteOptions({ "": "Нет", A: "A", B: "B", C: "C", D: "D" }, e.group)}</select></label></div></details>
@@ -539,11 +541,18 @@ document.addEventListener("click", async (ev) => {
     const v=athleteRepeatValues(row,j,prior);if(!v)return;
     patchLive(d=>{const s=d.exercises[i].sets[j];s.reps=v.reps;s.load=v.load;s.rpe=null;s.rir=null;});
   }
+  else if(action==="athlete-range-save"){
+    if(!liveWorkout||liveWorkout.paused!==null)return;
+    const row=liveWorkout.exercises[i],section=b.closest(".family-range-editor");
+    const lo=section?.querySelector('[data-family-range="min"]'),hi=section?.querySelector('[data-family-range="max"]');
+    if(!row||!lo||!hi||!lo.value||!hi.value||!lo.validity.valid||!hi.validity.valid||!Athlete.validRepRange({min:Number(lo.value),max:Number(hi.value)})){notify("Диапазон: от 1 до 100 повторений, минимум не больше максимума.");return;}
+    if(patchLive(d=>Athlete.setRepRange(d.exercises[i],Number(lo.value),Number(hi.value))))notify("Диапазон повторений сохранён.");
+  }
   else if (action === "athlete-set-add")
     patchLive((d) => {
       const sets = d.exercises[i].sets;
       if (sets.length >= 100) return false;
-      sets.push({ ...sets.at(-1), done: false });
+      sets.push(Athlete.freshSet(sets.at(-1)));
     });
   else if (action === "athlete-set-remove"){
     if(!liveWorkout.exercises[i].sets[j].done||confirm("Удалить выполненный подход?"))patchLive((d) => {

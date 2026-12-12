@@ -159,6 +159,10 @@ function templateSearch() {
           .join("") || '<p class="empty">Упражнения не найдены.</p>'
       : "";
 }
+function familyProgressionEvidence(rows,unit,mode){
+ if(!rows.length)return '<p class="muted">Нет подтверждённых обычных рабочих подходов для сравнения.</p>';
+ return '<div class="family-progression-evidence"><h4>Основание подсказки</h4>'+rows.map(r=>'<div class="family-progression-day"><b>'+esc(dateLabel(r.date))+'</b><span>'+r.count+' подх. · '+num(r.total)+(unit==="seconds"?" с":" повт.")+(mode==="body"?" · вес тела":" · "+num(r.loadMin,1)+(r.loadMin===r.loadMax?"":"–"+num(r.loadMax,1))+" кг")+'</span><small>Усилие записано: '+r.effort+'/'+r.count+(r.hard?" · близко к отказу: "+r.hard:"")+(r.atTarget===null?"":" · верхняя граница: "+r.atTarget+"/"+r.count)+'</small></div>').join("")+'</div>';
+}
 function progressionCard(result,unit){
   return `<section class="entry"><h3>Следующая нагрузка</h3><b>${esc(result.title)}</b><p>${esc(result.reason)}</p><p class="muted">${result.lastDate?"Последняя запись: "+dateLabel(result.lastDate)+" · ":""}${result.dates||0} дат с рабочими подходами${unit==="reps"?" · ориентир "+result.min+"–"+result.max+" повт.":""}. Это подсказка, не назначение веса.</p></section>`;
 }
@@ -179,7 +183,7 @@ function openStrengthHistory(exercise, mode = exercise.loadMode) {
   const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit).filter(row=>row.date<=asOf)
     .map(row=>({...row,sets:row.sets.filter(s=>s.done===true&&Athlete.validSet(s))})).filter(row=>row.sets.length);
   const stats = Athlete.stats(rows, mode, exercise.unit),records=Athlete.strengthRecords(rows,mode,exercise.unit,asOf);
-  const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf,recovery:Athlete.state(S).recovery});
+  const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf,recovery:familyHasModule("recovery")?Athlete.state(S).recovery:[]});
   openSheet(
     "История упражнения",
     `<h3>${esc(exercise.name)}</h3><label>Вариант веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
@@ -190,13 +194,14 @@ function openStrengthHistory(exercise, mode = exercise.loadMode) {
     ${stats.volume !== null&&records.sets? `<p>Суммарный объём · ${num(stats.volume, 1)} кг·повт.</p>` : ""}
     ${stats.estimate > 0 ? `<p class="muted">Расчётный максимум на одно повторение · ${num(stats.estimate, 1)} кг. Оценка Эпли по подходам до 10 повторов, не фактический рекорд.</p>` : ""}
     ${progressionCard(advice,exercise.unit)}
+    ${familyProgressionEvidence(Athlete.progressionEvidence(rows,{mode,unit:exercise.unit,asOf}),exercise.unit,mode)}
     <h3>История подходов</h3>
     ${rows.slice(0,40).map(r=>`<div class="entry family-strength-history"><b>${dateLabel(r.date)}</b>${exerciseNutritionText(r.date)}<p class="muted">${r.sets.map(s=>`${s.reps} ${exercise.unit==="seconds"?"с":"повт."}${mode==="body"?" · вес тела":mode==="assist"?" · помощь "+num(s.load,1)+" кг":mode==="added"?" · доп. "+num(s.load,1)+" кг":" · "+num(s.load,1)+" кг"}${s.kind==="warmup"?" (разминка)":""}`).join(" / ")}</p></div>`).join("")}`:'<p class="empty">Нет подтверждённых подходов для этого упражнения и варианта нагрузки.</p>'}
     <button class="btn plain" data-action="athlete-library">К упражнениям</button>`,
   );
 }
 function exerciseNutritionText(date) {
-  if (!completeDay(date)) return "";
+  if (!familyHasModule("nutrition")||!completeDay(date)) return "";
   const coverage = Food.coverage(dayFood(date), daySupp(date));
   if (![coverage.k, coverage.p, coverage.c].every((c) => c.complete)) return "";
   return `<p class="muted">Подтверждённое питание в этот день · ${num(coverage.k.total)} ккал · Б ${num(coverage.p.total)} г · У ${num(coverage.c.total)} г</p>`;
