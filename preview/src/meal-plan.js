@@ -111,7 +111,23 @@
   function recipeMatches(recipes,text){
     const terms=ingredientTerms(text);
     if(!terms.length)return [];
-    const matches=(name,term)=>(" "+C.normalize(name)+" ").includes(" "+term+" ");
+    const aliases=[
+      ["яйцо","яйца","яиц","яйцом"],
+      ["курица","курицы","куриный","куриная","куриное","куриные"],
+      ["помидор","помидоры","томат","томаты"],
+      ["картофель","картошка","картофеля"],
+      ["гречка","гречневая","гречневый"],
+      ["морковь","моркови"],
+      ["огурец","огурцы","огурцов"],
+      ["шампиньон","шампиньоны","шампиньонов"],
+      ["овсянка","овсяные","овсяная","овсянки"]
+    ];
+    const matches=(name,term)=>{
+      const normalized=" "+C.normalize(name)+" ";
+      if(normalized.includes(" "+term+" "))return true;
+      const group=aliases.find(g=>g.includes(term));
+      return !!group&&group.some(word=>normalized.includes(" "+word+" "));
+    };
     return recipes.flatMap(recipe=>{
       const names=[...new Set(recipe.ingredients.filter(Boolean))];
       if(!names.length)return [];
