@@ -69,6 +69,7 @@ function rememberScanDraft() {
             ids: [...editedProducts],
             day: cartDay,
             plan: cartPlan,
+            search: mealSearchContext(),
           }
         : returnToMeal,
     ocr: form.dataset.ocr === "1",
