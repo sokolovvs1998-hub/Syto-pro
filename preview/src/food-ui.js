@@ -59,6 +59,25 @@ function foodSearchResults(query, options = {}) {
   return Search.searchDetailed(catalog, query, { ...context, ...options });
 }
 
+// Both diary/meal planning and recipe composition use this shared regional path.
+async function regionalFoodResults(query, options = {}) {
+  const local = foodSearchResults(query, options);
+  if (!globalThis.SytoRegional) return local;
+  try {
+    const {catalog, ...context} = foodSearchState();
+    const regional = await SytoRegional.search(query, {...context, ...options});
+    const ids = new Set(local.items.map(p => p.id));
+    const extra = regional.items.filter(p => !ids.has(p.id) && !catalog.byId.has(p.id));
+    if (!extra.length) return {...local,regionalLimited:regional.truncated};
+    // Reuse established ranking, unit/percentage rules and custom-food precedence.
+    const candidates = Search.index([...local.items, ...extra], p => category23(p));
+    return {...Search.searchDetailed(candidates, query, {...context, ...options}),regionalLimited:regional.truncated};
+  } catch {
+    return {...local, regionalUnavailable:true};
+  }
+}
+let foodSearchGeneration=0, recipeSearchGeneration=0;
+
 let repeatMealState,mealReplacementUndo=null;
 function repeatedMealSummary(items){
   const names=items.slice(0,3).map(x=>x.product.name).join(", ");
@@ -147,7 +166,7 @@ function updateMealVisualReference() {
 }
 
 function findFood(id) {
-  return foodSearchState().catalog.byId.get(id);
+  return foodSearchState().catalog.byId.get(id) || globalThis.SytoRegional?.cached(id);
 }
 
 function amountLabel(record) {
@@ -387,19 +406,24 @@ function atelierSearchResult(f){
   const brand=String(f.brand||"").trim(),brandLine=brand&&!C.normalize(f.name).includes(C.normalize(brand))?esc(brand)+" · ":"";
   return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${brandLine}${source}</small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
 }
-function filterFood(q) {
-  if (!$("#foodList")) return;
-  const {items: a, approximate} = foodSearchResults(q, {
-    category: foodCategory23,
-    mode: foodMode,
-    limit: 40,
-  });
+async function filterFood(q) {
+  const container=$("#foodList"),generation=++foodSearchGeneration;
+  if (!container) return;
+  const options={category:foodCategory23,mode:foodMode,limit:40};
+  renderFoodSearch(q,foodSearchResults(q,options));
+  const result=await regionalFoodResults(q,options);
+  if(generation!==foodSearchGeneration || container!==$("#foodList"))return;
+  renderFoodSearch(q,result);
+}
+function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
   for(const [action,mode] of Object.entries(modes)){
     const b=$('#batchForm [data-action="'+action+'"]');
     b?.setAttribute("aria-pressed",String(foodMode===mode));
   }
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Показано продуктов: ")+a.length:"Нет совпадений";
+  if(regionalLimited)$("#foodResultCount").textContent+=" · Уточните название или бренд";
+  if(regionalUnavailable)$("#foodResultCount").textContent+=" · Региональное дополнение недоступно";
   $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all";
   updateArchiveButton();
   $("#foodList").innerHTML=a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте название, бренд или штрихкод. Если нужной жирности нет, проверьте этикетку и добавьте продукт вручную.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>';
@@ -461,10 +485,18 @@ function recipeForm(r, copying = false) {
   drawRecipe();
   loadArchiveForForm($("#recipeForm"),false);
 }
-function recipeSearch(q) {
-  const root = $("#recipeResults");
-  if (!root) return;
-  const matches=findFoods(q,{exclude:recipeId,limit:40}).filter(x=>x.source!=="Мой рецепт").slice(0,25);
+async function recipeSearch(q) {
+  const root=$("#recipeResults"),generation=++recipeSearchGeneration;
+  if(!root)return;
+  const options={exclude:recipeId,limit:40};
+  renderRecipeSearch(q,foodSearchResults(q,options));
+  const result=await regionalFoodResults(q,options);
+  if(generation!==recipeSearchGeneration || root!==$("#recipeResults"))return;
+  renderRecipeSearch(q,result);
+}
+function renderRecipeSearch(q,result){
+  const root=$("#recipeResults");
+  const matches=result.items.filter(x=>x.source!=="Мой рецепт").slice(0,25);
   updateArchiveButton();
   root.innerHTML =
     matches

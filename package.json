@@ -7,7 +7,13 @@
     "test:web": "node --test tests/browser.cjs",
     "build": "node scripts/build.cjs",
     "build:android:legacy": "npm run build && cap sync android && cd android && ./gradlew -PsytoWithoutHealth :app:assembleDebug :app:testDebugUnitTest",
-    "build:android": "npm run build && cap sync android && cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest"
+    "build:android": "npm run build && cap sync android && cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest",
+    "regional:build": "python3 scripts/build-regional.py",
+    "regional:verify": "python3 -m syto_catalog.engine verify preview/catalog/regional-v2",
+    "regional:test": "python3 -m unittest discover -s tests -p regional_engine_test.py && node --test tests/regional-engine.test.cjs",
+    "regional:browser": "node --test tests/regional-browser.cjs",
+    "regional:bench": "node scripts/benchmark-regional.cjs",
+    "regional:bench:pipeline": "python3 scripts/benchmark-regional-pipeline.py"
   },
   "devDependencies": {
     "@capacitor/cli": "8.5.3",

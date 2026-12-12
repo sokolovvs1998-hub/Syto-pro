@@ -151,6 +151,7 @@ document.addEventListener("submit", async (event) => {
   try {
     let local = S.custom.find((x) => SytoScan.equivalent(x.barcode, code));
     if(!local){try{await SytoBrands.load();local=SytoBrands.lookup(code);}catch{}}
+    if(!local && globalThis.SytoRegional){try{local=await SytoRegional.lookup(code);}catch{}}
     if (!local) {
       try {
         local = await SytoBrands.lookupUsda(code);

@@ -241,5 +241,5 @@
     rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
     return recent;
   }
-  root.SytoSearch = { index, combine, catalogCache, search, searchDetailed, recentEntries };
+  root.SytoSearch = { variants, index, combine, catalogCache, search, searchDetailed, recentEntries };
 })(globalThis);

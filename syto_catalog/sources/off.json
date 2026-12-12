@@ -1,0 +1,18 @@
+{
+  "source": "Open Food Facts · ODbL",
+  "sourceId": "off",
+  "license": "ODbL-1.0",
+  "permissionEvidence": "https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/",
+  "offlineRedistributionAllowed": true,
+  "publicWebDistributionAllowed": true,
+  "format": "jsonl",
+  "input": "off-regional.jsonl",
+  "sha256": "39bc5db7c113712e57703c2667842618865d0a2370ab0eded56e706ae024d74e",
+  "snapshotUrl": "https://huggingface.co/datasets/openfoodfacts/product-database/resolve/ad4fac0b6fe881a333e5984388f4bbfb08fa4efa/food.parquet",
+  "snapshotRevision": "ad4fac0b6fe881a333e5984388f4bbfb08fa4efa",
+  "upstreamPackSha256": "b1256b0be895e97b5473fbc36fafff286921a245eeaa867a39eb2a3b666d7816",
+  "upstreamCommit": "e7c2fc43f531e4539e8dbd7fc725b9cbba6a082e",
+  "baselineCommit": "f0f5778a435d5b97532e64b06e46444c0d8736fd",
+  "attribution": "Open Food Facts contributors",
+  "updatedAt": null
+}
