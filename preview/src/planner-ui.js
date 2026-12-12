@@ -85,26 +85,31 @@ function planDay(date, slots) {
       }</div></div>`;
     }).join("")}</section>`;
 }
+let shoppingPendingOnly=false;
+function shoppingChecklistState(){
+  const dates=planDates(),saved=planState();
+  const period=dates.length===1?dates[0]:dates[0]+"|"+dates.at(-1);
+  return {dates,...Plan.shoppingChecklist(saved.slots.filter(slot=>dates.includes(slot.date)),period,saved.checked)};
+}
+function shoppingContent(){
+  const {dates,pending,purchased,total,done}=shoppingChecklistState();
+  const row=entry=>'<label class="entry row shopping-check"><input type="checkbox" data-shopping="'+esc(entry.checkKey)+'" '+(entry.checked?"checked":"")+'><span class="grow">'+esc(entry.name)+'</span><b>'+num(entry.amount,2)+' '+esc(Food.labels[entry.unit])+'</b></label>';
+  return '<p class="muted">'+dateLabel(dates[0])+(dates.length>1?" — "+dateLabel(dates.at(-1)):"")+'</p>'+
+    (total?'<div class="row between"><b>Куплено '+done+' из '+total+'</b><span class="muted">Осталось '+pending.length+'</span></div><progress max="'+total+'" value="'+done+'" aria-label="Готовность списка покупок"></progress>'+
+      '<div class="row wrap"><button type="button" class="btn secondary" data-action="shopping-filter" aria-pressed="'+shoppingPendingOnly+'">'+(shoppingPendingOnly?"Показать все":"Только некупленное")+'</button><button type="button" class="btn secondary" data-action="shopping-copy" '+(pending.length?"":"disabled")+'>Скопировать оставшееся</button></div>'+
+      (pending.length?'<h3>Купить</h3>'+pending.map(row).join(""):'<p class="muted">Все позиции отмечены как купленные.</p>')+
+      (!shoppingPendingOnly&&purchased.length?'<h3>Куплено</h3>'+purchased.map(row).join(""):"")+
+      (done?'<button type="button" class="btn plain full" data-action="shopping-reset">Снять отметки этого списка</button>':"")+
+      '<p class="muted">Количество рассчитано по блюдам выбранного периода. При изменении количества прежняя отметка не применяется.</p>'
+      :'<p class="empty">Добавьте блюда в план выбранного периода.</p>');
+}
 function shoppingPanel() {
-  const dates = planDates();
-  const period = dates.length === 1 ? dates[0] : dates[0] + "|" + dates.at(-1);
-  const saved = planState();
-  const products = Plan.shoppingList(
-    saved.slots.filter((slot) => dates.includes(slot.date)),
-  );
-  openSheet(
-    "Список покупок",
-    `<p class="muted">${dateLabel(dates[0])}${dates.length > 1 ? " — " + dateLabel(dates.at(-1)) : ""}</p>${
-      products
-        .map((entry) => {
-          const key = period + "|" + entry.key + "|" + entry.amount.toFixed(3);
-          return `<label class="entry row shopping-check"><input type="checkbox" data-shopping="${esc(key)}" ${saved.checked.includes(key) ? "checked" : ""}>
-      <span class="grow">${esc(entry.name)}</span><b>${num(entry.amount, 2)} ${Food.labels[entry.unit]}</b></label>`;
-        })
-        .join("") ||
-      '<p class="empty">Добавьте блюда в план выбранного периода.</p>'
-    }`,
-  );
+  shoppingPendingOnly=false;
+  openSheet("Список покупок",'<div id="shoppingContent">'+shoppingContent()+'</div>');
+}
+function refreshShopping(){
+  const host=document.getElementById("shoppingContent");
+  if(host&&document.getElementById("sheet").open)host.innerHTML=shoppingContent();
 }
 function snapshotPlanItems(items) {
   return items.map((item) => {
@@ -199,14 +204,12 @@ document.addEventListener("change", async (event) => {
   const key = box.dataset.shopping;
   if (!key) return;
   const checked = box.checked;
-  if (
-    !(await change((state) => {
-      const plan = writablePlan(state);
-      plan.checked = plan.checked.filter((entry) => entry !== key);
-      if (checked) plan.checked.push(key);
-    }))
-  )
-    box.checked = !checked;
+  if (!(await change((state)=>{
+    const plan=writablePlan(state);
+    plan.checked=plan.checked.filter(entry=>entry!==key);
+    if(checked)plan.checked.push(key);
+  })))box.checked=!checked;
+  else refreshShopping();
 });
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
@@ -251,6 +254,25 @@ document.addEventListener("click", async (event) => {
       render();
   }
   if (action === "show-shopping") shoppingPanel();
+  if(action==="shopping-filter"){shoppingPendingOnly=!shoppingPendingOnly;refreshShopping();}
+  if(action==="shopping-copy"){
+    const {pending}=shoppingChecklistState();
+    if(!pending.length)return;
+    const value=Plan.shoppingText(pending,(n,u)=>num(n,2)+" "+Food.labels[u]);
+    try{await navigator.clipboard.writeText(value);notify("Список скопирован");}
+    catch{
+      const host=document.getElementById("shoppingContent");if(!host)return;
+      let field=document.getElementById("shoppingExport");
+      if(!field){field=document.createElement("textarea");field.id="shoppingExport";field.readOnly=true;field.rows=6;field.setAttribute("aria-label","Список для копирования");host.prepend(field);}
+      field.value=value;field.focus();field.select();notify("Выделите и скопируйте список");
+    }
+  }
+  if(action==="shopping-reset"){
+    const {purchased}=shoppingChecklistState();
+    if(!purchased.length||!confirm("Снять отметки о покупках в этом периоде?"))return;
+    const keys=new Set(purchased.map(x=>x.checkKey));
+    if(await change(state=>{const plan=writablePlan(state);plan.checked=plan.checked.filter(k=>!keys.has(k));}))refreshShopping();
+  }
   if (
     action === "delete-plan-meal" &&
     cartPlan?.slot &&
