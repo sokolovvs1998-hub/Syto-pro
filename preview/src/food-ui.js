@@ -236,7 +236,7 @@ function updateHabitualFoods(){
   host.hidden=!rows.length;
   const selected=row=>cart.some(item=>item.product.id===row.product.id&&Food.baseUnit(item.product)===Food.baseUnit(row.product));
   const html=rows.length?'<h3>Вы часто едите</h3>'+rows.map(({entry,days},i)=>'<button type="button" class="foodchoice family-habitual-food" data-action="habitual-food-add" data-index="'+i+'" '+(selected(entry)?"disabled":"")+'><span><b>'+esc(entry.product.name)+'</b><small class="muted">'+esc(amountLabel(entry))+' · '+days+' дн. за 4 недели</small></span><span>'+ (selected(entry)?"✓":"+")+'</span></button>').join(""):"";
-  if(host.innerHTML!==html)host.innerHTML=html;
+  if(host.habitualMarkup!==html){host.habitualMarkup=html;host.innerHTML=html;}
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest('[data-action="habitual-food-add"]');if(!button||button.disabled)return;
