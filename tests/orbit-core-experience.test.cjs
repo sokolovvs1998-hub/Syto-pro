@@ -14,7 +14,7 @@ function home(date, actual=null, goals={}) {
     S:{profile:{}}, recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
     recoveryDay:()=>({}), atelierHealthObservation:()=>({value:null,label:""}),
     adaptiveWeek:picker=>'<div id="test-calendar" data-picker="'+picker+'"></div>',
-    showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"",
+    showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"", familyWeekDigest:()=>"",
     document:{addEventListener:()=>{}}, localStorage:{getItem:()=>null}
   });
   const dashboard=fs.readFileSync(path.join(__dirname,"../preview/src/dashboard.js"),"utf8");
