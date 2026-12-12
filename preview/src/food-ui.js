@@ -76,6 +76,9 @@ async function regionalFoodResults(query, options = {}, local = foodSearchResult
   }
 }
 let foodSearchGeneration=0, recipeSearchGeneration=0;
+const latestDiaryRegional=Search.latestRequest(),latestRecipeRegional=Search.latestRequest();
+const regionalDelay=query=>/^\d{8,14}$/.test(String(query).trim())?0:100;
+
 
 let repeatMealState,mealReplacementUndo=null;
 function repeatedMealSummary(items){
@@ -508,8 +511,9 @@ async function filterFood(q) {
   const options={category:foodCategory23,mode:foodMode,limit:40};
   const local=foodSearchResults(q,options);
   renderFoodSearch(q,local);
-  const result=await regionalFoodResults(q,options,local);
-  if(generation!==foodSearchGeneration || container!==$("#foodList"))return;
+  const current=()=>generation===foodSearchGeneration&&container===$("#foodList")&&!!container.closest("#sheet[open]");
+  const result=await latestDiaryRegional(active=>current()&&active()?regionalFoodResults(q,options,local):null,regionalDelay(q));
+  if(!current()||!result)return;
   if(result!==local)renderFoodSearch(q,result);
 }
 function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
@@ -595,8 +599,9 @@ async function recipeSearch(q) {
   const options={exclude:recipeId,limit:40};
   const local=foodSearchResults(q,options);
   renderRecipeSearch(q,local);
-  const result=await regionalFoodResults(q,options,local);
-  if(generation!==recipeSearchGeneration || root!==$("#recipeResults"))return;
+  const current=()=>generation===recipeSearchGeneration&&root===$("#recipeResults")&&!!root.closest("#sheet[open]");
+  const result=await latestRecipeRegional(active=>current()&&active()?regionalFoodResults(q,options,local):null,regionalDelay(q));
+  if(!current()||!result)return;
   if(result!==local)renderRecipeSearch(q,result);
 }
 function renderRecipeSearch(q,result){
