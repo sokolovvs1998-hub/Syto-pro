@@ -26,3 +26,21 @@ test("dates must be consecutive and previous day aligned; annual range supported
  let calls=0;const r=R.rows(ds,{...source,workouts:()=>{calls++;return []}},"2023-12-31");
  assert.equal(calls,366);assert.equal(r.length,366);assert.equal(R.summary(r).pulse.unrecorded.count,366);
 });
+
+test("recovery journal counts actual observations, preserves zero and excludes future dates",()=>{
+ const data=R.rows(dates,{recovery:d=>d===dates[0]?{sleep:0}:d===dates[2]?{feeling:4}:d===dates[3]?{sleep:7,pulse:65}:d===dates[6]?{sleep:8}:{sleep:null,quality:9},workouts:()=>[]},"2026-01-01");
+ const before=JSON.stringify(data),j=R.journal(data,dates[3]);
+ assert.equal(j.days,4);assert.equal(j.recorded,3);assert.equal(j.missing,1);
+ assert.equal(j.streak,2);assert.equal(j.last,dates[3]);assert.equal(j.counts.sleep,2);
+ assert.equal(j.counts.quality,0);assert.equal(j.counts.pulse,1);assert.equal(j.recent.at(-1).values.sleep,0);
+ assert.equal(j.recent[2].count,0);assert.equal(JSON.stringify(data),before);
+ const missing=R.journal(data,dates[4]);assert.equal(missing.streak,0);assert.equal(missing.last,dates[3]);
+ const future=R.journal(data,"2026-01-01");assert.equal(future.days,0);assert.equal(future.last,null);
+ assert.throws(()=>R.journal(data,"2026-02-30"));
+});
+test("journal history is bounded without dropping counts for long periods",()=>{
+ const ds=Array.from({length:30},(_,i)=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10));
+ const data=R.rows(ds,{recovery:()=>({sleep:7}),workouts:()=>[]},"2025-12-31");
+ const j=R.journal(data,ds.at(-1));assert.equal(j.recorded,30);assert.equal(j.streak,30);assert.equal(j.recent.length,14);
+ assert.equal(j.recent[0].date,ds.at(-1));assert.equal(j.counts.sleep,30);
+});
