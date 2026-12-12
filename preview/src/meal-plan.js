@@ -108,6 +108,16 @@
   function ingredientTerms(text){
     return [...new Set(String(text||"").split(/[,;\n]+/).map(v=>C.normalize(v).trim()).filter(Boolean))].slice(0,30);
   }
+  function toggleIngredient(text,value){
+    const terms=ingredientTerms(text),term=C.normalize(value).trim();
+    if(!term)return terms.join(", ");
+    return (terms.includes(term)?terms.filter(x=>x!==term):[...terms,term].slice(0,30)).join(", ");
+  }
+  function filterRecipeMatches(matches,mode="all"){
+    if(mode==="complete")return matches.filter(r=>r.missing.length===0);
+    if(mode==="near")return matches.filter(r=>r.missing.length<=2);
+    return matches;
+  }
   function recipeMatches(recipes,text){
     const terms=ingredientTerms(text);
     if(!terms.length)return [];
@@ -124,6 +134,8 @@
     ];
     const matches=(name,term)=>{
       const normalized=" "+C.normalize(name)+" ";
+      // Chicken eggs must not be treated as chicken meat.
+      if(aliases[1].includes(term)&&aliases[0].some(word=>normalized.includes(" "+word+" ")))return false;
       if(normalized.includes(" "+term+" "))return true;
       const group=aliases.find(g=>g.includes(term));
       return !!group&&group.some(word=>normalized.includes(" "+word+" "));
@@ -166,5 +178,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, recipeMatches, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, sameSlot, transfer, copyDay };
 })(globalThis);
