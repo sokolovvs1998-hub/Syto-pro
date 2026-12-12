@@ -177,6 +177,29 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    }finally{await p.evaluate(()=>{SytoScan.decodeImage=window.__scanOriginal;delete window.__scanOriginal;delete window.__scanPending;});}
    await action("close");await stable();await p.evaluate(()=>{clearScanDraft();refreshDraftResume();});await nav("food");
  });
+ await scenario("OCR: manual corrections survive delayed recognition and draft resume",async()=>{
+   await nav("home");await action("scan-direct");await action("ocr-open");
+   const photo=p.locator("#ocrGallery"),text=p.locator('#ocrForm [name="text"]');
+   const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=80;c.height=80;return c.toDataURL("image/png").split(",")[1];});
+   await photo.setInputFiles({name:"label.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+   await p.locator('#ocrPreview').waitFor({state:"visible"});
+   await p.evaluate(()=>{window.__ocrOriginal=SytoOCR.recognize;window.__ocrPending=[];SytoOCR.recognize=(_f,o)=>new Promise(resolve=>window.__ocrPending.push({resolve,signal:o.signal}));});
+   try{
+     await action("ocr-run");await p.waitForFunction(()=>window.__ocrPending.length===1);
+     await text.fill("Молоко\nНа 100 мл\nБелки 3 г");
+     assert.equal(await p.evaluate(()=>window.__ocrPending[0].signal.aborted),true);
+     await p.evaluate(()=>window.__ocrPending[0].resolve({text:"Старый текст"}));
+     assert.match(await text.inputValue(),/Молоко/);
+     await p.locator('#ocrForm [name="language"]').selectOption("rus");
+     await p.locator('#ocrForm [name="contrast"]').check();
+     await p.locator("#ocrPreview").waitFor({state:"visible"});
+     await action("close");await stable();await nav("food");await action("resume-food-draft");
+     assert.match(await p.locator('#ocrForm [name="text"]').inputValue(),/Молоко/);
+     assert.equal(await p.locator('#ocrForm [name="language"]').inputValue(),"rus");
+     assert.equal(await p.locator('#ocrForm [name="contrast"]').isChecked(),true);
+     await action("close");await stable();
+   }finally{await p.evaluate(()=>{SytoOCR.recognize=window.__ocrOriginal;delete window.__ocrOriginal;delete window.__ocrPending;clearScanDraft();refreshDraftResume();});}
+ });
  await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
    await p.locator('[data-orbit-remember="meal-details"] > summary').click();
    await p.locator('[data-action="food-photo"][data-meal="Завтрак"]').click();

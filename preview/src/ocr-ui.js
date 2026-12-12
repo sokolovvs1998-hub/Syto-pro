@@ -1,13 +1,24 @@
 let ocrFile = null,
   ocrTurns = 0,
   ocrRequest = null;
+let ocrPreviewGeneration=0;
+function ocrWorkCurrent(request,current,open){
+ return open&&request===current&&!request.signal.aborted;
+}
+function ocrFormOpen(form){
+ return form.isConnected&&$("#sheet").open&&$("#ocrForm")===form;
+}
+function cancelOCR(form){
+ ocrRequest?.abort();ocrRequest=null;
+ if(form&&ocrFormOpen(form))form.querySelector('[data-action="ocr-run"]').disabled=!ocrFile||form.querySelector("#ocrPreview").hidden;
+}
 function resetOCR() {
   ocrFile = null;
   ocrTurns = 0;
-  ocrRequest?.abort();
-  ocrRequest = null;
+  cancelOCR();
+  ocrPreviewGeneration++;
 }
-$("#sheet").addEventListener("close", resetOCR);
+$("#sheet").addEventListener("close",()=>{if(!$("#sheet").open)resetOCR();});
 
 function openLabelOCR(barcode = "", text = "", savedBasis = "") {
   resetOCR();
@@ -46,14 +57,20 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
 async function ocrPreview(form) {
   const image = form.querySelector("#ocrPreview");
   const file = ocrFile,
-    turns = ocrTurns;
+    turns = ocrTurns, generation=++ocrPreviewGeneration;
+  cancelOCR(form);
+  image.hidden=true;
+  image.removeAttribute("src");
+  form.querySelector('[data-action="ocr-run"]').disabled=true;
+  form.querySelector('[data-action="ocr-rotate"]').disabled=true;
+  form.querySelector("#ocrStatus").textContent="Подготавливаем фото…";
   try {
     const preview = await SytoImages.canvasFrom(file, {
       max: 640,
       quarterTurns: turns,
       contrast: form.elements.contrast.checked,
     });
-    if (!form.isConnected || file !== ocrFile || turns !== ocrTurns) return;
+    if (!ocrFormOpen(form) || generation!==ocrPreviewGeneration || file !== ocrFile || turns !== ocrTurns) return;
     image.src = preview.toDataURL("image/jpeg", 0.7);
     image.hidden = false;
     form.querySelector('[data-action="ocr-run"]').disabled = false;
@@ -61,7 +78,7 @@ async function ocrPreview(form) {
     form.querySelector("#ocrStatus").textContent =
       "Фото готово к распознаванию.";
   } catch (error) {
-    if (!form.isConnected) return;
+    if (!ocrFormOpen(form)||generation!==ocrPreviewGeneration) return;
     image.hidden = true;
     form.querySelector('[data-action="ocr-run"]').disabled = true;
     form.querySelector('[data-action="ocr-rotate"]').disabled = true;
@@ -82,6 +99,12 @@ document.addEventListener("change", async (event) => {
     await ocrPreview(form);
   }
   if (field.name === "contrast" && ocrFile) await ocrPreview(form);
+  if(field.name==="language"&&ocrRequest){cancelOCR(form);form.querySelector("#ocrStatus").textContent="Язык изменён. Запустите распознавание снова.";}
+});
+document.addEventListener("input",event=>{
+ const field=event.target,form=field.form;
+ if(form?.id!=="ocrForm"||field.name!=="text"||!ocrRequest)return;
+ cancelOCR(form);form.querySelector("#ocrStatus").textContent="Распознавание остановлено. Ваш текст сохранён в черновике.";
 });
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
@@ -102,7 +125,7 @@ document.addEventListener("click", async (event) => {
     ocrTurns = (ocrTurns + 1) % 4;
     await ocrPreview(button.form);
   }
-  if (action !== "ocr-run" || !ocrFile) return;
+  if (action !== "ocr-run" || !ocrFile || ocrRequest || button.disabled) return;
   const form = button.form,
     status = form.querySelector("#ocrStatus");
   button.disabled = true;
@@ -117,12 +140,12 @@ document.addEventListener("click", async (event) => {
       language: form.elements.language.value,
       signal: request.signal,
       progress: (message) => {
-        if (message.status === "recognizing text" && form.isConnected)
+        if (message.status === "recognizing text" && ocrWorkCurrent(request,ocrRequest,ocrFormOpen(form)))
           status.textContent =
             "Распознаём текст · " + Math.round(message.progress * 100) + "%";
       },
     });
-    if (!form.isConnected || request.signal.aborted) return;
+    if (!ocrWorkCurrent(request,ocrRequest,ocrFormOpen(form))) return;
     form.elements.text.value = result.text.slice(0, 16000);
     status.textContent = result.text.trim()
       ? "Текст получен. Проверьте числа и единицы."
@@ -130,12 +153,11 @@ document.addEventListener("click", async (event) => {
     form.dataset.elapsedMs = String(Math.round(performance.now() - started));
     rememberScanDraft();
   } catch {
-    if (form.isConnected && !request.signal.aborted)
+    if (ocrWorkCurrent(request,ocrRequest,ocrFormOpen(form)))
       status.textContent =
         "Распознавание не удалось. Попробуйте другое фото или заполните карточку вручную.";
   } finally {
-    button.disabled = false;
-    if (ocrRequest === request) ocrRequest = null;
+    if (ocrRequest === request) {ocrRequest = null;if(ocrFormOpen(form))button.disabled=false;}
   }
 });
 document.addEventListener("submit", (event) => {

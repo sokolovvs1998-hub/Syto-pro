@@ -49,6 +49,7 @@ function rememberScanDraft() {
       )
       .map(([name, value]) => [name, value.slice(0, 16000)]),
   );
+  if(mode==="ocrForm")fields.contrast=form.elements.contrast.checked?"on":"";
   const draft = {
     version: 1,
     saved: Date.now(),
@@ -107,7 +108,8 @@ function restoreSavedForm(form, fields) {
       input instanceof HTMLTextAreaElement ||
       input instanceof HTMLSelectElement
     ) {
-      if (!["file", "checkbox", "hidden"].includes(input.type))
+      if(input.type==="checkbox"&&form.id==="ocrForm"&&name==="contrast")input.checked=value==="on";
+      else if (!["file", "checkbox", "hidden"].includes(input.type))
         input.value = value;
     }
   }

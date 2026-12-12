@@ -34,14 +34,21 @@
         logger: progress,
       },
     );
-    await worker.setParameters({ tessedit_pageseg_mode: "6" });
-    return worker;
+    try {
+      await worker.setParameters({ tessedit_pageseg_mode: "6" });
+      return worker;
+    } catch(error) {
+      await worker.terminate();
+      throw error;
+    }
   }
   async function recognize(file, options = {}) {
+    if(options.signal?.aborted)throw new Error("cancelled");
     const canvas = await SytoImages.canvasFrom(file, {
       quarterTurns: options.turns || 0,
       contrast: options.contrast,
     });
+    if(options.signal?.aborted)throw new Error("cancelled");
     let worker;
     try {
       worker = await create(options.language || "both", options.progress);
