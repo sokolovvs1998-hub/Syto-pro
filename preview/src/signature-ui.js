@@ -18,10 +18,10 @@ const familyNavigationSections={
  food:["food-journal","food-recipes","food-nutrients"],
  sport:["sport-today","sport-history","sport-plans"],
  progress:["progress-comparison","progress-nutrition","progress-body","progress-measurements","progress-sport","progress-recovery","progress-report"],
- settings:["settings-profile","settings-energy","settings-targets","settings-view","settings-health","settings-backup"]
+ settings:["settings-profile","settings-energy","settings-targets","settings-view","settings-health","settings-backup","settings-modules"]
 };
 function familySectionRoute(page,section){
- return Object.hasOwn(familyNavigationSections,page)&&familyNavigationSections[page].includes(section)?section:null;
+ return Object.hasOwn(familyNavigationSections,page)&&familyNavigationSections[page].includes(section)&&familyModuleSectionAllowed(section)?section:null;
 }
 function atelierMotion(element,direction=0){
   if(!element?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches||(typeof orbitEnabled==="function"&&orbitEnabled()&&!orbitEffects))return;
@@ -113,10 +113,11 @@ function signatureSettingsIndex(){
     ["settings-targets","Ориентиры","Калории, БЖУ и вода"],
     ["settings-view","Оформление","Тема и виджеты"],
     ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
-    ["settings-backup","Резервные копии","Сохранение и перенос"]
+    ["settings-backup","Резервные копии","Сохранение и перенос"],
+    ["settings-modules","Мои модули","Выбрать рабочее пространство"]
   ];
   const orbit=orbitEnabled();
-  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back data-action="orbit-settings-back" hidden>'+icon("left")+' Все настройки</button>':"");
+  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back data-action="orbit-settings-back" hidden>'+icon("left")+' Все настройки</button>':"");
 }
 
 

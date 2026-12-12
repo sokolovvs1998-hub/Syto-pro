@@ -234,7 +234,7 @@ function orbitCoachPanel(){
  return `<section class="orbit-coach"><div class="orbit-coach-visual">${orbitPlanet()}<i class="orbit-coach-sphere"></i></div><h2>Твой персональный помощник</h2><p>Локальные подсказки по дневнику и целям. Без облачного ИИ.</p><details class="orbit-coach-detail" data-orbit-remember="coach"><summary><span class="orbit-orb-icon">✧</span><span>Рекомендации по дневнику</span>${icon("right")}</summary>${coach22()}</details></section>`;
 }
 
-function orbitNavigateSleep(){adaptiveFocus="recover";orbitSleepTab="sleep";orbitSleepWeekEnd=day;orbitNightSelection=null;page="home";render();window.scrollTo(0,0);}
+function orbitNavigateSleep(){if(!familyHasModule("recovery"))return;adaptiveFocus="recover";orbitSleepTab="sleep";orbitSleepWeekEnd=day;orbitNightSelection=null;page="home";render();window.scrollTo(0,0);}
 function orbitNavigateHome(){adaptiveFocus="fuel";page="home";render();window.scrollTo(0,0);}
 
 function orbitOpenAnalyticsDay(date){if(!validDate(date)||date>today())return;day=date;orbitNavigateSleep();}

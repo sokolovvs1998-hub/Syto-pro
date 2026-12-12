@@ -403,6 +403,26 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const after=await p.evaluate(id=>({saved:S.food.find(x=>x.product.id===id),current:S.custom.find(x=>x.id===id)}),recipe.id);
    assert.deepEqual(after.saved,saved);assert.notEqual(after.current.k,saved.product.k);
  });
+ await scenario("workspace: nutrition-only, athlete-only and restore all modules without changing diary",async()=>{
+   const before=await state();
+   const setModules=async ids=>{
+     await nav("settings");await p.locator('[data-signature-target="settings-modules"]').click();
+     for(const id of ["nutrition","kitchen","athlete","recovery","body"])await p.locator('#familyModulesForm [name="'+id+'"]').setChecked(ids.includes(id));
+     await p.locator('#familyModulesForm button[type=submit]').click();
+     await p.getByText("Рабочее пространство обновлено. История сохранена.",{exact:true}).waitFor();
+   };
+   await setModules(["nutrition"]);await nav("home");
+   assert.equal(await p.locator(".family-module-nutrition").count(),1);assert.equal(await p.locator('#nav [data-page="sport"]').count(),0);
+   await nav("food");assert.equal(await p.locator('[data-signature-target="food-recipes"]').count(),0);
+   await nav("progress");assert.equal(await p.locator('[data-signature-target="progress-recovery"]').count(),0);
+   await p.reload();await p.locator(".family-module-home").waitFor();
+   assert.equal(await p.evaluate(()=>familyEnabledModules.join(",")),"nutrition");
+   await setModules(["athlete"]);await nav("home");
+   assert.equal(await p.locator(".family-module-nutrition").count(),0);assert.equal(await p.locator('#nav [data-page="food"]').count(),0);
+   await nav("sport");await p.locator(".orbit-training-hero").waitFor();
+   await setModules(["nutrition","kitchen","athlete","recovery","body"]);await nav("home");await p.locator(".orbit-home").waitFor();
+   assert.deepEqual(await state(),before);
+ });
  assert.deepEqual(errors,[]);
  }catch(e){console.error("Orbit acceptance failure",await p.evaluate(()=>({page,day,main:document.querySelector("#main")?.innerText.slice(0,300),sheet:document.querySelector("#sheetbody")?.innerText.slice(0,300)})).catch(()=>null));await fs.mkdir("test-results/orbit",{recursive:true});await p.screenshot({path:"test-results/orbit/"+engine.name()+"-functional-failure.png"}).catch(()=>{});throw e;}
 });

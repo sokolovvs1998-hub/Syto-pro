@@ -363,6 +363,7 @@ function swissSleep(){
 }
 document.addEventListener("click",e=>{const w=e.target.closest("[data-swiss-week]");if(w&&["-7","7"].includes(w.dataset.swissWeek)){const delta=Number(w.dataset.swissWeek);swissWeekEnd=shift(swissWeekEnd||day,delta);day=shift(day,delta);render();return;}if(e.target.closest("[data-swiss-sleep]")){adaptiveFocus="recover";swissWeekEnd=day;render();window.scrollTo(0,0);}else if(e.target.closest("[data-swiss-back]")){adaptiveFocus="fuel";render();window.scrollTo(0,0);}});
 function home() {
+  if(!familyFullWorkspace()&&adaptiveFocus!=="recover")return familyModuleHome();
   if(orbitEnabled())return orbitHome();
   if(swissLayout)return adaptiveFocus==="recover"?swissSleep():swissHome();
   const actual = recorded(day) ? totals(day) : null;

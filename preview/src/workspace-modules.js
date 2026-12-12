@@ -1,0 +1,76 @@
+"use strict";
+const familyModules=[
+ ["nutrition","Питание","Дневник, калории и нутриенты","food"],
+ ["kitchen","Кухня","Рецепты и планирование меню","food"],
+ ["athlete","Тренировки","Упражнения, программы и история","sport"],
+ ["recovery","Восстановление","Сон и самочувствие","chart"],
+ ["body","Тело","Вес, замеры и состав тела","chart"]
+];
+const familyModuleIds=familyModules.map(m=>m[0]);
+const familyModuleKey="syto-workspace-modules-v1";
+function familyNormalizeModules(raw){
+ if(!Array.isArray(raw)||!raw.length||raw.some(x=>!familyModuleIds.includes(x)))return [...familyModuleIds];
+ return familyModuleIds.filter(x=>raw.includes(x));
+}
+let familyEnabledModules=[...familyModuleIds];
+try{familyEnabledModules=familyNormalizeModules(JSON.parse(localStorage.getItem(familyModuleKey)));}catch{}
+function familyHasModule(id){return familyEnabledModules.includes(id);}
+function familyFullWorkspace(){return familyEnabledModules.length===familyModuleIds.length;}
+function familyModulePageAllowed(screen,enabled=familyEnabledModules){
+ const has=k=>enabled.includes(k);
+ return ["home","settings","progress"].includes(screen)||(screen==="food"&&(has("nutrition")||has("kitchen")))||(screen==="planner"&&has("kitchen"))||(screen==="sport"&&has("athlete"));
+}
+const familyModuleSections={
+ "food-journal":"nutrition","food-nutrients":"nutrition","food-recipes":"kitchen",
+ "progress-nutrition":"nutrition","progress-body":"body","progress-measurements":"body","progress-sport":"athlete","progress-recovery":"recovery"
+};
+function familyModuleSectionAllowed(key,enabled=familyEnabledModules){
+ if(["progress-comparison","progress-report"].includes(key))return familyModuleIds.every(x=>enabled.includes(x));
+ return !familyModuleSections[key]||enabled.includes(familyModuleSections[key]);
+}
+function familyModuleSettings(){
+ return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm">'+familyModules.map(([id,label,desc])=>atelierSwitch(id,label,desc,familyHasModule(id))).join("")+'<button type="submit" class="btn full">Сохранить модули</button></form></section>';
+}
+function familyModuleHome(){
+ const title=day===today()?"Сегодня":dateLabel(day);
+ const tiles=[];
+ if(familyHasModule("nutrition")){
+  const t=recorded(day)?totals(day):null,g=goalsAt(day);
+  tiles.push('<section class="family-module-nutrition">'+(orbitEnabled()?orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null):atelierEnergyRing(t,g))+'<div class="grid"><button class="btn full" data-action="addfood">Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button></div></section>');
+ }
+ if(familyHasModule("kitchen"))tiles.push(familyModuleTile("kitchen","Мои рецепты",num(S.recipes.length)+" рецептов","food","food-recipes")+'<button class="btn secondary full" data-action="open-planner">План питания</button>');
+ if(familyHasModule("athlete"))tiles.push(familyModuleTile("athlete","Тренировки",daySport(day).length?num(daySport(day).length)+" зан.":"Нет записей","sport","sport-today")+'<button class="btn secondary full" data-action="athlete-start">Начать тренировку</button>');
+ if(familyHasModule("recovery")){
+   const v=orbitReading(day);
+   tiles.push('<button class="family-module-tile" data-action="family-recovery"><span class="family-module-symbol">☾</span><span><b>Сон и восстановление</b><small>'+esc(orbitSleepText(v.sleep))+'</small></span>'+icon("right")+'</button>');
+ }
+ if(familyHasModule("body")){
+   const weight=byDate("weights",day)[0]?.kg;
+   tiles.push(familyModuleTile("body","Вес и состав тела",weight==null?"Нет измерения за день":num(weight,1)+" кг","progress","progress-body")+'<button class="btn secondary full" data-action="weight">Записать вес</button>');
+ }
+ return '<div class="orbit-screen family-module-home"><section class="orbit-day-control"><div class="row between"><h1>'+esc(title)+'</h1>'+(day!==today()?'<button class="btn secondary" data-action="today">К сегодня</button>':"")+'</div>'+adaptiveWeek(true)+'</section>'+tiles.join("")+'<button class="family-module-tile" data-action="nav" data-page="settings" data-section="settings-modules"><span class="family-module-symbol">'+icon("gear")+'</span><span><b>Моё рабочее пространство</b><small>Настроить модули</small></span>'+icon("right")+'</button></div>';
+}
+function familyModuleTile(id,label,detail,screen,section){
+ return '<button class="family-module-tile" data-module="'+id+'" data-action="nav" data-page="'+screen+'" data-section="'+section+'"><span class="family-module-symbol">'+icon(familyModules.find(m=>m[0]===id)[3])+'</span><span><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right")+'</button>';
+}
+function familyFilterWorkspace(){
+ for(const [key] of Object.entries(familyModuleSections).concat([["progress-comparison"],["progress-report"]])){
+  if(familyModuleSectionAllowed(key))continue;
+  document.getElementById(key)?.remove();
+  document.querySelectorAll('[data-signature-target="'+key+'"],[data-atelier-companion="'+key+'"]').forEach(el=>el.remove());
+ }
+ if(!familyHasModule("kitchen"))document.querySelectorAll('#main [data-action="open-planner"]').forEach(el=>el.remove());
+ if(!familyHasModule("nutrition")){
+   document.querySelectorAll('#main [data-action="addcustom"],#main [data-action="addfood"],#main [data-action="scan-direct"]').forEach(el=>el.remove());
+   const draft=document.getElementById("foodDraftResume");if(draft&&loadScanDraft()?.mode!=="recipeForm")draft.remove();
+ }
+}
+document.addEventListener("submit",event=>{
+ const form=event.target;if(form.id!=="familyModulesForm")return;
+ event.preventDefault();
+ const selected=familyModuleIds.filter(id=>form.elements[id].checked);
+ if(!selected.length){notify("Оставьте хотя бы один модуль.");return;}
+ try{localStorage.setItem(familyModuleKey,JSON.stringify(selected));}catch{notify("Не удалось сохранить настройки модулей.");return;}
+ familyEnabledModules=selected;adaptiveFocus="fuel";
+ render();notify("Рабочее пространство обновлено. История сохранена.");
+});
