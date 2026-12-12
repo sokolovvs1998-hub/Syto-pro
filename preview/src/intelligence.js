@@ -111,6 +111,38 @@
     }
     return result;
   }
+  // At most one optional observation, based on completed calendar days only.
+  // Thresholds filter small fluctuations; they are not clinical cutoffs.
+  function personalWeekInsight(days,enabled){
+    if(!validDates(days,14)||!Array.isArray(enabled))return null;
+    const previous=days.slice(0,7),current=days.slice(7);
+    const compare=(key,min,max,threshold)=>{
+      const a=previous.map(d=>d[key]).filter(v=>finite(v,min,max));
+      const b=current.map(d=>d[key]).filter(v=>finite(v,min,max));
+      if(a.length<4||b.length<4||Math.abs(a.length-b.length)>1)return null;
+      const before=mean(a),after=mean(b),delta=after-before;
+      return Math.abs(delta)>=threshold?{before,after,delta,previousCount:a.length,currentCount:b.length}:null;
+    };
+    if(enabled.includes("recovery")){
+      const sleep=compare("sleep",0,24,.75);
+      if(sleep)return {module:"recovery",key:"sleepChange",...sleep};
+    }
+    if(enabled.includes("body")){
+      const weight=compare("kg",15,500,.5);
+      if(weight)return {module:"body",key:"weightChange",...weight};
+    }
+    if(enabled.includes("nutrition")){
+      const logged=current.filter(d=>d.actual!=null).length;
+      const complete=current.filter(d=>d.complete&&finite(d.actual?.k,0,1e6)).length;
+      if(logged>=5&&complete<=2)return {module:"nutrition",key:"coverage",logged,complete};
+    }
+    if(enabled.includes("athlete")){
+      const count=rows=>rows.reduce((n,d)=>n+(d.sessions?.length||0),0);
+      const before=count(previous),after=count(current);
+      if(before>0&&after>0&&Math.abs(after-before)>=2)return {module:"athlete",key:"sessionChange",before,after,delta:after-before};
+    }
+    return null;
+  }
   const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
@@ -192,5 +224,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,weekDigest,foodHabits,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);
