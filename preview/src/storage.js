@@ -125,7 +125,7 @@
         throw new Error("Invalid checksum");
       }
       candidate = JSON.parse(candidate.payload);
-      if(!valid(candidate))throw new Error("Invalid version 3 backup");
+      if(!valid(candidate))throw new Error("Invalid backup: version 3 schema");
       return candidate;
     }
     if (valid(candidate)) return candidate;

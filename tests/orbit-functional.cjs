@@ -150,6 +150,10 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"123");
    await p.keyboard.press("Escape");await p.locator("#sheet").waitFor({state:"hidden"});
    assert.equal(await p.evaluate(()=>loadScanDraft().meal.items[0].grams),123);
+   await p.evaluate(()=>sessionStorage.setItem("syto-food-draft-v1","{broken"));
+   await action("resume-food-draft");
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"123");
+   await action("close");await stable();
    await p.evaluate(()=>{clearScanDraft();refreshDraftResume();});
    assert.equal(await p.evaluate(()=>window.SytoHandleBack()),true);
    await p.locator(".orbit-home").waitFor();

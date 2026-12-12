@@ -46,7 +46,7 @@ test("versioned backup rejects a bad schema or unknown format instead of silentl
  let migrations=0;const migrate=x=>{migrations++;return {...x,version:3};};
  const good={version:3,food:[{id:"a"}]};
  assert.deepEqual(await Store.decode(await Store.encode(good),valid,migrate),good);
- await assert.rejects(Store.decode(await Store.encode({food:[]}),valid,migrate),/Invalid version 3 backup/);
+ await assert.rejects(Store.decode(await Store.encode({food:[]}),valid,migrate),/Invalid backup: version 3 schema/);
  const wrong=JSON.parse(await Store.encode(good));wrong.format="syto-pro-backup-v99";
  await assert.rejects(Store.decode(JSON.stringify(wrong),valid,migrate),/Unsupported backup format/);
  assert.equal(migrations,0);

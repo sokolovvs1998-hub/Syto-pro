@@ -9,21 +9,25 @@ const draftForms = [
   "recipeForm",
 ];
 
+// A corrupt or older session copy must not hide a recoverable persistent draft.
+function selectScanDraft(rawCopies,now=Date.now()){
+ const candidates=[];
+ for(const raw of rawCopies){
+   try{
+     const d=JSON.parse(raw);
+     if(!d||d.version!==1||!draftForms.includes(d.mode)||!d.fields||typeof d.fields!=="object"||Array.isArray(d.fields)||!Number.isFinite(d.saved)||d.saved<=0||now-d.saved>=7*86400000)continue;
+     if(d.mode==="batchForm"&&(!d.meal||!Array.isArray(d.meal.items)))continue;
+     if(d.mode==="recipeForm"&&(!d.recipe||!Array.isArray(d.recipe.items)))continue;
+     candidates.push(d);
+   }catch{}
+ }
+ return candidates.sort((a,b)=>b.saved-a.saved)[0]??null;
+}
 function loadScanDraft() {
-  try {
-    const draft = JSON.parse(
-      sessionStorage.getItem(scanDraftKey) ||
-        localStorage.getItem(scanDraftKey),
-    );
-    return draft?.version === 1 &&
-      draftForms.includes(draft.mode) &&
-      draft.fields &&
-      Date.now() - draft.saved < 7 * 86400000
-      ? draft
-      : null;
-  } catch {
-    return null;
-  }
+ const copies=[];
+ try{copies.push(sessionStorage.getItem(scanDraftKey));}catch{}
+ try{copies.push(localStorage.getItem(scanDraftKey));}catch{}
+ return selectScanDraft(copies);
 }
 function clearScanDraft() {
   try {
