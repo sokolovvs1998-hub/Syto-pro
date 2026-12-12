@@ -27,6 +27,22 @@ const familyHealthRowsCache=familySnapshotCache(4);
 function familyHealthRows(dates){
   return familyHealthRowsCache(S,dates.join("/"),()=>SytoHealthAnalytics.rows(dates,healthSource()));
 }
+function familyPairedObservationPanel(data,a,b,A,format){
+  if(!b)return "";
+  const pair=A.pairedObservations(data,a,b);
+  if(!pair||!pair.count)return "";
+  const means=pair.count>=3?'<div class="grid"><div><small class="muted">'+esc(A.metrics[a].label)+'</small><b>'+format(pair.meanA,A.metrics[a])+'</b></div><div><small class="muted">'+esc(A.metrics[b].label)+'</small><b>'+format(pair.meanB,A.metrics[b])+'</b></div></div>':"";
+  return '<section class="entry family-paired-observation"><h3>На одних и тех же датах</h3><p class="muted">Совпало '+pair.count+' из '+pair.days+' дн. · по отдельности '+pair.aCount+' и '+pair.bCount+' дн.</p>'+means+(means?'<small class="muted">Средние только по совпавшим полным наблюдениям.</small>':'<small class="muted">Для средних нужно хотя бы 3 совпавших дня.</small>')+'</section>';
+}
+function familyTrainingContextPanel(data,A,keys,format){
+  if(!familyHasModule("athlete"))return "";
+  const rows=["sleep","feeling","p","k"].filter(key=>keys.includes(key)).flatMap(key=>{
+    const x=A.trainingContext(data,key);
+    return x?.difference===null||!x?[]:[{key,...x}];
+  }).slice(0,3);
+  if(!rows.length)return "";
+  return '<section class="card family-training-context"><h2>Питание и восстановление в дни тренировок</h2><p class="muted">Средние по записанным наблюдениям за выбранный период.</p>'+rows.map(({key,training,other})=>'<div class="entry"><h3>'+esc(A.metrics[key].label)+'</h3><div class="grid"><div><small class="muted">С тренировкой · '+training.count+' дн.</small><b>'+format(training.mean,A.metrics[key])+'</b></div><div><small class="muted">Без записи · '+other.count+' дн.</small><b>'+format(other.mean,A.metrics[key])+'</b></div></div></div>').join("")+'<small class="muted">Без записи тренировки не означает день отдыха. Различия описывают дневник, но не доказывают влияние нагрузки.</small></section>';
+}
 function healthAnalyticsPanel(dates){
   const A=SytoHealthAnalytics,keys=familyHealthKeys(A.metrics);
   if(!keys.length)return "";
@@ -57,8 +73,11 @@ function healthAnalyticsPanel(dates){
     const provenance=m.imported?'<p class="notice">'+(origin?esc(Health.providers[origin.provider]+" · "+origin.origin+" · "+(methodNames[origin.method]||origin.method)):"Выберите один источник в разделе «Данные здоровья».")+' Импорт показан отдельно от ручных записей.</p>':"";
     return '<section class="entry">'+provenance+'<h3>'+esc(m.label)+' · '+(m.kind==="sum"?"сумма записей":"среднее")+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+format(c.current.value,m)+'</b><p class="muted">'+c.current.count+'/'+c.current.days+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+format(c.previous.value,m)+'</b><p class="muted">'+c.previous.count+'/'+c.previous.days+' дн.</p></div></div>'+(c.delta===null?"":'<p class="muted">Разница средних: '+signed22(c.delta,1)+' '+m.unit+'</p>')+(c.current.partial?'<p class="muted">Неполные данные исключены: '+c.current.partial+' дн.</p>':"")+graph+'<p class="muted" id="healthReading'+i+'">'+esc(desc(buckets[healthSelection],key))+'</p></section>';
   };
+  const observed=data.filter(row=>row.date<=today());
+  const paired=familyPairedObservationPanel(observed,healthA,healthB,A,format);
+  const context=familyTrainingContextPanel(observed,A,keys,format);
   const payload=buckets.map(b=>({date:dateLabel(b.from)+(b.to===b.from?"":" — "+dateLabel(b.to)),a:desc(b,healthA),b:healthB?desc(b,healthB):null}));
-  return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label>'+(healthB?'<label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label>':'')+'</div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+(healthB?make(healthB,1):"")+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">'+(familyHasModule("nutrition")?"Нутриенты: только подтверждённые дни с полным известным составом. ":"")+(familyHasModule("athlete")?"Отсутствие записи тренировки не означает подтверждённый отдых. ":"")+'Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';
+  return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label>'+(healthB?'<label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label>':'')+'</div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+(healthB?make(healthB,1):"")+paired+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">'+(familyHasModule("nutrition")?"Нутриенты: только подтверждённые дни с полным известным составом. ":"")+(familyHasModule("athlete")?"Отсутствие записи тренировки не означает подтверждённый отдых. ":"")+'Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>'+context;
 }
 document.addEventListener("change",event=>{
   const {id,value}=event.target;
