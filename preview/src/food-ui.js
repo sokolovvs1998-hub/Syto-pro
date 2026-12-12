@@ -516,6 +516,11 @@ async function filterFood(q) {
   if(!current()||!result)return;
   if(result!==local)renderFoodSearch(q,result);
 }
+// Keep expanded details, focus and scroll when a catalog refresh yields identical rows.
+function updateSearchMarkup(host,markup){
+  if(host.searchMarkup===markup)return false;
+  host.searchMarkup=markup;host.innerHTML=markup;return true;
+}
 function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
   for(const [action,mode] of Object.entries(modes)){
@@ -527,7 +532,7 @@ function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLim
   if(regionalUnavailable)$("#foodResultCount").textContent+=" · Региональное дополнение недоступно";
   $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all";
   updateArchiveButton();
-  $("#foodList").innerHTML=a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте название, бренд или штрихкод. Если нужной жирности нет, проверьте этикетку и добавьте продукт вручную.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>';
+  updateSearchMarkup($("#foodList"),a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте название, бренд или штрихкод. Если нужной жирности нет, проверьте этикетку и добавьте продукт вручную.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>');
   updateCartSearchMarkers();
   updateHabitualFoods();
   if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
@@ -608,13 +613,13 @@ function renderRecipeSearch(q,result){
   const root=$("#recipeResults");
   const matches=result.items.filter(x=>x.source!=="Мой рецепт").slice(0,25);
   updateArchiveButton();
-  root.innerHTML =
+  updateSearchMarkup(root,
     matches
       .map(
         (x) =>
           `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span></button>`,
       )
-      .join("") || '<p class="empty">Ничего не найдено</p>';
+      .join("") || '<p class="empty">Ничего не найдено</p>');
   if(q.trim().length>=3)loadArchiveForForm($("#recipeForm"),false);
 }
 function drawRecipe() {
