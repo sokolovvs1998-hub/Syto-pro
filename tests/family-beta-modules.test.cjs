@@ -29,3 +29,16 @@ test("all 31 workspace combinations expose only relevant metrics",()=>{
  assert.deepEqual(pair(["k","p"],"weight","k"),["k","p"]);
  assert.deepEqual(pair(["sleep"],"weight","k"),["sleep",null]);
 });
+
+test("workspace presets are editable, reversible and never write diary data",()=>{
+ const {preset,apply,ids}=new Function("localStorage",s.slice(0,s.indexOf("function familyModuleSettings("))+";return {preset:familyPresetModules,apply:familyApplyPreset,ids:familyModuleIds};")({getItem:()=>null,setItem:()=>{throw Error("preset must not save before confirmation");}});
+ const form={elements:Object.fromEntries(ids.map(k=>[k,{checked:false}]))};
+ const selected=()=>ids.filter(k=>form.elements[k].checked);
+ for(const id of ids){assert.equal(apply(form,id),true);assert.deepEqual(selected(),[id]);}
+ assert.equal(apply(form,"performance"),true);assert.deepEqual(selected(),["athlete","recovery","body"]);
+ form.elements.nutrition.checked=true;assert.deepEqual(selected(),["nutrition","athlete","recovery","body"]);
+ assert.equal(apply(form,"unknown"),false);assert.deepEqual(selected(),["nutrition","athlete","recovery","body"]);
+ assert.equal(apply(form,"full"),true);assert.deepEqual(selected(),ids);
+ const copy=preset("full");copy.pop();assert.deepEqual(preset("full"),ids);
+ assert.equal(preset("constructor"),null);
+});
