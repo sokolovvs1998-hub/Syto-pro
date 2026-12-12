@@ -2662,13 +2662,22 @@ function foodHabitsPanel(length, end, summary, previousSummary) {
 }
 
 let familyDigestCache;
+function familyWeekInsightText(insight){
+  if(!insight)return "";
+  const x=insight;
+  if(x.key==="sleepChange")return "Средняя продолжительность сна: "+num(x.before,1)+" → "+num(x.after,1)+" ч. Сравнение двух недель ("+x.previousCount+" и "+x.currentCount+" дн. с записями). При желании посмотрите историю сна.";
+  if(x.key==="weightChange")return "Средний записанный вес: "+num(x.before,1)+" → "+num(x.after,1)+" кг ("+x.previousCount+" и "+x.currentCount+" замеров). По этим данным нельзя определить изменение жировой или мышечной массы.";
+  if(x.key==="coverage")return "Питание записано в "+x.logged+" из 7 дней, полных данных о калориях — за "+x.complete+". Если хотите точнее сравнивать недели, можно подтвердить уже полностью записанные дни. Это необязательно.";
+  if(x.key==="sessionChange")return "В дневнике за предыдущую неделю "+x.before+" занятий, за последнюю — "+x.after+". Это сравнение записей, а не оценка нагрузки или пропущенных тренировок.";
+  return "";
+}
 function familyWeekDigest(){
   if(!familyModulePageAllowed("progress"))return "";
   const end=day>=today()?shift(today(),-1):day;
   const modules=familyEnabledModules.join(",");
   if(familyDigestCache?.state!==S||familyDigestCache.end!==end||familyDigestCache.modules!==modules){
-    const rows=intelligenceRows(7,end);
-    familyDigestCache={state:S,end,modules,result:SytoIntelligence.weekDigest(rows,familyEnabledModules)};
+    const rows=intelligenceRows(14,end);
+    familyDigestCache={state:S,end,modules,result:SytoIntelligence.weekDigest(rows.slice(7),familyEnabledModules),insight:SytoIntelligence.personalWeekInsight(rows,familyEnabledModules)};
   }
   const digest=familyDigestCache.result;
   if(!digest?.items.length)return "";
@@ -2686,7 +2695,7 @@ function familyWeekDigest(){
   return '<section class="card family-week-digest"><h2>Последние 7 дней</h2><p class="muted">'+esc(dateLabel(digest.start))+' — '+esc(dateLabel(digest.end))+'</p>'+digest.items.map(item=>{
     const [label,value]=format(item);
     return '<button type="button" class="family-digest-row" data-action="week-digest-detail" data-end="'+digest.end+'" data-section="'+routes[item.module]+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+icon("right")+'</button>';
-  }).join("")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
+  }).join("")+(familyWeekInsightText(familyDigestCache.insight)?'<div class="entry family-week-insight"><h3>Наблюдение недели</h3><p>'+esc(familyWeekInsightText(familyDigestCache.insight))+'</p></div>':"")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
 }
 let intelligenceReviewDays = 7;
 function intelligenceWeekPanel(expanded = false) {
