@@ -12,6 +12,24 @@ function familyNormalizeModules(raw){
  if(!Array.isArray(raw)||!raw.length||raw.some(x=>!familyModuleIds.includes(x)))return [...familyModuleIds];
  return familyModuleIds.filter(x=>raw.includes(x));
 }
+const familyWorkspacePresets={
+ full:["Все возможности",familyModuleIds],
+ nutrition:["Только питание",["nutrition"]],
+ kitchen:["Только кухня",["kitchen"]],
+ athlete:["Только тренировки",["athlete"]],
+ recovery:["Только восстановление",["recovery"]],
+ body:["Только тело",["body"]],
+ performance:["Спорт и восстановление",["athlete","recovery","body"]]
+};
+function familyPresetModules(id){
+ return Object.hasOwn(familyWorkspacePresets,id)?[...familyWorkspacePresets[id][1]]:null;
+}
+function familyApplyPreset(form,id){
+ const modules=familyPresetModules(id);
+ if(!modules)return false;
+ for(const key of familyModuleIds)form.elements[key].checked=modules.includes(key);
+ return true;
+}
 let familyEnabledModules=[...familyModuleIds];
 try{familyEnabledModules=familyNormalizeModules(JSON.parse(localStorage.getItem(familyModuleKey)));}catch{}
 function familyHasModule(id){return familyEnabledModules.includes(id);}
@@ -51,7 +69,7 @@ function familyMetricPair(keys,a,b){
  return [first,keys.includes(b)&&b!==first?b:keys.find(k=>k!==first)??null];
 }
 function familyModuleSettings(){
- return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm">'+familyModules.map(([id,label,desc])=>atelierSwitch(id,label,desc,familyHasModule(id))).join("")+'<button type="submit" class="btn full">Сохранить модули</button></form></section>';
+ return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm"><p class="muted">Быстрый выбор (можно изменить вручную)</p><div class="grid">'+Object.entries(familyWorkspacePresets).map(([id,[label]])=>'<button type="button" class="btn secondary" data-family-preset="'+id+'">'+esc(label)+'</button>').join("")+'</div>'+familyModules.map(([id,label,desc])=>atelierSwitch(id,label,desc,familyHasModule(id))).join("")+'<button type="submit" class="btn full">Сохранить модули</button></form></section>';
 }
 function familyModuleHome(){
  const title=day===today()?"Сегодня":dateLabel(day);
@@ -88,6 +106,12 @@ function familyFilterWorkspace(){
    const draft=document.getElementById("foodDraftResume");if(draft&&loadScanDraft()?.mode!=="recipeForm")draft.remove();
  }
 }
+document.addEventListener("click",event=>{
+ const button=event.target.closest("[data-family-preset]");
+ const form=button?.closest("#familyModulesForm");
+ if(!form)return;
+ familyApplyPreset(form,button.dataset.familyPreset);
+});
 document.addEventListener("submit",event=>{
  const form=event.target;if(form.id!=="familyModulesForm")return;
  event.preventDefault();
