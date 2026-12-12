@@ -10,10 +10,11 @@ function signatureProgressIndex(p){
     ["progress-recovery","Восстановление","Сон и самочувствие"],
     ["progress-report","Отчёт","CSV и PDF"]
   ];
-  return '<section class="card signature-index"><h2>Разделы аналитики</h2><nav aria-label="Разделы аналитики" class="atelier-section-tabs" data-atelier-group="progress">'+sections.map(([key,label,detail])=>'<button class="signature-action" data-signature-target="'+key+'"><b>'+esc(label)+'</b><span>'+esc(detail)+'</span></button>').join("")+'</nav></section>';
+  const visible=sections.filter(([key])=>familyModuleSectionAllowed(key));
+  return '<section class="card signature-index family-progress-index"><nav aria-label="Разделы аналитики" data-atelier-group="progress"><label for="familyProgressSection">Раздел аналитики</label><select id="familyProgressSection" aria-label="Раздел аналитики">'+visible.map(([key,label])=>'<option data-signature-target="'+key+'" value="'+key+'">'+esc(label)+'</option>').join("")+'</select></nav></section>';
 }
 // Keep sections mounted so unsaved fields survive switching within a page.
-const atelierSelected={progress:"progress-comparison",settings:"settings-profile",food:"food-journal",sport:"sport-today"};
+const atelierSelected={progress:familyDefaultProgress(),settings:"settings-profile",food:"food-journal",sport:"sport-today"};
 const familyNavigationSections={
  food:["food-journal","food-recipes","food-nutrients"],
  sport:["sport-today","sport-history","sport-plans"],
@@ -37,7 +38,8 @@ function atelierActivate(nav,key,animate=false){
   atelierSelected[group]=key;
   for(const b of buttons){
     const id=b.dataset.signatureTarget,panel=document.getElementById(id),selected=id===key;
-    b.setAttribute("aria-pressed",String(selected));
+    if(b.tagName==="OPTION")b.selected=selected;
+    else b.setAttribute("aria-pressed",String(selected));
     if(panel){panel.hidden=!selected;panel.classList.add("atelier-section-panel");}
     document.querySelectorAll('[data-atelier-companion="'+id+'"]').forEach(el=>{el.hidden=!selected;el.classList.add("atelier-section-panel");});
   }
@@ -55,7 +57,7 @@ function atelierRestoreSections(){
   }
 }
 document.addEventListener("click",event=>{
-  const button=event.target.closest("[data-signature-target]");
+  const button=event.target.closest("button[data-signature-target]");
   if(!button)return;
   const target=document.getElementById(button.dataset.signatureTarget);
   if(!target)return;
@@ -74,6 +76,11 @@ document.addEventListener("click",event=>{
 });
 document.addEventListener("change",event=>{
   const field=event.target;
+  if(field.id==="familyProgressSection"){
+    const nav=field.closest("[data-atelier-group]");
+    if(nav)atelierActivate(nav,field.value,true);
+    return;
+  }
   if(field.name!=="date"||field.form?.id!=="weightForm")return;
   const row=byDate("weights",field.value)[0];
   // Never silently carry the weight of the previous date into a new entry.
