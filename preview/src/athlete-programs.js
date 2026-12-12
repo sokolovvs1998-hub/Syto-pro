@@ -25,15 +25,23 @@ function currentSlotStatus(slot){
 function slotPreview(slot){
  const a=Athlete.state(S),status=currentSlotStatus(slot);
  const template=a.templates.find(t=>t.id===slot?.template);
- if(!template||!slot)return;
- const program=a.programs.find(p=>p.id===slot.program),plan=Athlete.plannedRows(template.exercises,slot,program);
+ const saved=slot&&S.sport.find(w=>w.athlete?.slot===slot.id);
+ if(!slot||(!template&&!saved))return;
+ const program=a.programs.find(p=>p.id===slot.program),plan=saved?{rows:saved.exercises||[],light:false}:Athlete.plannedRows(template.exercises,slot,program);
  const count=plan.rows.reduce((n,e)=>n+e.sets.length,0);
  const captions={ready:"Можно начать",future:"Запланировано",active:"Тренировка в процессе",blocked:"Сначала завершите текущую тренировку",completed:"Занятие выполнено",missing:"Шаблон недоступен"};
- openSheet("План занятия",`<section class="family-slot-summary"><small>${esc(dateLabel(slot.date))}${slot.time?" · "+esc(slot.time):""}</small><h3>${esc(template.name)}</h3><p>${plan.rows.length} упр. · ${count} подх.</p><small>${captions[status]}</small></section>
+ openSheet("План занятия",`<section class="family-slot-summary"><small>${esc(dateLabel(slot.date))}${slot.time?" · "+esc(slot.time):""}</small><h3>${esc(saved?.name||template.name)}</h3><p>${plan.rows.length} упр. · ${count} подх.</p><small>${captions[status]}${saved?" · фактические подходы "+dateLabel(saved.date):""}</small></section>
  ${plan.light?'<p class="notice">Облегчённая неделя: количество рабочих подходов уменьшено. Проверьте вес самостоятельно.</p>':""}
  <div class="family-slot-exercises">${plan.rows.map(row=>`<section class="family-review-exercise"><b>${esc(row.name)}</b><small>${row.sets.length} подх. · ${esc(Athlete.loadModes[row.mode])}</small>${row.sets.map((s,i)=>`<div class="family-review-set"><small>№ ${i+1} · ${esc(Athlete.setKinds[s.kind])}</small><b>${s.reps} ${row.unit==="seconds"?"с":"повт."}${row.mode==="body"?"":s.load>0?" · "+num(s.load,1)+" кг":" · вес уточнить"}</b></div>`).join("")}</section>`).join("")}</div>
  ${["ready","active"].includes(status)?`<button class="btn full" data-action="athlete-slot-start" data-id="${esc(slot.id)}">${status==="active"?"Продолжить тренировку":"Начать тренировку"}</button>`:""}
  <button class="btn plain full" data-action="close">К календарю</button>`);
+}
+function programCycleCard(program){
+ const a=Athlete.state(S),r=Athlete.programProgress(program,a.schedule,S.sport,a.templates,today(),readLive());
+ if(!r)return "";
+ const total=r.total,progress=total.planned?Math.round(total.completed/total.planned*100):0;
+ const next=r.next&&a.templates.find(t=>t.id===r.next.template);
+ return '<section class="entry family-cycle-card"><div class="row between"><b>'+esc(program.name)+'</b><small>'+program.weeks+' нед.</small></div><div class="row between"><span class="muted">'+(r.currentWeek?"Неделя "+r.currentWeek+" из "+program.weeks:today()<program.start?"Цикл ещё не начался":"Календарный цикл завершён")+'</span><strong>'+progress+'%</strong></div><progress max="'+Math.max(1,total.planned)+'" value="'+total.completed+'" aria-label="Выполнено занятий цикла"></progress><p class="muted">Выполнено '+total.completed+'/'+total.planned+' · в процессе '+total.active+' · прошлые без выполнения '+total.overdue+(total.unavailable?' · без шаблона '+total.unavailable:'')+'</p><details><summary>Прогресс по неделям</summary>'+r.weeks.map(w=>'<div class="family-cycle-week"><span>Нед. '+w.week+(w.light?' · облегч.':'')+'</span><progress max="'+Math.max(1,w.planned)+'" value="'+w.completed+'" aria-label="Неделя '+w.week+'"></progress><b>'+w.completed+'/'+w.planned+'</b></div>').join("")+(r.outside.planned?'<p class="muted">Вне текущих недель: '+r.outside.completed+'/'+r.outside.planned+' занятий.</p>':"")+'</details>'+(next?'<button class="btn secondary full" data-action="athlete-slot-preview" data-id="'+esc(r.next.id)+'">'+(r.next.status==="overdue"?"Невыполненное занятие":"Ближайшее занятие")+' · '+esc(dateLabel(r.next.date))+'</button>':"")+'<button class="btn plain full" data-action="athlete-program-edit" data-id="'+esc(program.id)+'">Изменить программу</button></section>';
 }
 function athleteCalendar() {
   const a=Athlete.state(S),week=monday(athleteWeek||day),dates=Array.from({length:7},(_,i)=>shift(week,i));
@@ -49,7 +57,7 @@ function athleteCalendar() {
       return `<div class="atelier-program-slot"><b>${esc(names.get(s.template)||(s.template?"Шаблон удалён":"День отдыха"))}</b><small>${[s.time,complete?"Выполнено":"",light?"Облегчённая неделя":"",p?.name||"Программа"].filter(Boolean).map(esc).join(" · ")}</small><div class="row wrap">${s.template&&names.has(s.template)?'<button class="btn secondary" data-action="athlete-slot-preview" data-id="'+esc(s.id)+'">Посмотреть</button>':""}${["ready","active"].includes(status)?'<button class="btn secondary" data-action="athlete-slot-start" data-id="'+esc(s.id)+'">'+(status==="active"?"Продолжить":"Начать")+'</button>':""}${["ready","future","blocked"].includes(status)?'<button class="btn plain" data-action="athlete-slot-move" data-id="'+esc(s.id)+'">Перенести</button>':""}</div></div>`;
     }).join("")||'<small class="muted">Нет плана</small>'}</div></div>`).join("")}</div>
     <div class="atelier-program-actions"><button class="btn secondary" data-action="athlete-preset-library">Готовые программы</button><button class="btn secondary" data-action="athlete-template-new">Создать шаблон</button></div>
-    ${a.programs.length?`<details><summary>Мои программы · ${a.programs.length}</summary>${a.programs.map(p=>`<div class="entry row between"><span>${esc(p.name)} · ${p.weeks} нед.</span><button class="btn plain" data-action="athlete-program-edit" data-id="${esc(p.id)}">Изменить</button></div>`).join("")}</details>`:""}</section>`;
+    ${a.programs.length?`<details><summary>Мои программы · ${a.programs.length}</summary>${a.programs.map(programCycleCard).join("")}</details>`:""}</section>`;
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-atelier-program-date]");if(!b)return;
@@ -251,7 +259,7 @@ document.addEventListener("change",ev=>{
 });
 function templateInput(ev){
  const t=ev.target;
- if(t.id==="athlete-template-query"){templateSearch();return;}
+ if(t.id==="athlete-template-query"){if(ev.type==="input")templateSearch();return;}
  const form=t.closest("#athleteTemplateForm"),el=t.closest("[data-template-index]");
  if(!form||!el||!templateDraft||!t.validity.valid)return;
  const row=templateDraft.exercises[Number(el.dataset.templateIndex)];
@@ -432,6 +440,9 @@ document.addEventListener("submit", async (ev) => {
           (r) => r.id === f.dataset.id,
         );
         if (x) {
+          const program=Athlete.writable(s).programs.find(p=>p.id===x.program);
+          const week=x.cycleWeek??(program?Athlete.cycleWeek(program,x.date):null);
+          if(week!==null)x.cycleWeek=week;
           x.date = d.date;
           x.time = d.time;
         }

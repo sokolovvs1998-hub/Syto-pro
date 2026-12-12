@@ -490,6 +490,24 @@
     if(slot.date>now)return "future";
     return draft?"blocked":"ready";
   }
+  // Group by original cycle week; moving a session changes its date, not its phase.
+  function programProgress(program,schedule,sport,templates,asOf,active=null){
+    if(!program||!Number.isInteger(program.weeks)||program.weeks<1||program.weeks>52)return null;
+    const names=new Set(templates.map(t=>t.id)),finished=new Set(sport.filter(w=>w.date<=asOf).map(w=>w.athlete?.slot).filter(Boolean));
+    const empty=()=>({planned:0,completed:0,overdue:0,today:0,future:0,unavailable:0,active:0});
+    const weeks=Array.from({length:program.weeks},(_,i)=>({week:i+1,light:!!program.cycle?.lightWeeks.includes(i+1),...empty()}));
+    const outside=empty(),total=empty(),seen=new Set();
+    let next=null;
+    for(const slot of schedule){
+      if(slot.program!==program.id||!slot.template||seen.has(slot.id))continue;
+      seen.add(slot.id);
+      const week=slot.cycleWeek??cycleWeek(program,slot.date),bucket=weeks[week-1]||outside;
+      const status=finished.has(slot.id)?"completed":active?.slot===slot.id?"active":!names.has(slot.template)?"unavailable":slot.date<asOf?"overdue":slot.date===asOf?"today":"future";
+      for(const target of [bucket,total]){target.planned++;target[status]++;}
+      if(["today","future","overdue"].includes(status)&&(!next||slot.date<next.date||slot.date===next.date&&slot.time<next.time))next={id:slot.id,date:slot.date,time:slot.time,template:slot.template,status};
+    }
+    return {weeks,outside,total,currentWeek:cycleWeek(program,asOf),next};
+  }
   function completed(draft) {
     return draft.exercises
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
@@ -777,6 +795,7 @@
     toggleSet,
     completed,
     slotStatus,
+    programProgress,
     history,
     progression,
     muscleAnalytics,

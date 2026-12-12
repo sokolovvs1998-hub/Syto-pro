@@ -381,6 +381,20 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{const a=Athlete.writable(s);a.templates=a.templates.filter(t=>t.id!=="family-plan-fixture");a.schedule=a.schedule.filter(t=>t.id!=="family-slot-future");})),true);
    await p.evaluate(()=>{athleteWeek=null;render();});
  });
+ await scenario("cycle overview counts saved sessions by original week after rescheduling",async()=>{
+   const fixture=await p.evaluate(async()=>{
+     const a=Athlete.state(S),template=a.templates[0],start=monday(today()),program={id:"family-cycle-fixture",name:"Цикл — тест",kind:"custom",start,weeks:3,days:[template.id,null,null,null,null,null,null],cycle:{lightWeeks:[2],volume:60}};
+     const slots=[{id:"family-cycle-a",date:shift(today(),8),program:program.id,template:template.id,time:"",cycleWeek:1},{id:"family-cycle-b",date:shift(today(),9),program:program.id,template:template.id,time:"",cycleWeek:2}];
+     return await change(s=>{const a=Athlete.writable(s);a.programs.push(program);a.schedule.push(...slots);});
+   });
+   assert.equal(fixture,true);await nav("sport");
+   await p.locator('.atelier-program-card details').filter({hasText:"Мои программы"}).locator("summary").first().click();
+   const card=p.locator(".family-cycle-card").filter({hasText:"Цикл — тест"});
+   await card.locator("summary").click();assert.equal(await card.locator(".family-cycle-week").count(),3);
+   assert.match(await card.locator(".family-cycle-week").nth(1).innerText(),/облегч/);
+   assert.equal(await card.locator(".family-cycle-week").first().locator("progress").getAttribute("max"),"1");
+   assert.equal(await p.evaluate(()=>change(s=>{const a=Athlete.writable(s);a.programs=a.programs.filter(x=>x.id!=="family-cycle-fixture");a.schedule=a.schedule.filter(x=>x.program!=="family-cycle-fixture");})),true);
+ });
  await scenario("profile weight target saves independently without rewriting nutrition history",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-profile"]').click();
    const before=await p.evaluate(()=>({from:effectiveDate(),nutrition:targetKeys.map(k=>baseGoalsAt(effectiveDate())[k]),past:JSON.stringify(baseGoalsAt(shift(effectiveDate(),-1)))}));
