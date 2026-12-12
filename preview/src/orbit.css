@@ -606,3 +606,15 @@
 #sheetbody:has(#batchForm .meal-save[data-empty="false"]){scroll-padding-bottom:10rem}
 :root[data-short-viewport="true"] #batchForm .meal-save.atelier-cart-overview{position:static;box-shadow:none}
 :root[data-short-viewport="true"] #sheetbody:has(#batchForm){scroll-padding-bottom:1rem}
+
+/* Personal recipes: daily actions stay visible; management is secondary. */
+.family-recipe-card{min-width:0;display:grid;gap:7px}
+.family-recipe-card .grow{min-width:0;overflow-wrap:anywhere}
+.family-recipe-card p{margin:3px 0}
+.family-recipe-actions{gap:6px}
+.family-recipe-actions .btn{flex:1;min-height:44px;min-width:0}
+.family-recipe-more{margin:0}
+.family-recipe-more>summary,.family-recipe-quick-search>summary{min-height:44px;padding:10px 0;cursor:pointer}
+.family-recipe-quick-search>summary[hidden]{display:none!important}
+.family-recipe-quick-search{min-width:0;margin:0 0 8px}
+.family-recipe-more p{overflow-wrap:anywhere}
