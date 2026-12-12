@@ -28,14 +28,14 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#dateInput").fill(yesterday);
    await p.waitForFunction(d=>day===d,yesterday);
    await p.locator('[data-orbit-remember="day-metrics"] > summary').click();
-   await p.locator('[data-orbit-remember="day-metrics"] [data-action="water"][data-delta="250"]:visible').first().click();
+   await p.locator('.orbit-home > .adaptive-water [data-action="water"][data-delta="250"]:visible').first().click();
    await waitForState(d=>S.water[d]===250,yesterday);
    assert.equal(await p.locator('[data-orbit-remember="day-metrics"]').getAttribute("open"),"");
    await p.locator('[data-action="water"][data-delta="250"]').click();
    await waitForState(d=>S.water[d]===500,yesterday);
    assert.equal((await state()).water[yesterday],500);
    // Simulate a burst before the first IndexedDB transaction commits.
-   await p.locator('[data-orbit-remember="day-metrics"] [data-action="water"][data-delta="250"]:visible').first().evaluate(el=>{for(let i=0;i<6;i++)el.click();});
+   await p.locator('.orbit-home > .adaptive-water [data-action="water"][data-delta="250"]:visible').first().evaluate(el=>{for(let i=0;i<6;i++)el.click();});
    await p.locator("#dateInput").fill(current);
    await p.evaluate(()=>waterWrites);
    assert.equal((await state()).water[yesterday],2000);
@@ -222,6 +222,8 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await nav("home");await p.locator(".orbit-home .orbit-recovery-link").click();
    await p.locator(".orbit-sleep").waitFor();await action("athlete-recovery");
    await p.locator('#athleteRecovery input[name="sleep"]').fill("7.5");
+   assert.equal(await p.locator("#recoveryExtra").getAttribute("open"),null);
+   await p.locator("#recoveryExtra > summary").click();
    await p.locator('#athleteRecovery input[name="pulse"]').fill("62");
    await p.locator('#athleteRecovery input[name="readiness"][value="4"]').check();
    await p.locator('#athleteRecovery button[type=submit]').click();await stable();
