@@ -56,7 +56,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await swipe(8,80);assert.equal(await week(),current);
    await swipe(-85,5);assert.equal(await week(),await p.evaluate(()=>shift(today(),7)));
    await swipe(85,5);assert.equal(await week(),current);
-   await nav("progress");await p.locator('[data-signature-target="progress-body"]').click();
+   await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-body");
    await p.locator('.orbit-body-overview [data-section="settings-profile"]').click();
    await p.locator("#personForm").waitFor({state:"visible"});
    assert.equal(await p.locator(".orbit-settings-index").isVisible(),false);
@@ -232,14 +232,14 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.match(await p.locator(".family-sleep-coverage").innerText(),/Вручную: 1 · устройство: 0/);
    assert.equal(await p.locator(".family-sleep-actions [data-action=athlete-recovery]").count(),1);
    await action("orbit-back");assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
-   await nav("progress");await p.locator('[data-signature-target="progress-body"]').click();
+   await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-body");
    await p.locator('.orbit-body-overview [data-action="weight"]').click();
    await p.locator('#weightForm input[name="kg"]').fill("83.4");await submit("weightForm");await stable();
    assert.equal((await state()).weights.find(x=>x.date===current).kg,83.4);
    await p.reload();await p.locator(".orbit-home").waitFor();assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
  });
  await scenario("analytics: real observations, measurement change and confirmed nutrition only",async()=>{
-   await nav("progress");await p.locator('[data-signature-target="progress-comparison"]').click();
+   await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-comparison");
    await p.locator("#chartKind").selectOption("weight");
    assert.match(await p.locator(".family-chart-summary").innerText(),/83[,.]4/);
    assert.match(await p.locator(".family-chart-summary").innerText(),/Нужны две разные даты/);
@@ -254,7 +254,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
      s.measurements=[...(s.measurements||[]).filter(x=>x.date!==today()),{date:today(),waist:95,hips:null,chest:null,arm:null,bodyFat:20}];
    })),true);
    await p.evaluate(()=>render());
-   await p.locator('[data-signature-target="progress-body"]').click();
+   await p.locator("#familyProgressSection").selectOption("progress-body");
    assert.equal(await p.locator(".family-composition-track").count(),1);
    assert.match(await p.locator(".family-composition-labels").first().innerText(),/16[,.]7 кг/);
    assert.match(await p.locator(".family-composition-labels").first().innerText(),/66[,.]7 кг/);
@@ -495,7 +495,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.locator(".family-module-nutrition").count(),1);assert.equal(await p.locator('#nav [data-page="sport"]').count(),0);
    await nav("food");assert.equal(await p.locator('[data-signature-target="food-recipes"]').count(),0);
    await nav("progress");assert.equal(await p.locator('[data-signature-target="progress-recovery"]').count(),0);
-   await p.locator('[data-signature-target="progress-comparison"]').click();
+   await p.locator("#familyProgressSection").selectOption("progress-comparison");
    assert.deepEqual(await p.locator("#chartKind option").evaluateAll(xs=>xs.map(x=>x.value)),["food","protein","fatIntake","carbs","fiber"]);
    assert.ok(await p.locator("#healthMetricA option").count()>5);
    assert.equal(await p.locator('#healthMetricA option[value="weight"],#healthMetricA option[value="sleep"]').count(),0);
@@ -506,10 +506,10 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await setModules(["athlete"]);await nav("home");
    assert.equal(await p.locator(".family-module-nutrition").count(),0);assert.equal(await p.locator('#nav [data-page="food"]').count(),0);
    await nav("sport");await p.locator(".orbit-training-hero").waitFor();
-   await nav("progress");await p.locator('[data-signature-target="progress-comparison"]').click();
+   await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-comparison");
    assert.equal(await p.locator("#chartKind").inputValue(),"workout");
    assert.equal(await p.locator('#healthMetricA option[value="k"],#healthMetricA option[value="weight"]').count(),0);
-   await setModules(["athlete","recovery"]);await nav("progress");await p.locator('[data-signature-target="progress-comparison"]').click();
+   await setModules(["athlete","recovery"]);await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-comparison");
    await p.locator("#healthMetricA").selectOption("minutes");await p.locator("#healthMetricB").selectOption("sleep");
    assert.equal(await p.locator("#healthMetricA").inputValue(),"minutes");assert.equal(await p.locator("#healthMetricB").inputValue(),"sleep");
    assert.equal(await p.locator('#healthMetricA option[value="k"]').count(),0);
