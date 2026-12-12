@@ -184,6 +184,9 @@ function athleteRepeatButton(row,index,history){
   const label=num(v.reps)+(row.unit==="seconds"?" с":" повт.")+(row.mode==="body"?"":" · "+num(v.load,1)+" кг");
   return '<button type="button" class="btn secondary family-set-repeat" data-action="athlete-repeat-values"><span>Как '+(v.origin==="current"?"предыдущий подход":"в прошлый раз")+'</span><b>'+esc(label)+'</b></button>';
 }
+function athleteCompletedSetLabel(row,set,index){
+  return "Подход "+(index+1)+" · "+num(set.reps,1)+(row.unit==="seconds"?" с":" повт.")+(row.mode==="body"?" · вес тела":" · "+num(set.load,1)+" кг");
+}
 function drawLive() {
   const root = $("#athlete-rows");
   if (!root || !liveWorkout) return;
@@ -224,14 +227,14 @@ function drawLive() {
           (
             s,
             j,
-          ) => `<div class="athlete-set ${s.done ? "athlete-set-done" : ""}" data-set-index="${j}"><div class="athlete-set-main"><span>${j + 1}</span>
+          ) => `<div class="athlete-set ${s.done ? "athlete-set-done" : ""}" data-set-index="${j}">${s.done?`<details class="family-completed-set" data-detail="${i}-${j}-completed" ${openSets.has(i+"-"+j+"-completed")?"open":""}><summary>✓ ${esc(athleteCompletedSetLabel(e,s,j))}</summary>`:""}<div class="athlete-set-main"><span>${j + 1}</span>
         ${liveNumber("reps", e.unit === "seconds" ? "Секунды" : "Повторы", s.reps, 1, 1000)}
         ${e.mode !== "body" ? liveNumber("load", "Кг", s.load, 0, 1000, 0.1) : '<span class="muted">Вес тела</span>'}
-        <button class="iconbtn" data-action="athlete-check" aria-pressed="${s.done}" aria-label="Отметить подход ${j + 1}">✓</button>
+        <button class="iconbtn" data-action="athlete-check" aria-pressed="${s.done}" aria-label="${s.done?"Снять отметку с подхода":"Отметить подход"} ${j + 1}">✓</button>
       </div>${s.done?"":atelierWorkoutStepper(e,s)+athleteRepeatButton(e,j,prior)}<details data-detail="${i}-${j}" ${openSets.has(i + "-" + j) ? "open" : ""}><summary>${Athlete.setKinds[s.kind]} подход · параметры</summary>
       <label>Тип подхода<select data-athlete-value="kind">${athleteOptions(Athlete.setKinds, s.kind)}</select></label>
       <div class="grid">${liveNumber("rest", "Отдых, с", s.rest, 0, 3600)}${liveNumber("rpe", "Усилие, RPE", s.rpe, 1, 10, 0.5)}${liveNumber("rir", "Повторы в запасе", s.rir, 0, 10)}</div>
-      <button class="btn plain" data-action="athlete-set-remove" ${e.sets.length === 1 ? "disabled" : ""}>Удалить подход</button></details></div>`,
+      <button class="btn plain" data-action="athlete-set-remove" ${e.sets.length === 1 ? "disabled" : ""}>Удалить подход</button></details>${s.done?"</details>":""}</div>`,
         )
         .join("")}
       <button class="btn plain" data-action="athlete-set-add">Добавить подход</button>
