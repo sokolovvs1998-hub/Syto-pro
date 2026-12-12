@@ -2411,6 +2411,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         await page.evaluate(() => SytoArchive.current().length),
         8620,
       );
+      if ((await page.locator("#foodOtherMethods").getAttribute("open"))===null) await page.locator("#foodOtherMethods > summary").click();
       await click(page, "ocr-open");
       const fixture = labelFixture(2);
       await page.locator("#ocrGallery").setInputFiles({
@@ -2445,6 +2446,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         .locator("#cartRows")
         .getByText(/ЙОГУРТ/i)
         .waitFor();
+      if ((await page.locator("#foodOtherMethods").getAttribute("open"))===null) await page.locator("#foodOtherMethods > summary").click();
       await click(page, "food-photo-cart");
       await page.locator("#foodPhotoForm [name=gallery]").setInputFiles({
         name: "photo.svg",
