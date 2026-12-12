@@ -113,6 +113,29 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="portion-history-fixture");})),true);
    await p.evaluate(()=>render());
  });
+ await scenario("habitual foods: same meal context, last portion, draft-only and duplicate prevention",async()=>{
+   await nav("food");
+   assert.equal(await p.evaluate(()=>change(s=>{
+     const base=s.food.find(x=>x.date===day&&x.meal==="Завтрак");
+     for(let i=1;i<=2;i++)s.food.push({...structuredClone(base),id:"habit-fixture-"+i,date:shift(day,-i),grams:150+i*25,quantity:undefined});
+   })),true);
+   await p.evaluate(()=>render());
+   await p.locator('[data-action="orbit-meal-add"][data-meal="Завтрак"]').click();
+   const shortcut=p.locator('#habitualMealFoods [data-action="habitual-food-add"]').first();
+   await shortcut.waitFor({state:"visible"});
+   assert.match(await shortcut.innerText(),/175 г/);
+   const before=(await state()).food.length;
+   await shortcut.click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"175");
+   assert.equal(await shortcut.isDisabled(),true);
+   assert.equal((await state()).food.length,before);
+   assert.equal(await p.evaluate(()=>loadScanDraft().meal.items[0].grams),175);
+   await p.locator("#foodSearch").fill("рис");
+   await p.locator("#habitualMealFoods").waitFor({state:"hidden"});
+   await action("close");await stable();
+   assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>!x.id.startsWith("habit-fixture-"));})),true);
+   await p.evaluate(()=>{clearScanDraft();render();});
+ });
  await scenario("daily meal shortcuts: preview, additive entry and repeat without silent writes",async()=>{
    const preview=p.locator('.orbit-meal[data-meal="Завтрак"] .family-meal-preview');
    await preview.waitFor({state:"visible"});
