@@ -383,7 +383,20 @@ function byDate(collection, date) {
 const dayFood = (d) => byDate("food", d),
   daySport = (d) => byDate("sport", d),
   daySupp = (d) => byDate("supps", d);
-const totals = (d) => E.sum(dayFood(d), daySupp(d));
+// Derived values belong to one immutable committed diary snapshot only.
+function familySnapshotCache(limit){
+ let owner,values=new Map();
+ return (snapshot,key,compute)=>{
+   if(owner!==snapshot){owner=snapshot;values=new Map();}
+   if(values.has(key))return values.get(key);
+   const value=compute();
+   if(values.size>=limit)values.delete(values.keys().next().value);
+   values.set(key,value);
+   return value;
+ };
+}
+const dailyTotalsCache=familySnapshotCache(800);
+const totals = (d) => dailyTotalsCache(S,d,()=>Object.freeze(E.sum(dayFood(d), daySupp(d))));
 // A committed diary snapshot is immutable; index its target history once.
 let goalIndexSnapshot, goalIndex=[];
 function indexedTargetAt(history,date){
@@ -1962,7 +1975,11 @@ function dates22(n, end) {
 }
 const average22 = (a) =>
   a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-function period22(n, end) {
+const familyPeriodCache=familySnapshotCache(4);
+function period22(n,end){
+  return familyPeriodCache(S,n+"/"+end,()=>computePeriod22(n,end));
+}
+function computePeriod22(n, end) {
   const ds = dates22(n, end);
   const rows = ds.map((d) => ({
     d,
@@ -2123,13 +2140,14 @@ function progress22() {
     p = period22(length, end),
     tr = trend22(end),
     prev = period22(length, shift(end, -length)),
+    dateSet = new Set(p.ds),
     ww = S.weights
-      .filter((w) => p.ds.includes(w.date))
+      .filter((w) => dateSet.has(w.date))
       .sort((a, b) => b.date.localeCompare(a.date)),
     ms = (S.measurements || [])
-      .filter((w) => p.ds.includes(w.date))
+      .filter((w) => dateSet.has(w.date))
       .sort((a, b) => a.date.localeCompare(b.date)),
-    wb = (S.wellbeing || []).filter((w) => p.ds.includes(w.date)),
+    wb = (S.wellbeing || []).filter((w) => dateSet.has(w.date)),
     sleep = wb.filter((x) => x.sleep !== null).map((x) => x.sleep),
     mood = wb.filter((x) => x.mood !== null).map((x) => x.mood);
   const labs = {

@@ -467,6 +467,22 @@ test("Orbit large diary: real annual analytics, historical goals and reload",{ti
  assert.ok(Math.abs(result.mean-fixture.expected)<.001);assert.equal(result.current,1800);assert.equal(result.historical,2100);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  t.diagnostic("Annual analytics switch (CI, not handset): "+elapsed+" ms");
+ const cacheCheck=await p.evaluate(async()=>{
+   const dates=dates22(365,day),first=period22(365,day),health=familyHealthRows(dates),nutrition=totals(day),source=healthSource();
+   const repeat=first===period22(365,day)&&health===familyHealthRows(dates)&&nutrition===totals(day)&&source===healthSource();
+   const before=performance.now();for(let i=0;i<20;i++){period22(365,day);familyHealthRows(dates);}
+   const cachedMs=performance.now()-before;
+   const baseline=performance.now();for(let i=0;i<20;i++){computePeriod22(365,day);SytoHealthAnalytics.rows(dates,healthSource());}
+   const uncachedMs=performance.now()-baseline;
+   if(!await change(s=>{s.food.push({...s.food[0],id:"cache-invalidation",date:day});}))throw Error("cache fixture failed");
+   const updated=period22(365,day),fresh=familyHealthRows(dates);
+   const invalidated=updated!==first&&fresh!==health&&healthSource()!==source&&totals(day)!==nutrition&&totals(day).k>nutrition.k&&!completeDay(day);
+   if(!await change(s=>{s.food=s.food.filter(x=>x.id!=="cache-invalidation");}))throw Error("fixture cleanup");
+   if(!await change(s=>{s.completedDays.push({date:day});}))throw Error("confirmation restore");
+   return {repeat,invalidated,cachedMs,uncachedMs};
+ });
+ assert.equal(cacheCheck.repeat,true);assert.equal(cacheCheck.invalidated,true);
+ t.diagnostic("20 annual calculations in same snapshot: cached "+cacheCheck.cachedMs.toFixed(2)+" ms, recomputed "+cacheCheck.uncachedMs.toFixed(2)+" ms (browser CI, not handset)");
  await p.reload();await p.locator(".orbit-home").waitFor();
  assert.equal(await p.evaluate(()=>S.food.length),10000);assert.equal(await p.evaluate(()=>completeDay(today())),true);
  assert.deepEqual(errors,[]);

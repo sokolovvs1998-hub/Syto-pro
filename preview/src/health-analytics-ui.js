@@ -9,20 +9,27 @@ function importedHealthSeries(type) {
   if (!healthSeries.has(type)) healthSeries.set(type,Health.daily(Health.state(S),type));
   return healthSeries.get(type);
 }
+let healthSourceOwner,healthSourceCache;
 function healthSource(){
+  if(healthSourceOwner===S&&healthSourceCache)return healthSourceCache;
   const weight=new Map(S.weights.map(w=>[w.date,w.kg]));
   const measures=new Map((S.measurements||[]).map(w=>[w.date,w]));
   const recovery=new Map(Athlete.state(S).recovery.map(w=>[w.date,w]));
-  return {food:dayFood,supp:daySupp,closed:completeDay,goal:goalsAt,workouts:daySport,
+  healthSourceOwner=S;
+  return healthSourceCache={food:dayFood,supp:daySupp,closed:completeDay,goal:goalsAt,workouts:daySport,
     imported:(kind,d)=>importedHealthSeries(kind).observations.get(d),
     weight:d=>weight.get(d),measure:d=>measures.get(d),recovery:d=>{
       const old=byDate("wellbeing",d)[0],r=recovery.get(d);
       return {...r,sleep:old?old.sleep:r?.sleep,feeling:old?old.mood:r?.feeling,energy:old?.energy??null};
     }};
 }
+const familyHealthRowsCache=familySnapshotCache(4);
+function familyHealthRows(dates){
+  return familyHealthRowsCache(S,dates.join("/"),()=>SytoHealthAnalytics.rows(dates,healthSource()));
+}
 function healthAnalyticsPanel(dates){
-  const A=SytoHealthAnalytics,source=healthSource();
-  const data=A.rows(dates,source),previous=A.rows(dates22(dates.length,shift(dates[0],-1)),source);
+  const A=SytoHealthAnalytics;
+  const data=familyHealthRows(dates),previous=familyHealthRows(dates22(dates.length,shift(dates[0],-1)));
   const size=healthBucket==="auto"?(dates.length<=31?1:7):Number(healthBucket);
   const buckets=A.buckets(data,size),rangeKey=dates[0]+"/"+dates.at(-1)+"/"+size;
   if(rangeKey!==healthRangeKey){healthRangeKey=rangeKey;healthSelection=buckets.length-1;}
