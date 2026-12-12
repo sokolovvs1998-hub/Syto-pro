@@ -42,3 +42,15 @@ test("workspace presets are editable, reversible and never write diary data",()=
  const copy=preset("full");copy.pop();assert.deepEqual(preset("full"),ids);
  assert.equal(preset("constructor"),null);
 });
+
+test("single-purpose workspaces land on their own analytics while combinations keep comparison",()=>{
+ const {landing}=new Function("localStorage",s.slice(0,s.indexOf("function familyModuleSettings("))+";return {landing:familyDefaultProgress};")({getItem:()=>null});
+ const all=["nutrition","kitchen","athlete","recovery","body"];
+ const routes={nutrition:"progress-nutrition",athlete:"progress-sport",recovery:"progress-recovery",body:"progress-body"};
+ for(let bits=1;bits<32;bits++){
+   const enabled=all.filter((_,i)=>bits&(1<<i)),relevant=enabled.filter(x=>x!=="kitchen");
+   const expected=relevant.length===1?routes[relevant[0]]:"progress-comparison";
+   assert.equal(landing(enabled),expected);
+   if(relevant.length)assert.equal(section(expected,enabled),true);
+ }
+});
