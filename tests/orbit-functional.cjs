@@ -187,6 +187,19 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(saved.exercises[0].sets.length,1);assert.equal(saved.exercises[0].sets[0].load,60);
    assert.equal(await draft(),null);
  });
+ await scenario("strength records use saved sets and separate load modes",async()=>{
+   await p.evaluate(()=>openStrengthHistory(Exercises.search("",{custom:Athlete.state(S).custom}).find(e=>e.id==="bench-press"),"implement"));
+   await p.locator(".family-strength-records").waitFor();
+   assert.match(await p.locator(".family-strength-record").first().innerText(),/60\s*кг/);
+   assert.match(await p.locator(".family-strength-record").last().innerText(),/8\s*повт/);
+   assert.equal(await p.locator(".family-strength-point").count(),1);
+   await p.locator("#athlete-strength-mode").selectOption("assist");
+   assert.equal(await p.locator(".family-strength-point").count(),0);
+   assert.match(await p.locator(".family-strength-record").innerText(),/Нет подтверждённых данных/);
+   await p.locator("#athlete-strength-mode").selectOption("implement");
+   assert.match(await p.locator(".family-strength-record").first().innerText(),/60\s*кг/);
+   await action("close");await stable();
+ });
  await scenario("backup: checksum envelope contains actual records and restore preserves them",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();
    const downloaded=p.waitForEvent("download");await action("export");const file=await fs.readFile(await (await downloaded).path());

@@ -145,50 +145,36 @@ function templateSearch() {
 function progressionCard(result,unit){
   return `<section class="entry"><h3>Следующая нагрузка</h3><b>${esc(result.title)}</b><p>${esc(result.reason)}</p><p class="muted">${result.lastDate?"Последняя запись: "+dateLabel(result.lastDate)+" · ":""}${result.dates||0} дат с рабочими подходами${unit==="reps"?" · ориентир "+result.min+"–"+result.max+" повт.":""}. Это подсказка, не назначение веса.</p></section>`;
 }
+function strengthRecordCards(records,mode,unit){
+  const weightLabel=mode==="added"?"Максимальный доп. вес":"Максимальный рабочий вес";
+  const repLabel=unit==="seconds"?"Лучшее время подхода":"Максимум повторений";
+  const card=(label,record,suffix)=>'<div class="family-strength-record"><small>'+label+'</small><strong>'+(record?num(record.value,1)+' <small>'+suffix+'</small>':"—")+'</strong><span>'+(record?esc(dateLabel(record.date)):"Нет подтверждённых данных")+'</span></div>';
+  return '<div class="family-strength-records">'+(records.metric==="kg"?card(weightLabel,records.bestLoad,"кг"):"")+card(repLabel,records.bestReps,unit==="seconds"?"с":"повт.")+'</div>';
+}
+function strengthTrend(records){
+ const daily=records.daily,scale=Math.max(1,...daily.map(p=>p.value));
+ const unit=records.metric==="kg"?"кг":records.metric==="seconds"?"с":"повт.";
+ if(!daily.length)return "";
+ return '<section class="family-strength-trend"><h3>Динамика результатов</h3><p class="muted">'+(records.metric==="kg"?"Максимальный вес":"Лучший результат подхода")+' за каждую дату · '+daily.length+' дн.</p>'+daily.map(p=>'<div class="family-strength-point"><span>'+esc(dateLabel(p.date))+'</span><div class="family-track" aria-hidden="true"><i style="width:'+p.value/scale*100+'%"></i></div><b>'+num(p.value,1)+' '+unit+'</b></div>').join("")+'</section>';
+}
 function openStrengthHistory(exercise, mode = exercise.loadMode) {
-  const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit).filter(row=>row.date<=day),
-    stats = Athlete.stats(rows, mode, exercise.unit);
-  const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf:day,recovery:Athlete.state(S).recovery});
-  const external = ["implement", "added"].includes(mode);
-  const byDay = new Map();
-  for (const row of rows) {
-    if (!byDay.has(row.date)) byDay.set(row.date, []);
-    byDay.get(row.date).push(row);
-  }
-  const daily = [...byDay]
-    .slice(0, 10)
-    .reverse()
-    .map(([date, sessions]) => {
-      const report = Athlete.stats(sessions, mode, exercise.unit);
-      return { date, value: external ? report.load : report.reps };
-    })
-    .filter((x) => x.value !== null);
-  const scale = Math.max(1, ...daily.map((x) => x.value));
+  const asOf=day>today()?today():day;
+  const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit).filter(row=>row.date<=asOf)
+    .map(row=>({...row,sets:row.sets.filter(s=>s.done===true&&Athlete.validSet(s))})).filter(row=>row.sets.length);
+  const stats = Athlete.stats(rows, mode, exercise.unit),records=Athlete.strengthRecords(rows,mode,exercise.unit,asOf);
+  const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf,recovery:Athlete.state(S).recovery});
   openSheet(
     "История упражнения",
     `<h3>${esc(exercise.name)}</h3><label>Вариант веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
+    <p class="muted">Результаты по ${esc(dateLabel(asOf))} · только подтверждённые подходы без разминки в рекордах.</p>
+    ${strengthRecordCards(records,mode,exercise.unit)}
+    ${strengthTrend(records)}
+    ${rows.length?`<p>Записей: ${stats.sessions} · подходов без разминки: ${records.sets}</p>
+    ${stats.volume !== null&&records.sets? `<p>Суммарный объём · ${num(stats.volume, 1)} кг·повт.</p>` : ""}
+    ${stats.estimate > 0 ? `<p class="muted">Расчётный максимум на одно повторение · ${num(stats.estimate, 1)} кг. Оценка Эпли по подходам до 10 повторов, не фактический рекорд.</p>` : ""}
     ${progressionCard(advice,exercise.unit)}
-    ${
-      rows.length
-        ? `<p>Записей: ${stats.sessions} · рабочих подходов: ${stats.sets} · максимум за подход: ${stats.reps} ${exercise.unit === "seconds" ? "с" : "повт."}</p>
-    ${stats.load !== null ? `<p>Максимальный рабочий вес · ${num(stats.load, 1)} кг</p>` : ""}
-    ${stats.volume !== null ? `<p>Суммарный объём · ${num(stats.volume, 1)} кг·повт.</p>` : ""}
-    ${stats.estimate > 0 ? `<p class="muted">Расчётный максимум на одно повторение · ${num(stats.estimate, 1)} кг. Оценка Эпли по подходам до 10 повторов.</p>` : ""}
-    ${
-      daily.length > 1
-        ? `<details><summary>Динамика за последние ${daily.length} дат</summary>
-      ${daily.map((point) => `<div class="row"><span>${dateLabel(point.date)}</span><meter min="0" max="${scale}" value="${point.value}" aria-label="${dateLabel(point.date)}"></meter><b>${num(point.value, 1)} ${external ? "кг" : exercise.unit === "seconds" ? "с" : "повт."}</b></div>`).join("")}</details>`
-        : ""
-    }
-    ${rows
-      .slice(0, 40)
-      .map(
-        (r) =>
-          `<div class="entry"><b>${dateLabel(r.date)}</b>${exerciseNutritionText(r.date)}<p class="muted">${r.sets.map((s) => `${s.reps} ${exercise.unit === "seconds" ? "с" : "повт."}${mode !== "body" ? " · " + num(s.load, 1) + " кг" : ""}${s.kind === "warmup" ? " (разминка)" : ""}`).join(" / ")}</p></div>`,
-      )
-      .join("")}`
-        : '<p class="empty">Нет подходов для этого упражнения и варианта нагрузки.</p>'
-    }
+    <h3>История подходов</h3>
+    ${rows.slice(0,40).map(r=>`<div class="entry family-strength-history"><b>${dateLabel(r.date)}</b>${exerciseNutritionText(r.date)}<p class="muted">${r.sets.map(s=>`${s.reps} ${exercise.unit==="seconds"?"с":"повт."}${mode==="body"?" · вес тела":mode==="assist"?" · помощь "+num(s.load,1)+" кг":mode==="added"?" · доп. "+num(s.load,1)+" кг":" · "+num(s.load,1)+" кг"}${s.kind==="warmup"?" (разминка)":""}`).join(" / ")}</p></div>`).join("")}`:'<p class="empty">Нет подтверждённых подходов для этого упражнения и варианта нагрузки.</p>'}
     <button class="btn plain" data-action="athlete-library">К упражнениям</button>`,
   );
 }

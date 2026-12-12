@@ -464,6 +464,26 @@
       .reverse()
       .sort((a, b) => b.date.localeCompare(a.date));
   }
+  // Records are observed completed sets, not template defaults, warmups or estimates.
+  function strengthRecords(sessions,mode,unit,asOf){
+    const external=mode==="implement"||mode==="added";
+    const dated=new Map();
+    let bestLoad=null,bestReps=null,sets=0;
+    const best=(record,value,date)=>!record||value>record.value||(value===record.value&&date>record.date)?{value,date}:record;
+    for(const row of sessions){
+      if(!row.date||row.date>asOf)continue;
+      for(const s of row.sets||[]){
+        if(s?.done!==true||s.kind==="warmup"||!validSet(s))continue;
+        sets++;
+        bestReps=best(bestReps,s.reps,row.date);
+        if(external)bestLoad=best(bestLoad,s.load,row.date);
+        const value=external?s.load:s.reps;
+        dated.set(row.date,Math.max(dated.get(row.date)??0,value));
+      }
+    }
+    const daily=[...dated].sort(([a],[b])=>a.localeCompare(b)).slice(-10).map(([date,value])=>({date,value}));
+    return {bestLoad,bestReps,sets,daily,metric:external?"kg":unit==="seconds"?"seconds":"reps"};
+  }
   function stats(sessions, mode, unit) {
     const sets = sessions
       .flatMap((e) => e.sets)
@@ -720,5 +740,6 @@
     cycleWeek,
     plannedRows,
     stats,
+    strengthRecords,
   };
 })(globalThis);

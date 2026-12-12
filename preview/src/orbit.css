@@ -468,3 +468,16 @@
 .family-review-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
 .family-review-set b{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:355px){.family-review-set{grid-template-columns:1fr;gap:2px}.family-review-set b{text-align:left}}
+
+/* Family Beta: readable personal records and observed daily strength results. */
+.family-strength-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:8px}
+.family-strength-record,.family-strength-trend{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-width:0}
+.family-strength-record>small,.family-strength-record span{font-size:12px;color:var(--muted)}
+.family-strength-record strong{font-size:25px;font-variant-numeric:tabular-nums;color:var(--accent);overflow-wrap:anywhere}
+.family-strength-record strong small{font-size:12px;color:var(--muted)}
+.family-strength-trend h3,.family-strength-trend p{margin:0}
+.family-strength-point{display:grid;grid-template-columns:minmax(70px,1fr) minmax(35px,1fr) auto;gap:8px;align-items:center;min-height:30px;font-size:12px}
+.family-strength-point span{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.family-strength-point b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.family-strength-point .family-track{height:8px}
+.family-strength-history p{overflow-wrap:anywhere}
