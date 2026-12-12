@@ -262,10 +262,41 @@
   // Editing or importing an old entry must not make it the latest meal.
   // Sort a bounded copy by calendar date, with stable array order for ties.
   function recentEntries(entries, asOf, limit=100){
-    const rows=entries.map((entry,i)=>({entry,i})).filter(({entry})=>entry.date<=asOf);
-    rows.sort((a,b)=>a.entry.date.localeCompare(b.entry.date)||a.i-b.i);
+    // Keep the most recent N rows in a bounded min-heap. Array position
+    // resolves same-day ties exactly as the original stable date sort.
+    const compare=(a,b)=>a.entry.date.localeCompare(b.entry.date)||a.i-b.i;
+    const heap=[];
+    if(!Number.isSafeInteger(limit)||limit<=0){
+      const rows=entries.map((entry,i)=>({entry,i})).filter(({entry})=>entry.date<=asOf).sort(compare);
+      const recent=new Map();
+      rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
+      return recent;
+    }
+    for(let i=0;i<entries.length;i++){
+      const entry=entries[i];
+      if(entry.date>asOf)continue;
+      const row={entry,i};
+      if(heap.length<limit){
+        heap.push(row);
+        let j=heap.length-1;
+        while(j>0){
+          const parent=(j-1)>>>1;
+          if(compare(heap[parent],heap[j])<=0)break;
+          [heap[parent],heap[j]]=[heap[j],heap[parent]];j=parent;
+        }
+      }else if(compare(row,heap[0])>0){
+        heap[0]=row;
+        let j=0;
+        while(2*j+1<heap.length){
+          let child=2*j+1;
+          if(child+1<heap.length&&compare(heap[child+1],heap[child])<0)child++;
+          if(compare(heap[j],heap[child])<=0)break;
+          [heap[j],heap[child]]=[heap[child],heap[j]];j=child;
+        }
+      }
+    }
     const recent=new Map();
-    rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
+    heap.sort(compare).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
     return recent;
   }
   // Coalesce expensive asynchronous catalog work, not the immediate local results.
