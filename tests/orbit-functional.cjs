@@ -137,6 +137,25 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="repeat-dinner-fixture"&&!(x.date===day&&x.meal==="Ужин"));})),true);
    await p.evaluate(()=>render());
  });
+ await scenario("back closes a food form without saving diary and exposes its resumable draft",async()=>{
+   await p.locator('[data-action="orbit-meal-add"][data-meal="Завтрак"]').click();
+   await p.locator("#foodSearch").fill("рис длиннозёрный отварной");
+   await p.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+   await p.locator("#cartRows input[type=number]").first().fill("123");
+   assert.equal(await p.evaluate(()=>window.SytoHandleBack()),true);
+   await p.locator("#sheet").waitFor({state:"hidden"});
+   assert.equal(await p.locator("#foodDraftResume [data-action=resume-food-draft]").count(),1);
+   assert.equal((await state()).food.length,1);
+   await action("resume-food-draft");
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"123");
+   await p.keyboard.press("Escape");await p.locator("#sheet").waitFor({state:"hidden"});
+   assert.equal(await p.evaluate(()=>loadScanDraft().meal.items[0].grams),123);
+   await p.evaluate(()=>{clearScanDraft();refreshDraftResume();});
+   assert.equal(await p.evaluate(()=>window.SytoHandleBack()),true);
+   await p.locator(".orbit-home").waitFor();
+   assert.equal(await p.evaluate(()=>window.SytoHandleBack()),false);
+   await nav("food");
+ });
  await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
    await p.locator('[data-orbit-remember="meal-details"] > summary').click();
    await p.locator('[data-action="food-photo"][data-meal="Завтрак"]').click();

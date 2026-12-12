@@ -36,11 +36,11 @@ function clearScanDraft() {
 function rememberScanDraft() {
   const form = $("#sheet[open] form");
   const mode = form?.id;
-  if (!draftForms.includes(mode)) return;
+  if (!draftForms.includes(mode)) return true;
   if(mode==="batchForm"&&!cart.length&&!editedMeal&&!cartPlan?.slot){
     const previous=loadScanDraft();
     if(previous?.mode==="batchForm"&&previous.meal?.day===cartDay&&previous.meal?.meal===form.elements.meal.value&&!previous.meal?.editing&&!previous.meal?.plan?.slot)clearScanDraft();
-    return;
+    return true;
   }
   const fields = Object.fromEntries(
     [...new FormData(form)]
@@ -71,7 +71,10 @@ function rememberScanDraft() {
   };
   const raw = JSON.stringify(draft);
   // Avoid storing file bytes or data URLs in draft storage.
-  if (raw.length > 400_000) return;
+  if (raw.length > 400_000) {
+    notify("Черновик слишком большой. Сохраните запись или уменьшите количество позиций.");
+    return false;
+  }
   let stored = false;
   try {
     localStorage.setItem(scanDraftKey, raw);
@@ -85,11 +88,16 @@ function rememberScanDraft() {
     notify("Браузер не смог сохранить черновик. Оставьте форму открытой.");
     draftWarned = true;
   }
+  return stored;
 }
 function resumeDraftPanel() {
-  return loadScanDraft()
+  return '<div id="foodDraftResume">'+(loadScanDraft()
     ? '<button class="btn secondary" data-action="resume-food-draft">Продолжить черновик</button>'
-    : "";
+    : "")+'</div>';
+}
+function refreshDraftResume(){
+ const el=document.getElementById("foodDraftResume");
+ if(el)el.innerHTML=loadScanDraft()?'<button class="btn secondary" data-action="resume-food-draft">Продолжить черновик</button>':"";
 }
 function restoreSavedForm(form, fields) {
   for (const [name, value] of Object.entries(fields || {})) {

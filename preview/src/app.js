@@ -634,6 +634,32 @@ function openSheet(title, html) {
 function closeSheet() {
   if ($("#sheet").open) $("#sheet").close();
 }
+function dismissSheet(){
+  if(!$("#sheet").open)return false;
+  if(busy){notify("Дождитесь сохранения записи.");return true;}
+  if(!rememberScanDraft()){notify("Не удалось сохранить черновик. Сохраните запись перед закрытием.");return true;}
+  closeSheet();refreshDraftResume();return true;
+}
+function familyBackDestination({sheet,writing,section,view,screen}){
+ if(writing)return "stay";
+ if(sheet)return "sheet";
+ if(screen==="settings"&&section)return "settings";
+ if(screen==="home"&&view==="recover")return "home";
+ if(screen==="planner")return "food";
+ if(screen!=="home")return "home";
+ return "background";
+}
+function familyHandleBack(){
+ const action=familyBackDestination({sheet:$("#sheet").open,writing:busy,section:orbitEnabled()&&orbitSettingsOpen,view:adaptiveFocus,screen:page});
+ if(action==="stay"){notify("Дождитесь сохранения записи.");return true;}
+ if(action==="sheet")return dismissSheet();
+ if(action==="settings"){orbitSettingsView(false);window.scrollTo(0,0);document.querySelector(".orbit-settings-index button")?.focus({preventScroll:true});return true;}
+ if(action==="background")return false;
+ page=action;if(page==="home")adaptiveFocus="fuel";
+ render();window.scrollTo(0,0);return true;
+}
+window.SytoHandleBack=familyHandleBack;
+$("#sheet").addEventListener("cancel",e=>{e.preventDefault();dismissSheet();});
 $("#sheet").addEventListener("close", () => {
   const toast=$("#toast");
   if(toast.parentElement!==document.body)document.body.append(toast);
@@ -854,7 +880,7 @@ document.addEventListener("click", async (ev) => {
       render();
       break;
     case "close":
-      closeSheet();
+      dismissSheet();
       break;
     case "orbit-favorites":
       foodPicker();
