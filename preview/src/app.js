@@ -2655,6 +2655,32 @@ function foodHabitsPanel(length, end, summary, previousSummary) {
     </details>`;
 }
 
+let familyDigestCache;
+function familyWeekDigest(){
+  const end=day>=today()?shift(today(),-1):day;
+  const modules=familyEnabledModules.join(",");
+  if(familyDigestCache?.state!==S||familyDigestCache.end!==end||familyDigestCache.modules!==modules){
+    const rows=intelligenceRows(7,end);
+    familyDigestCache={state:S,end,modules,result:SytoIntelligence.weekDigest(rows,familyEnabledModules)};
+  }
+  const digest=familyDigestCache.result;
+  if(!digest?.items.length)return "";
+  const routes={nutrition:"progress-nutrition",athlete:"progress-sport",recovery:"progress-recovery",body:"progress-body"};
+  const format=item=>{
+    const {key,value,count}=item;
+    if(key==="logged")return ["Дневник питания",value+" из 7 дн."];
+    if(key==="calories")return ["Среднее за "+count+" полных дн.",num(value)+" ккал"];
+    if(key==="sessions")return ["Записано тренировок",num(value)+" · "+count+" дн."];
+    if(key==="sleep")return ["Средний сон · "+count+" дн.",num(value,1)+" ч"];
+    if(key==="sleepCount")return ["Дни с записью сна",value+" из 7"];
+    if(key==="weightChange")return ["Вес между "+count+" замерами",signed22(value,1)+" кг"];
+    return ["Вес · один замер",num(value,1)+" кг"];
+  };
+  return '<section class="card family-week-digest"><h2>Последние 7 дней</h2><p class="muted">'+esc(dateLabel(digest.start))+' — '+esc(dateLabel(digest.end))+'</p>'+digest.items.map(item=>{
+    const [label,value]=format(item);
+    return '<button type="button" class="family-digest-row" data-action="nav" data-page="progress" data-section="'+routes[item.module]+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+icon("right")+'</button>';
+  }).join("")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
+}
 let intelligenceReviewDays = 7;
 function intelligenceWeekPanel(expanded = false) {
   const length = intelligenceReviewDays;
