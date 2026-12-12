@@ -346,6 +346,18 @@ function createExerciseForm() {
     <div class="grid"><label>Единица<select name="unit">${athleteOptions({ reps: "Повторы", seconds: "Секунды" }, "reps")}</select></label><label>Учёт веса<select name="loadMode">${athleteOptions(Athlete.loadModes, "body")}</select></label></div><label>Тип нагрузки<select name="type">${athleteOptions({ strength: "Силовая", functional: "Функциональная" }, "strength")}</select></label><label>Техника<textarea name="technique" maxlength="500"></textarea></label><button class="btn full">Сохранить упражнение</button></form>`,
   );
 }
+function workoutReviewRows(draft){
+ return draft.exercises.map(row=>({
+   name:row.name,unit:row.unit,mode:row.mode,total:row.sets.length,
+   sets:row.sets.map((s,i)=>({...s,index:i+1})).filter(s=>s.done===true&&Athlete.validSet(s))
+ })).filter(row=>row.sets.length);
+}
+function workoutReviewCards(draft){
+ return workoutReviewRows(draft).map(row=>'<section class="family-review-exercise"><div class="row between wrap"><b>'+esc(row.name)+'</b><small>'+row.sets.length+' / '+row.total+' подх.</small></div>'+row.sets.map(s=>{
+   const load=row.mode==="body"?"Вес тела":(row.mode==="assist"?"Помощь ":row.mode==="added"?"+ ":"")+num(s.load,1)+" кг";
+   return '<div class="family-review-set"><small>№ '+s.index+' · '+esc(Athlete.setKinds[s.kind])+'</small><b>'+num(s.reps)+(row.unit==="seconds"?" с":" повт.")+' · '+esc(load)+'</b></div>';
+ }).join("")+'</section>').join("");
+}
 function showWorkoutReview() {
   const doneRows = Athlete.completed(liveWorkout);
   if (!doneRows.length) {
@@ -359,7 +371,7 @@ function showWorkoutReview() {
   const completed = doneRows.reduce((total, e) => total + e.sets.length, 0);
   openSheet(
     "Итоги тренировки",
-    `<form id="athleteFinish"><p>Упражнений: ${doneRows.length} · выполнено подходов: ${completed} из ${all}.</p>
+    `<form id="athleteFinish"><section class="family-workout-summary"><div><small>Упражнений</small><strong>${doneRows.length}</strong></div><div><small>Подходов</small><strong>${completed} / ${all}</strong></div></section>${completed<all?`<p class="notice" id="familyUnfinishedSets">Неотмеченные подходы (${all-completed}) не попадут в историю. Можно вернуться и завершить их.</p>`:""}<div class="family-review-list">${workoutReviewCards(liveWorkout)}</div>
     <label>Продолжительность, мин<input name="minutes" type="number" min="1" max="1440" required value="${Math.max(1, Math.min(1440, Math.round(Athlete.elapsed(liveWorkout, Date.now()) / 60000)))}"></label>
     <label>Общее усилие, RPE (по желанию)<input name="rpe" type="number" min="1" max="10" step="0.5"></label>
     <label>Масса для оценки расхода, кг<input name="kg" type="number" min="25" max="400" step="0.1" value="${latestAthleteWeight(liveWorkout.date) ?? ""}"></label>

@@ -172,7 +172,20 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.reload();await p.locator(".orbit-home").waitFor();await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();
    assert.equal(await p.locator("#athlete-progress").innerText(),"Подходы: 1 / 1");assert.equal((await draft()).exercises[0].sets[0].reps,8);
    await action("athlete-rest-end");assert.equal((await draft()).restUntil,null);
-   await action("close");await stable();
+   await action("athlete-set-add");
+   await action("athlete-review");
+   await p.locator("#athleteFinish").waitFor();
+   assert.equal(await p.locator(".family-review-set").count(),1);
+   assert.match(await p.locator(".family-review-set").innerText(),/8 повт.*60 кг/s);
+   assert.match(await p.locator("#familyUnfinishedSets").innerText(),/\(1\)/);
+   assert.equal((await state()).sport.length,0);
+   await action("athlete-back-live");
+   assert.equal((await draft()).exercises[0].sets.length,2);
+   await action("athlete-review");
+   await p.locator("#athleteFinish button[type=submit], #athleteFinish button:not([type])").first().click();await stable();
+   const saved=(await state()).sport.find(x=>x.id===before.id);
+   assert.equal(saved.exercises[0].sets.length,1);assert.equal(saved.exercises[0].sets[0].load,60);
+   assert.equal(await draft(),null);
  });
  await scenario("backup: checksum envelope contains actual records and restore preserves them",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();

@@ -450,3 +450,21 @@
 #athlete-rows .family-set-repeat b{flex:none;font-variant-numeric:tabular-nums}
 #athlete-rows .family-set-repeat:disabled{opacity:.5}
 @media(max-width:355px){#athlete-rows .family-set-repeat{flex-wrap:wrap}}
+
+/* Workout panels must not cover interactive sets in the scrollable sheet.
+   Keep the timer and footer in normal document flow even on short viewports. */
+#sheetbody .athlete-livebar,#sheetbody .athlete-live-footer{position:static;inset:auto;z-index:auto}
+#sheetbody:has(#athlete-rows){scroll-padding-block:4.5rem 1rem}
+:root[data-orbit]:not([data-orbit="off"]) #athlete-rest-panel .atelier-rest-reading{width:min(100%,112px)}
+:root[data-orbit]:not([data-orbit="off"]) #athlete-rest-panel #athlete-rest{font-size:25px}
+#athlete-rest-panel #athlete-rest-label{font-size:10px;max-width:85px;line-height:1.15}
+#sheetbody .athlete-rest-actions{justify-content:center}
+.family-workout-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.family-workout-summary>div,.family-review-exercise{display:grid;gap:6px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;min-width:0}
+.family-workout-summary small,.family-review-exercise small{font-size:12px;color:var(--muted)}
+.family-workout-summary strong{font-size:24px;font-variant-numeric:tabular-nums}
+.family-review-list{display:grid;gap:8px}
+.family-review-exercise b{overflow-wrap:anywhere}
+.family-review-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
+.family-review-set b{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:355px){.family-review-set{grid-template-columns:1fr;gap:2px}.family-review-set b{text-align:left}}
