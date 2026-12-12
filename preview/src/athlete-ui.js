@@ -62,9 +62,10 @@ function athletePanel() {
     <div class="atelier-sport-shortcuts"><button class="btn secondary" data-action="athlete-library">Библиотека упражнений</button>${!d?'<button class="btn secondary" data-action="athlete-repeat">Повторить занятие</button>':""}<button class="btn secondary" data-action="addsport">Записать активность</button></div>
     ${a.templates.length?`<details class="atelier-sport-templates"><summary>Мои программы · ${a.templates.length}</summary>${a.templates.map(t=>`<div class="entry row"><button class="btn secondary grow" data-action="athlete-template" data-id="${esc(t.id)}">${esc(t.name)}</button><button class="iconbtn" data-action="athlete-template-edit" data-id="${esc(t.id)}" aria-label="Изменить шаблон">${icon("edit")}</button></div>`).join("")}</details>`:""}</section>
     ${!orbitEnabled()&&typeof athleteCalendar==="function"?athleteCalendar():""}
-    ${typeof athleteRecoveryPanel==="function"?athleteRecoveryPanel():""}
+    ${typeof familyExerciseGoalsPanel==="function"?familyExerciseGoalsPanel():""}
+    ${typeof athleteRecoveryPanel==="function"&&familyHasModule("recovery")?athleteRecoveryPanel():""}
     ${typeof athleteStrengthPanel==="function"?athleteStrengthPanel():""}
-    ${typeof athleteNutritionCard==="function"?athleteNutritionCard(day):""}`;
+    ${typeof athleteNutritionCard==="function"&&familyHasModule("nutrition")?athleteNutritionCard(day):""}`;
 }
 function beginLive(name, rows = [], slot = null, date = day) {
   if (readLive()) return showLive();

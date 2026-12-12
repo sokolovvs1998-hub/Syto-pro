@@ -152,6 +152,44 @@
         w.exercises.every((e) => e.sets.every((s) => s.done)))
     );
   }
+  // A target is one observed set, not a combination of unrelated personal records.
+  function validExerciseGoal(g){
+    return !!g&&text(g.exerciseId,160)&&text(g.name)&&Object.hasOwn(loadModes,g.mode)&&["reps","seconds"].includes(g.unit)&&Number.isInteger(g.reps)&&n(g.reps,1,1000)&&(g.mode==="body"?g.load===null:n(g.load,0,1000));
+  }
+  const exerciseGoalKey=g=>JSON.stringify([g.exerciseId,g.mode,g.unit]);
+  function exerciseGoals(data){return state(data).exerciseGoals||[];}
+  function putExerciseGoal(data,goal){
+    if(!validExerciseGoal(goal))return false;
+    const existing=exerciseGoals(data),key=exerciseGoalKey(goal);
+    const next=existing.filter(g=>exerciseGoalKey(g)!==key);
+    if(next.length>=500)return false;
+    writable(data).exerciseGoals=[...next,{exerciseId:goal.exerciseId,name:goal.name,mode:goal.mode,unit:goal.unit,reps:goal.reps,load:goal.load}];
+    return true;
+  }
+  function removeExerciseGoal(data,goal){
+    const key=exerciseGoalKey(goal),existing=exerciseGoals(data),next=existing.filter(g=>exerciseGoalKey(g)!==key);
+    if(next.length===existing.length)return false;
+    writable(data).exerciseGoals=next;return true;
+  }
+  function exerciseGoalProgress(goal,sport,asOf){
+    if(!validExerciseGoal(goal)||typeof asOf!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||!Number.isFinite(Date.parse(asOf)))return null;
+    let achieved=null,bestReps=null,bestLoad=null,observations=0;
+    const loadMatches=s=>goal.mode==="body"||(goal.mode==="assist"?s.load<=goal.load:s.load>=goal.load);
+    for(const row of history(sport,goal.exerciseId,goal.mode,goal.unit)){
+      if(!row.date||row.date>asOf||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||!Number.isFinite(Date.parse(row.date)))continue;
+      for(const s of row.sets||[]){
+        if(s?.done!==true||s.kind!=="work"||!validSet(s))continue;
+        observations++;
+        const record={date:row.date,reps:s.reps,load:goal.mode==="body"?null:s.load};
+        if(loadMatches(s)){
+          if(!bestReps||s.reps>bestReps.reps||s.reps===bestReps.reps&&row.date>bestReps.date)bestReps=record;
+          if(s.reps>=goal.reps&&(!achieved||row.date<achieved.date))achieved=record;
+        }
+        if(goal.mode!=="body"&&s.reps>=goal.reps&&(!bestLoad||(goal.mode==="assist"?s.load<bestLoad.load:s.load>bestLoad.load)||s.load===bestLoad.load&&row.date>bestLoad.date))bestLoad=record;
+      }
+    }
+    return {achieved,bestReps,bestLoad,observations,ratio:bestReps?Math.min(1,bestReps.reps/goal.reps):null};
+  }
   function validState(data, validDate) {
     const a = data.athlete;
     if (a === undefined) return true;
@@ -260,7 +298,8 @@
           text(t.plan) &&
           (t.record === null || text(t.record)),
       ) &&
-      distinct(a.supplementChecks)
+      distinct(a.supplementChecks) &&
+      (a.exerciseGoals===undefined||(arrays(a.exerciseGoals,500,validExerciseGoal)&&new Set(a.exerciseGoals.map(exerciseGoalKey)).size===a.exerciseGoals.length))
     );
   }
   function state(s) {
@@ -785,6 +824,12 @@
     validRow,
     validSession,
     validState,
+    validExerciseGoal,
+    exerciseGoalKey,
+    exerciseGoals,
+    putExerciseGoal,
+    removeExerciseGoal,
+    exerciseGoalProgress,
     state,
     writable,
     rowFromLegacy,

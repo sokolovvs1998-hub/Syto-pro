@@ -194,6 +194,28 @@ function strengthTrend(records){
  if(!daily.length)return "";
  return '<section class="family-strength-trend"><h3>Динамика результатов</h3><p class="muted">'+(records.metric==="kg"?"Максимальный вес":"Лучший результат подхода")+' за каждую дату · '+daily.length+' дн.</p>'+daily.map(p=>'<div class="family-strength-point"><span>'+esc(dateLabel(p.date))+'</span><div class="family-track" aria-hidden="true"><i style="width:'+p.value/scale*100+'%"></i></div><b>'+num(p.value,1)+' '+unit+'</b></div>').join("")+'</section>';
 }
+function familyGoalTargetText(g){
+ const amount=num(g.reps)+(g.unit==="seconds"?" с":" повт.");
+ return amount+(g.mode==="body"?" · вес тела":g.mode==="assist"?" · помощь не более "+num(g.load,1)+" кг":g.mode==="added"?" · доп. вес от "+num(g.load,1)+" кг":" · вес от "+num(g.load,1)+" кг");
+}
+function familyGoalProgressText(g,r){
+ if(!r||!r.observations)return "Пока нет подтверждённых рабочих подходов.";
+ const unit=g.unit==="seconds"?" с":" повт.";
+ const achieved=r.achieved?"Цель достигнута "+dateLabel(r.achieved.date):"Цель ещё не достигнута";
+ const best=r.bestReps?"Лучший результат при целевой нагрузке: "+num(r.bestReps.reps)+unit+" · "+dateLabel(r.bestReps.date):"Нет подходов при целевой нагрузке.";
+ return achieved+". "+best;
+}
+function familyExerciseGoalForm(exercise,mode,asOf){
+ const goal=Athlete.exerciseGoals(S).find(g=>g.exerciseId===exercise.id&&g.mode===mode&&g.unit===exercise.unit);
+ const r=goal?Athlete.exerciseGoalProgress(goal,S.sport,asOf):null;
+ return '<section class="entry family-exercise-goal"><h3>Личная цель</h3>'+(goal?'<b>'+esc(familyGoalTargetText(goal))+'</b><p class="muted">'+esc(familyGoalProgressText(goal,r))+'</p>'+(r?.ratio!=null?'<progress max="1" value="'+r.ratio+'" aria-label="Доля целевых повторений при целевой нагрузке"></progress>':'')+(r?.bestLoad?'<p class="muted">'+(mode==="assist"?"Минимальная помощь":"Лучший вес")+' при целевом числе повторений или времени: '+num(r.bestLoad.load,1)+' кг.</p>':''):"<p class=\"muted\">Задайте результат, который хотите выполнить за один подход.</p>")+
+ '<form id="athleteGoalForm" data-id="'+esc(exercise.id)+'" data-mode="'+esc(mode)+'"><div class="grid"><label>'+(exercise.unit==="seconds"?"Цель, секунд":"Цель, повторений")+'<input name="reps" type="number" min="1" max="1000" step="1" required value="'+(goal?.reps??"")+'"></label>'+(mode==="body"?"":'<label>'+(mode==="assist"?"Помощь не более, кг":mode==="added"?"Доп. вес от, кг":"Вес от, кг")+'<input name="load" type="number" min="0" max="1000" step="0.1" required value="'+(goal?.load??"")+'"></label>')+'</div><button class="btn full" type="submit">Сохранить цель</button>'+(goal?'<button class="btn plain full" type="button" data-action="athlete-goal-remove" data-id="'+esc(exercise.id)+'" data-mode="'+esc(mode)+'">Удалить цель</button>':'')+'</form><p class="muted">Учитывается вся история обычных выполненных рабочих подходов по выбранную дату. Оба условия должны выполняться в одном подходе. Цель задаёте вы, приложение не назначает нагрузку.</p></section>';
+}
+function familyExerciseGoalsPanel(){
+ const goals=Athlete.exerciseGoals(S),end=day>today()?today():day;
+ const catalog=new Map(Exercises.search("",{custom:Athlete.state(S).custom}).map(e=>[e.id,e]));
+ return '<section class="card family-exercise-goals"><h2>Мои спортивные цели</h2><p class="muted">Результаты по '+esc(dateLabel(end))+'</p>'+(goals.length?goals.map(g=>{const r=Athlete.exerciseGoalProgress(g,S.sport,end);return '<div class="family-goal-item"><b>'+esc(g.name)+'</b><span>'+esc(familyGoalTargetText(g))+'</span><small>'+esc(familyGoalProgressText(g,r))+'</small>'+(r?.ratio!=null?'<progress max="1" value="'+r.ratio+'" aria-label="Прогресс цели"></progress>':'')+(catalog.has(g.exerciseId)?'<button type="button" class="btn secondary full" data-action="athlete-goal-open" data-id="'+esc(g.exerciseId)+'" data-mode="'+esc(g.mode)+'">История и цель</button>':'<button type="button" class="btn plain full" data-action="athlete-goal-remove" data-id="'+esc(g.exerciseId)+'" data-mode="'+esc(g.mode)+'" data-unit="'+esc(g.unit)+'">Удалить цель недоступного упражнения</button>')+'</div>';}).join(""):'<p class="empty">Поставьте личную цель в истории любого упражнения.</p>')+'<button class="btn secondary full" data-action="athlete-library">Выбрать упражнение</button></section>';
+}
 function openStrengthHistory(exercise, mode = exercise.loadMode) {
   const asOf=day>today()?today():day;
   const rows = Athlete.history(S.sport, exercise.id, mode, exercise.unit).filter(row=>row.date<=asOf)
@@ -205,6 +227,7 @@ function openStrengthHistory(exercise, mode = exercise.loadMode) {
     `<h3>${esc(exercise.name)}</h3><label>Вариант веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
     <p class="muted">Результаты по ${esc(dateLabel(asOf))} · только подтверждённые подходы без разминки в рекордах.</p>
     ${strengthRecordCards(records,mode,exercise.unit)}
+    ${familyExerciseGoalForm(exercise,mode,asOf)}
     ${strengthTrend(records)}
     ${rows.length?`<p>Записей: ${stats.sessions} · подходов без разминки: ${records.sets}</p>
     ${stats.volume !== null&&records.sets? `<p>Суммарный объём · ${num(stats.volume, 1)} кг·повт.</p>` : ""}
@@ -289,6 +312,21 @@ document.addEventListener("click", async (ev) => {
   const key = b.dataset.id,
     a = Athlete.state(S);
   switch (b.dataset.action) {
+    case "athlete-goal-open": {
+      const exercise=Exercises.search("",{custom:a.custom}).find(e=>e.id===key);
+      if(exercise&&Object.hasOwn(Athlete.loadModes,b.dataset.mode))openStrengthHistory(exercise,b.dataset.mode);
+      break;
+    }
+    case "athlete-goal-remove": {
+      const exercise=Exercises.search("",{custom:a.custom}).find(e=>e.id===key);
+      const goal=Athlete.exerciseGoals(S).find(g=>g.exerciseId===key&&g.mode===b.dataset.mode&&g.unit===(b.dataset.unit||exercise?.unit));
+      if(!goal||!confirm("Удалить личную цель? История подходов сохранится."))break;
+      if(await change(s=>{if(!Athlete.removeExerciseGoal(s,goal))throw Error("Goal no longer exists");})){
+        if(exercise&&$("#sheet").open)openStrengthHistory(exercise,goal.mode);
+        notify("Цель удалена.");
+      }
+      break;
+    }
     case "athlete-week-today":
       athleteWeek=today();render();break;
     case "athlete-slot-preview":
@@ -402,6 +440,22 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("submit", async (ev) => {
   const f = ev.target;
+  if(f.id==="athleteGoalForm"){
+    ev.preventDefault();
+    if(f.dataset.saving==="1"||!f.reportValidity())return;
+    const exercise=Exercises.search("",{custom:Athlete.state(S).custom}).find(e=>e.id===f.dataset.id),mode=f.dataset.mode,d=Object.fromEntries(new FormData(f));
+    if(!exercise)return;
+    const goal={exerciseId:exercise.id,name:exercise.name,mode,unit:exercise.unit,reps:Number(d.reps),load:mode==="body"?null:Number(d.load)};
+    if(!Athlete.validExerciseGoal(goal)){notify("Проверьте параметры цели.");return;}
+    f.dataset.saving="1";const button=f.querySelector('button[type="submit"]');button.disabled=true;
+    try{
+      if(await change(s=>{if(!Athlete.putExerciseGoal(s,goal))throw Error("Exercise goal limit");})){
+        if(f.isConnected&&$("#sheet").open)openStrengthHistory(exercise,mode);
+        notify("Личная цель сохранена.");
+      }
+    }finally{if(f.isConnected){f.dataset.saving="";button.disabled=false;}}
+    return;
+  }
   if (!["athleteProgram", "athleteMove", "athleteTemplateForm", "athletePreset"].includes(f.id))
     return;
   ev.preventDefault();

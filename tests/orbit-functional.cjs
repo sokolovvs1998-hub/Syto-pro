@@ -330,6 +330,20 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.match(await p.locator(".family-strength-record").innerText(),/Нет подтверждённых данных/);
    await p.locator("#athlete-strength-mode").selectOption("implement");
    assert.match(await p.locator(".family-strength-record").first().innerText(),/60\s*кг/);
+   await p.locator('#athleteGoalForm [name="reps"]').fill("10");await p.locator('#athleteGoalForm [name="load"]').fill("60");
+   await p.locator('#athleteGoalForm button[type="submit"]').click();
+   await p.locator(".family-exercise-goal progress").waitFor();
+   assert.equal(await p.locator(".family-exercise-goal progress").getAttribute("value"),"0.8");
+   await p.locator('#athleteGoalForm [name="reps"]').fill("8");
+   await p.locator('#athleteGoalForm button[type="submit"]').click();
+   await p.waitForFunction(()=>document.querySelector(".family-exercise-goal progress")?.value===1);
+   assert.match(await p.locator(".family-exercise-goal").innerText(),/Цель достигнута/);
+   assert.equal((await state()).athlete.exerciseGoals.length,1);
+   await action("close");await stable();
+   await nav("sport");await p.locator(".family-exercise-goals").waitFor();
+   assert.match(await p.locator(".family-goal-item").innerText(),/Цель достигнута/);
+   await p.locator(".family-goal-item [data-action=athlete-goal-open]").click();
+   await p.locator("#athleteGoalForm").waitFor();
    await action("close");await stable();
  });
  await scenario("athlete template: individual sets, ordering and copy preserve independent values",async()=>{

@@ -1,0 +1,41 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+require("../preview/src/exercise-catalog.js");require("../preview/src/athlete.js");
+const A=SytoAthlete;
+const g={exerciseId:"bench-press",name:"Жим лёжа",mode:"implement",unit:"reps",reps:5,load:100};
+const row=(date,sets,patch={})=>({date,exercises:[{exerciseId:g.exerciseId,mode:g.mode,unit:g.unit,sets:sets.map(s=>({...A.blankSet(),done:true,...s})),...patch}]});
+test("goal needs both conditions in the same actual working set",()=>{
+ const history=[row("2026-12-08",[{load:100,reps:3},{load:80,reps:8}]),row("2026-12-09",[{load:100,reps:5,kind:"warmup"},{load:100,reps:5,done:false}]),row("2026-12-10",[{load:100,reps:5}],{mode:"added"}),row("2026-12-13",[{load:100,reps:5}])];
+ const before=JSON.stringify(history);
+ let p=A.exerciseGoalProgress(g,history,"2026-12-12");
+ assert.equal(p.achieved,null);assert.equal(p.ratio,.6);assert.equal(p.bestLoad.load,80);assert.equal(p.observations,2);
+ assert.equal(JSON.stringify(history),before);
+ history.push(row("2026-12-11",[{load:105,reps:5}]),row("2026-12-12",[{load:110,reps:6}]));
+ p=A.exerciseGoalProgress(g,history,"2026-12-12");
+ assert.equal(p.achieved.date,"2026-12-11");assert.equal(p.bestReps.reps,6);assert.equal(p.bestLoad.load,110);assert.equal(p.ratio,1);
+ assert.equal(A.exerciseGoalProgress(g,[],"2026-12-12").ratio,null);
+});
+test("assistance direction and time goals are distinct",()=>{
+ const goal={...g,mode:"assist",load:20};
+ const rows=[row("2026-12-08",[{load:30,reps:10},{load:15,reps:4}],{mode:"assist"})];
+ let p=A.exerciseGoalProgress(goal,rows,"2026-12-12");
+ assert.equal(p.achieved,null);assert.equal(p.bestReps.reps,4);assert.equal(p.bestLoad.load,30);
+ rows.push(row("2026-12-09",[{load:20,reps:5}],{mode:"assist"}));
+ assert.equal(A.exerciseGoalProgress(goal,rows,"2026-12-12").achieved.date,"2026-12-09");
+ const timed={...g,mode:"body",unit:"seconds",reps:60,load:null};
+ assert.equal(A.exerciseGoalProgress(timed,[row("2026-12-10",[{reps:60}],{mode:"body",unit:"seconds"})],"2026-12-12").ratio,1);
+ assert.equal(A.exerciseGoalProgress(timed,[row("2026-12-10",[{reps:60}],{mode:"body",unit:"reps"})],"2026-12-12").ratio,null);
+});
+test("goals are optional backward-compatible diary data, keyed by exercise and mode",()=>{
+ const data={},dateCheck=d=>typeof d==="string";
+ assert.equal(A.validState(data,dateCheck),true);
+ assert.equal(A.putExerciseGoal(data,g),true);assert.equal(A.validState(data,dateCheck),true);
+ assert.equal(A.putExerciseGoal(data,{...g,reps:8}),true);assert.equal(A.exerciseGoals(data).length,1);
+ assert.equal(A.putExerciseGoal(data,{...g,mode:"added"}),true);assert.equal(A.exerciseGoals(data).length,2);
+ const before=JSON.stringify(data);
+ for(const patch of [{reps:0},{load:null},{load:-1},{mode:"other"},{mode:"body",load:20}])assert.equal(A.putExerciseGoal(data,{...g,...patch}),false);
+ assert.equal(JSON.stringify(data),before);
+ const duplicate=JSON.parse(before);duplicate.athlete.exerciseGoals.push(g);assert.equal(A.validState(duplicate,dateCheck),false);
+ assert.equal(A.removeExerciseGoal(data,g),true);assert.equal(A.exerciseGoals(data).length,1);
+ assert.equal(A.removeExerciseGoal(data,g),false);
+ assert.equal(A.validState(data,dateCheck),true);
+});
