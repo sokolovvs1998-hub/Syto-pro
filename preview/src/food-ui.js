@@ -537,7 +537,7 @@ function foodSearchEmpty(q,mode,category){
   const noQuery=!q.trim();
   const title=noQuery&&mode==="fav"?"Пока нет избранных продуктов":noQuery&&mode==="recent"?"Пока нет недавних продуктов":noQuery&&mode==="frequent"?"Пока нет часто используемых продуктов":"Ничего не найдено";
   const description=noQuery&&mode==="fav"?"Нажмите звёздочку рядом с продуктом, чтобы он появился здесь.":noQuery&&["recent","frequent"].includes(mode)?"Здесь появятся продукты из ваших записей питания.":filtered?"Попробуйте поиск без выбранного фильтра.":"Попробуйте другое название, бренд или штрихкод. Если продукта нет, внесите данные с этикетки.";
-  return '<div class="atelier-search-empty"><b>'+title+'</b><p>'+description+'</p><button type="button" class="btn secondary" data-action="'+(filtered?"resetfoodfilter":"label-food")+'">'+(filtered?"Все продукты":"Добавить вручную")+'</button></div>';
+  return '<div class="atelier-search-empty"><b>'+title+'</b><p>'+description+'</p><button type="button" class="btn secondary" data-action="'+(filtered?"resetfoodempty":"label-food")+'">'+(filtered?"Все продукты":"Добавить вручную")+'</button></div>';
 }
 function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
@@ -1156,9 +1156,9 @@ document.addEventListener("click",event=>{
 
 document.addEventListener("click",event=>{
   const action=event.target.closest("#batchForm button")?.dataset.action;
-  if(action==="allfoodfilter"||action==="resetfoodfilter"){
+  if(action==="allfoodfilter"||action==="resetfoodfilter"||action==="resetfoodempty"){
     foodMode="all";
-    if(action==="resetfoodfilter"){
+    if(action==="resetfoodfilter"||action==="resetfoodempty"){
       foodCategory23="all";
       $("#foodCategory23").value="all";
       $("#foodSearch").value="";
