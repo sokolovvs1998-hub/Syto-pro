@@ -31,5 +31,19 @@
     return {currentCount:a.length,previousCount:b.length,currentMedian:a.length>=3?median(a):null,previousMedian:b.length>=3?median(b):null,
       difference:current.length===previous.length&&a.length>=Math.max(3,Math.ceil(current.length*.5))&&b.length>=Math.max(3,Math.ceil(previous.length*.5))&&Math.abs(a.length-b.length)<=Math.max(1,current.length*.2)?median(a)-median(b):null};
   }
-  root.SytoRecoveryAnalytics={fields,rows,summary,reference};
+  // Coverage is descriptive: a missing day is never a zero or a poor health score.
+  function journal(data,asOf){
+    if(!Number.isFinite(dayNum(asOf))||new Date(dayNum(asOf)*86400000).toISOString().slice(0,10)!==asOf)throw Error("Invalid journal date");
+    const observed=data.filter(d=>d.date<=asOf).map(d=>{
+      const values=Object.fromEntries(Object.keys(fields).filter(k=>known(k,d.values[k])).map(k=>[k,d.values[k]]));
+      return {date:d.date,values,count:Object.keys(values).length};
+    });
+    const recorded=observed.filter(d=>d.count>0);
+    let streak=0;
+    for(let i=observed.length-1;i>=0&&observed[i].count>0;i--)streak++;
+    return {days:observed.length,recorded:recorded.length,missing:observed.length-recorded.length,
+      streak,last:recorded.at(-1)?.date??null,counts:Object.fromEntries(Object.keys(fields).map(k=>[k,recorded.filter(d=>Object.hasOwn(d.values,k)).length])),
+      recent:observed.slice(-14).reverse()};
+  }
+  root.SytoRecoveryAnalytics={fields,rows,summary,reference,journal};
 })(globalThis);
