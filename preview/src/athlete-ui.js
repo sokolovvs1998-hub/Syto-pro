@@ -241,6 +241,26 @@ function drawLive() {
 // Local, licensed muscle artwork with traced overlays; unrepresented zones are never guessed.
 const atelierAnatomyGroups={chest:["chest"],back:["lats","upper_back","lower_back"],legs:["quads"],posterior:["hamstrings"],glutes:["glutes"],shoulders:["shoulders"],biceps:["biceps"],triceps:["triceps"],core:["abs","obliques"],calves:["calves"],forearms:["forearms"]};
 let atelierAnatomyGender=null;
+// Load the selected illustration only when the exercise browser needs it.
+function familyAnatomyLoader(load,ready){
+ const pending=new Map();
+ return model=>{
+   if(!["male","female"].includes(model))return Promise.reject(Error("Unknown anatomy model"));
+   if(ready(model))return Promise.resolve();
+   if(!pending.has(model)){
+     const request=Promise.resolve().then(()=>load(model)).then(()=>{if(!ready(model))throw Error("Missing artwork");}).finally(()=>pending.delete(model));
+     pending.set(model,request);
+   }
+   return pending.get(model);
+ };
+}
+const familyLoadAnatomy=familyAnatomyLoader(model=>new Promise((resolve,reject)=>{
+ const script=document.createElement("script");
+ script.src="./src/anatomy-"+model+".js";
+ script.onload=()=>{script.remove();resolve();};
+ script.onerror=()=>{script.remove();reject(Error("Artwork unavailable"));};
+ document.head.append(script);
+}),model=>!!window.SytoAtelierAnatomy?.[model]);
 function atelierAnatomyModel(){
   return atelierAnatomyGender||(S.person?.sex==="f"?"female":"male");
 }
@@ -259,9 +279,27 @@ function atelierMuscleFilter(){
 function atelierSyncMuscleFilter(){
   const value=$("#athlete-muscle")?.value||"";
   const front=$("#atelier-muscle-front"),back=$("#atelier-muscle-back"),note=$("#atelier-anatomy-note");
-  const key=atelierAnatomyModel()+"/"+value+"/"+(S.view?.theme||"system")+"/"+matchMedia("(prefers-color-scheme: dark)").matches;
-  for(const [node,side] of [[front,"front"],[back,"back"]])if(node&&node.dataset.artKey!==key){node.innerHTML=atelierMuscleFigure(side,value);node.dataset.artKey=key;}
-  if(note)note.textContent=!value?"Выберите группу для подсветки.":atelierAnatomyGroups[value]?"Основная группа: "+Exercises.muscles[value]:"Для этой группы отдельной подсветки пока нет; фильтр работает.";
+  const model=atelierAnatomyModel(),key=model+"/"+value+"/"+(S.view?.theme||"system")+"/"+matchMedia("(prefers-color-scheme: dark)").matches;
+  const map=front?.closest(".atelier-anatomy-map");
+  if(map&&window.SytoAtelierAnatomy?.[model]){
+    delete map.dataset.loadingModel;delete map.dataset.failedModel;
+    for(const [node,side] of [[front,"front"],[back,"back"]])if(node&&node.dataset.artKey!==key){node.innerHTML=atelierMuscleFigure(side,value);node.dataset.artKey=key;}
+    if(note)note.textContent=!value?"Выберите группу для подсветки.":atelierAnatomyGroups[value]?"Основная группа: "+Exercises.muscles[value]:"Для этой группы отдельной подсветки пока нет; фильтр работает.";
+  }else if(map){
+    for(const node of [front,back])if(node){node.replaceChildren();delete node.dataset.artKey;}
+    if(map.dataset.failedModel!==model&&map.dataset.loadingModel!==model){
+      map.dataset.loadingModel=model;
+      if(note)note.textContent="Загружаем иллюстрацию. Фильтры уже доступны.";
+      const stillHere=()=>map.isConnected&&$("#sheet").open&&$("#atelier-muscle-front")===front&&atelierAnatomyModel()===model;
+      familyLoadAnatomy(model).then(()=>{
+        if(stillHere())atelierSyncMuscleFilter();
+      }).catch(()=>{
+        if(!stillHere())return;
+        delete map.dataset.loadingModel;map.dataset.failedModel=model;
+        if(note){note.textContent="Иллюстрация недоступна. Поиск и фильтры работают. ";const retry=document.createElement("button");retry.type="button";retry.className="btn plain";retry.textContent="Повторить";retry.onclick=()=>{delete map.dataset.failedModel;atelierSyncMuscleFilter();};note.append(retry);}
+      });
+    }
+  }
   document.querySelectorAll("[data-atelier-muscle]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.atelierMuscle===value)));
   document.querySelectorAll("[data-atelier-anatomy-model]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.atelierAnatomyModel===atelierAnatomyModel())));
 }

@@ -546,3 +546,7 @@
 /* Allow vertical page scrolling while recognizing deliberate horizontal calendar swipes. */
 .adaptive-week-days{touch-action:pan-y pinch-zoom}
 .adaptive-week-days button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+
+/* Reserve the artwork space while its optional local script loads. */
+.atelier-anatomy-map #atelier-muscle-front,.atelier-anatomy-map #atelier-muscle-back{aspect-ratio:361.16/541.87;min-width:0}
+.atelier-anatomy-map[data-loading-model] #atelier-muscle-front,.atelier-anatomy-map[data-loading-model] #atelier-muscle-back{background:var(--soft);border-radius:16px}

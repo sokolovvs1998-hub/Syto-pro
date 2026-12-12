@@ -23,6 +23,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  await p.goto("http://127.0.0.1:"+server.address().port+"/preview/");
  await p.locator(".orbit-home").waitFor({timeout:60000});
  const current=await date(),yesterday=await p.evaluate(()=>shift(today(),-1));
+ assert.equal(await p.evaluate(()=>!!window.SytoAtelierAnatomy?.male||!!window.SytoAtelierAnatomy?.female),false,"cold start must not parse optional anatomy assets");
  await scenario("calendar and water: correct day, repeated increments, retained open panel",async()=>{
    await p.locator("#dateInput").fill(yesterday);
    await p.waitForFunction(d=>day===d,yesterday);
@@ -259,6 +260,14 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  });
  await scenario("active training: valid set, real countdown, saved draft and resume",async()=>{
    await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();await action("athlete-add");
+   const initialModel=await p.evaluate(()=>atelierAnatomyModel()),otherModel=initialModel==="male"?"female":"male";
+   await p.locator("#atelier-muscle-front svg").waitFor({state:"visible"});
+   assert.equal(await p.evaluate(m=>!!window.SytoAtelierAnatomy?.[m],initialModel),true);
+   assert.equal(await p.evaluate(m=>!!window.SytoAtelierAnatomy?.[m],otherModel),false);
+   await p.locator('[data-atelier-anatomy-model="'+otherModel+'"]').click();
+   await p.waitForFunction(m=>!!window.SytoAtelierAnatomy?.[m]&&document.querySelector("#atelier-muscle-front")?.dataset.artKey?.startsWith(m+"/"),otherModel);
+   await p.locator('[data-atelier-muscle="chest"]').click();assert.equal(await p.locator("#athlete-muscle").inputValue(),"chest");
+   await p.locator('[data-atelier-muscle=""]').click();
    await p.locator("#athlete-search").fill("жим лёжа");await p.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();
    const first=p.locator('[data-ex-index="0"] [data-set-index="0"]');
    await first.getByLabel("Повторы",{exact:true}).fill("8");await first.getByLabel("Кг",{exact:true}).fill("60");await first.locator('[data-action="athlete-check"]').click();
