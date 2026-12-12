@@ -1335,7 +1335,7 @@ document.addEventListener("click", async (ev) => {
   if (a === "cartadd") {
     const f = findFood(b.dataset.id);
     if (f) {
-      const item = newFoodItem(f);
+      const item = mealDraftFoodItem(f,cartDay,!cartPlan);
       const old = cart.find(
         (x) =>
           x.product.id === f.id &&
@@ -1433,7 +1433,7 @@ document.addEventListener("submit", async (ev) => {
       (!cart.length && !editedMeal) ||
       cart.some((x) => !finite(x.grams, 1, 5000))
     ) {
-      notify("Выберите продукты и укажите вес");
+      notify("Выберите продукты и укажите количество");
       return;
     }
     const items = structuredClone(cart);
@@ -2108,7 +2108,7 @@ function coach22() {
   return h + "</section>";
 }
 function completion22() {
-  return `<section class="card compact"><div class="row between"><div class="grow"><b>${completeDay(day) ? "Дневник подтверждён" : "Дневник в процессе"}</b><p class="muted">${completeDay(day) ? "День включён в средние показатели. Изменение питания отменит подтверждение." : "Подтвердите, когда записаны все блюда, напитки и добавки."}</p></div><button class="btn secondary" data-action="complete22" ${!recorded(day) || day > today() ? "disabled" : ""}>${completeDay(day) ? "Открыть" : "Готово"}</button></div></section>`;
+  return `<section class="card compact"><div class="row between"><div class="grow"><b>${completeDay(day) ? "Дневник подтверждён" : "Дневник в процессе"}</b><p class="muted">${completeDay(day) ? "День включён в средние показатели. Изменение питания отменит подтверждение." : "Необязательно: отметьте полный день, чтобы он вошёл в средние показатели."}</p></div><button class="btn secondary" data-action="complete22" ${!recorded(day) || day > today() ? "disabled" : ""}>${completeDay(day) ? "Открыть" : "Готово"}</button></div></section>`;
 }
 function checkin22() {
   const x = (S.wellbeing || []).find((x) => x.date === day) || {};
