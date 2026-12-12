@@ -10,7 +10,7 @@ const draftForms = [
 ];
 
 // A corrupt or older session copy must not hide a recoverable persistent draft.
-function selectScanDraft(rawCopies,now=Date.now()){
+function selectScanDraft(rawCopies,now=Date.now(),validate=()=>true){
  const candidates=[];
  for(const raw of rawCopies){
    try{
@@ -18,16 +18,40 @@ function selectScanDraft(rawCopies,now=Date.now()){
      if(!d||d.version!==1||!draftForms.includes(d.mode)||!d.fields||typeof d.fields!=="object"||Array.isArray(d.fields)||!Number.isFinite(d.saved)||d.saved<=0||now-d.saved>=7*86400000)continue;
      if(d.mode==="batchForm"&&(!d.meal||!Array.isArray(d.meal.items)))continue;
      if(d.mode==="recipeForm"&&(!d.recipe||!Array.isArray(d.recipe.items)))continue;
-     candidates.push(d);
+     if(validate(d))candidates.push(d);
    }catch{}
  }
  return candidates.sort((a,b)=>b.saved-a.saved)[0]??null;
+}
+// Validate recoverable editing state, not final diary completeness.
+// A temporarily empty amount (0) is intentional and must remain editable.
+function validScanDraftContent(d){
+  const object=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+  const optionalId=x=>x==null||typeof x==="string";
+  const items=rows=>Array.isArray(rows)&&rows.every(row=>object(row)&&object(row.product)&&nutrient(row.product)&&
+    typeof row.grams==="number"&&Number.isFinite(row.grams)&&row.grams>=0&&row.grams<=5000&&
+    optionalId(row.recordId)&&Food.validQuantity(row));
+  if(!Object.values(d.fields).every(v=>typeof v==="string"))return false;
+  if(d.meal!=null){
+    const m=d.meal;
+    if(!object(m)||!MEALS.includes(m.meal)||!validDate(m.day)||!items(m.items)||
+      !Array.isArray(m.ids)||!m.ids.every(id=>typeof id==="string")||
+      !(m.editing==null||MEALS.includes(m.editing)))return false;
+    if(m.plan!=null){
+      const p=m.plan;
+      if(!object(p)||!validDate(p.date)||!MEALS.includes(p.meal)||p.date!==m.day)return false;
+      if(p.slot!=null&&!Plan.validPlan({version:1,slots:[p.slot],checked:[]},validDate,MEALS,nutrient))return false;
+      if(p.slot!=null&&p.slot.id!==Plan.slotId(p.date,p.meal))return false;
+    }
+  }
+  if(d.mode==="recipeForm"&&(!object(d.recipe)||!optionalId(d.recipe.id)||!items(d.recipe.items)))return false;
+  return true;
 }
 function loadScanDraft() {
  const copies=[];
  try{copies.push(sessionStorage.getItem(scanDraftKey));}catch{}
  try{copies.push(localStorage.getItem(scanDraftKey));}catch{}
- return selectScanDraft(copies);
+ return selectScanDraft(copies,Date.now(),validScanDraftContent);
 }
 function clearScanDraft() {
   try {
