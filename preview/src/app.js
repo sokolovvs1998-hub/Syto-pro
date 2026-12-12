@@ -874,6 +874,12 @@ document.addEventListener("click", async (ev) => {
     case "family-recovery":
       if(familyHasModule("recovery")){adaptiveFocus="recover";if(orbitEnabled())orbitNavigateSleep();else{page="home";render();}}
       break;
+    case "week-digest-detail": {
+      const target=familySectionRoute("progress",b.dataset.section),end=b.dataset.end;
+      if(!target||!validDate(end)||end>=today())break;
+      day=end;page="progress";periodDays22=7;customPeriod=null;atelierSelected.progress=target;
+      render();window.scrollTo(0,0);break;
+    }
     case "nav":
       if(!familyModulePageAllowed(b.dataset.page)){notify("Раздел отключён в настройках.");break;}
       page = b.dataset.page;
@@ -2657,6 +2663,7 @@ function foodHabitsPanel(length, end, summary, previousSummary) {
 
 let familyDigestCache;
 function familyWeekDigest(){
+  if(!familyModulePageAllowed("progress"))return "";
   const end=day>=today()?shift(today(),-1):day;
   const modules=familyEnabledModules.join(",");
   if(familyDigestCache?.state!==S||familyDigestCache.end!==end||familyDigestCache.modules!==modules){
@@ -2678,7 +2685,7 @@ function familyWeekDigest(){
   };
   return '<section class="card family-week-digest"><h2>Последние 7 дней</h2><p class="muted">'+esc(dateLabel(digest.start))+' — '+esc(dateLabel(digest.end))+'</p>'+digest.items.map(item=>{
     const [label,value]=format(item);
-    return '<button type="button" class="family-digest-row" data-action="nav" data-page="progress" data-section="'+routes[item.module]+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+icon("right")+'</button>';
+    return '<button type="button" class="family-digest-row" data-action="week-digest-detail" data-end="'+digest.end+'" data-section="'+routes[item.module]+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+icon("right")+'</button>';
   }).join("")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
 }
 let intelligenceReviewDays = 7;
