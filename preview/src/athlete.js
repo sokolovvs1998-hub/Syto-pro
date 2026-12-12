@@ -444,6 +444,14 @@
     draft.restStartedAt=draft.restUntil===null?null:now;
     return true;
   }
+  function slotStatus(slot,templates,sport,draft,now){
+    if(!slot||!slot.template)return "missing";
+    if(sport.some(w=>w.athlete?.slot===slot.id))return "completed";
+    if(draft?.slot===slot.id)return "active";
+    if(!templates.some(t=>t.id===slot.template))return "missing";
+    if(slot.date>now)return "future";
+    return draft?"blocked":"ready";
+  }
   function completed(draft) {
     return draft.exercises
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
@@ -730,6 +738,7 @@
     togglePause,
     toggleSet,
     completed,
+    slotStatus,
     history,
     progression,
     muscleAnalytics,

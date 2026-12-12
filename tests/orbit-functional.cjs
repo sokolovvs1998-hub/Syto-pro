@@ -200,6 +200,22 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.match(await p.locator(".family-strength-record").first().innerText(),/60\s*кг/);
    await action("close");await stable();
  });
+ await scenario("planned session preview does not start a future or completed slot",async()=>{
+   assert.equal(await p.evaluate(()=>change(s=>{
+     const a=Athlete.writable(s),exercise=structuredClone(s.sport[0].exercises[0]);
+     a.templates.push({id:"family-plan-fixture",name:"План теста",exercises:[exercise]});
+     a.schedule.push({id:"family-slot-future",program:"family-plan",template:"family-plan-fixture",date:shift(today(),1),time:"18:00"});
+   })),true);
+   await p.evaluate(()=>{athleteWeek=shift(today(),1);render();});
+   await p.locator('[data-action="athlete-slot-preview"][data-id="family-slot-future"]').click();
+   assert.match(await p.locator(".family-slot-summary").innerText(),/Запланировано/);
+   assert.equal(await p.locator(".family-slot-exercises .family-review-exercise").count(),1);
+   assert.equal(await p.locator('#sheet [data-action="athlete-slot-start"]').count(),0);
+   assert.equal(await p.evaluate(()=>readLive()),null);
+   await p.locator('#sheet [data-action="close"]').last().click();await stable();
+   assert.equal(await p.evaluate(()=>change(s=>{const a=Athlete.writable(s);a.templates=a.templates.filter(t=>t.id!=="family-plan-fixture");a.schedule=a.schedule.filter(t=>t.id!=="family-slot-future");})),true);
+   await p.evaluate(()=>{athleteWeek=null;render();});
+ });
  await scenario("backup: checksum envelope contains actual records and restore preserves them",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();
    const downloaded=p.waitForEvent("download");await action("export");const file=await fs.readFile(await (await downloaded).path());

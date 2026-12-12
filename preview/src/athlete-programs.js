@@ -18,6 +18,23 @@ function programSlots(date) {
 function scheduledTraining(date) {
   return programSlots(date).filter((slot) => slot.template !== null);
 }
+function currentSlotStatus(slot){
+ const a=Athlete.state(S);
+ return Athlete.slotStatus(slot,a.templates,S.sport,readLive(),today());
+}
+function slotPreview(slot){
+ const a=Athlete.state(S),status=currentSlotStatus(slot);
+ const template=a.templates.find(t=>t.id===slot?.template);
+ if(!template||!slot)return;
+ const program=a.programs.find(p=>p.id===slot.program),plan=Athlete.plannedRows(template.exercises,slot,program);
+ const count=plan.rows.reduce((n,e)=>n+e.sets.length,0);
+ const captions={ready:"Можно начать",future:"Запланировано",active:"Тренировка в процессе",blocked:"Сначала завершите текущую тренировку",completed:"Занятие выполнено",missing:"Шаблон недоступен"};
+ openSheet("План занятия",`<section class="family-slot-summary"><small>${esc(dateLabel(slot.date))}${slot.time?" · "+esc(slot.time):""}</small><h3>${esc(template.name)}</h3><p>${plan.rows.length} упр. · ${count} подх.</p><small>${captions[status]}</small></section>
+ ${plan.light?'<p class="notice">Облегчённая неделя: количество рабочих подходов уменьшено. Проверьте вес самостоятельно.</p>':""}
+ <div class="family-slot-exercises">${plan.rows.map(row=>`<section class="family-review-exercise"><b>${esc(row.name)}</b><small>${row.sets.length} подх. · ${esc(Athlete.loadModes[row.mode])}</small>${row.sets.map((s,i)=>`<div class="family-review-set"><small>№ ${i+1} · ${esc(Athlete.setKinds[s.kind])}</small><b>${s.reps} ${row.unit==="seconds"?"с":"повт."}${row.mode==="body"?"":s.load>0?" · "+num(s.load,1)+" кг":" · вес уточнить"}</b></div>`).join("")}</section>`).join("")}</div>
+ ${["ready","active"].includes(status)?`<button class="btn full" data-action="athlete-slot-start" data-id="${esc(slot.id)}">${status==="active"?"Продолжить тренировку":"Начать тренировку"}</button>`:""}
+ <button class="btn plain full" data-action="close">К календарю</button>`);
+}
 function athleteCalendar() {
   const a=Athlete.state(S),week=monday(athleteWeek||day),dates=Array.from({length:7},(_,i)=>shift(week,i));
   const names=new Map(a.templates.map(t=>[t.id,t.name])),programs=new Map(a.programs.map(p=>[p.id,p])),finished=new Set(S.sport.map(w=>w.athlete?.slot).filter(Boolean));
@@ -26,10 +43,10 @@ function athleteCalendar() {
   return `<section class="card atelier-program-card"><div class="atelier-program-title"><div><small>Ваш план</small><h2>${orbitEnabled()?"Программа на неделю":"Программы и календарь"}</h2></div><button class="iconbtn" data-action="athlete-program-new" aria-label="Создать программу">${icon("plus")}</button></div>
     <div class="atelier-program-week"><button class="iconbtn" data-action="athlete-week-prev" aria-label="Предыдущая неделя">‹</button><b>${dateLabel(dates[0])} — ${dateLabel(dates[6])}</b><button class="iconbtn" data-action="athlete-week-next" aria-label="Следующая неделя">›</button></div>
     <div class="atelier-program-strip" aria-label="Расписание недели">${slots.map(({date,entries},i)=>`<button type="button" data-atelier-program-date="${date}" aria-label="${programWeekdays[i]}, ${dateLabel(date)}, занятий: ${entries.filter(s=>s.template).length}" ${date===today()?'aria-current="date"':""}><small>${programWeekdays[i].slice(0,2)}</small><b>${Number(date.slice(-2))}</b>${orbitEnabled()?`<span class="orbit-program-day-caption">${entries.some(s=>s.template&&finished.has(s.id))?"✓":entries.some(s=>s.template)?"План":"—"}</span>`:""}<i class="${entries.some(s=>s.template&&!finished.has(s.id))?"planned":entries.some(s=>s.template&&finished.has(s.id))?"done":""}"></i></button>`).join("")}</div>
-    <div class="atelier-program-progress"><span>Выполнено занятий</span><b>${done} / ${scheduled.length}</b></div>${scheduled.length?`<progress max="${scheduled.length}" value="${done}" aria-label="Выполнено занятий недели"></progress>`:""}
+    <button type="button" class="btn plain full" data-action="athlete-week-today">Текущая неделя</button><div class="atelier-program-progress"><span>Выполнено занятий</span><b>${done} / ${scheduled.length}</b></div>${scheduled.length?`<progress max="${scheduled.length}" value="${done}" aria-label="Выполнено занятий недели"></progress>`:""}
     <div class="atelier-program-days">${slots.map(({date,entries},i)=>`<div class="atelier-program-day" data-atelier-program-row="${date}"><div class="atelier-program-day-label"><b>${programWeekdays[i]}</b><small>${dateLabel(date)}</small></div><div class="atelier-program-day-content">${entries.map(s=>{
-      const p=programs.get(s.program),complete=finished.has(s.id),light=Boolean(s.template&&p?.cycle?.lightWeeks.includes(s.cycleWeek??Athlete.cycleWeek(p,s.date)));
-      return `<div class="atelier-program-slot"><b>${esc(names.get(s.template)||(s.template?"Шаблон удалён":"День отдыха"))}</b><small>${[s.time,complete?"Выполнено":"",light?"Облегчённая неделя":"",p?.name||"Программа"].filter(Boolean).map(esc).join(" · ")}</small><div class="row wrap">${!complete&&s.template&&names.has(s.template)&&date<=today()?'<button class="btn secondary" data-action="athlete-slot-start" data-id="'+esc(s.id)+'">Начать</button>':""}${!complete&&s.template?'<button class="btn plain" data-action="athlete-slot-move" data-id="'+esc(s.id)+'">Перенести</button>':""}</div></div>`;
+      const p=programs.get(s.program),complete=finished.has(s.id),light=Boolean(s.template&&p?.cycle?.lightWeeks.includes(s.cycleWeek??Athlete.cycleWeek(p,s.date))),status=currentSlotStatus(s);
+      return `<div class="atelier-program-slot"><b>${esc(names.get(s.template)||(s.template?"Шаблон удалён":"День отдыха"))}</b><small>${[s.time,complete?"Выполнено":"",light?"Облегчённая неделя":"",p?.name||"Программа"].filter(Boolean).map(esc).join(" · ")}</small><div class="row wrap">${s.template&&names.has(s.template)?'<button class="btn secondary" data-action="athlete-slot-preview" data-id="'+esc(s.id)+'">Посмотреть</button>':""}${["ready","active"].includes(status)?'<button class="btn secondary" data-action="athlete-slot-start" data-id="'+esc(s.id)+'">'+(status==="active"?"Продолжить":"Начать")+'</button>':""}${["ready","future","blocked"].includes(status)?'<button class="btn plain" data-action="athlete-slot-move" data-id="'+esc(s.id)+'">Перенести</button>':""}</div></div>`;
     }).join("")||'<small class="muted">Нет плана</small>'}</div></div>`).join("")}</div>
     <div class="atelier-program-actions"><button class="btn secondary" data-action="athlete-preset-library">Готовые программы</button><button class="btn secondary" data-action="athlete-template-new">Создать шаблон</button></div>
     ${a.programs.length?`<details><summary>Мои программы · ${a.programs.length}</summary>${a.programs.map(p=>`<div class="entry row between"><span>${esc(p.name)} · ${p.weeks} нед.</span><button class="btn plain" data-action="athlete-program-edit" data-id="${esc(p.id)}">Изменить</button></div>`).join("")}</details>`:""}</section>`;
@@ -258,6 +275,10 @@ document.addEventListener("click", async (ev) => {
   const key = b.dataset.id,
     a = Athlete.state(S);
   switch (b.dataset.action) {
+    case "athlete-week-today":
+      athleteWeek=today();render();break;
+    case "athlete-slot-preview":
+      slotPreview(a.schedule.find(x=>x.id===key));break;
     case "athlete-week-prev":
     case "athlete-week-next":
       athleteWeek = shift(
@@ -322,6 +343,9 @@ document.addEventListener("click", async (ev) => {
     case "athlete-slot-start": {
       const slot = a.schedule.find((x) => x.id === key),
         template = a.templates.find((x) => x.id === slot?.template);
+      const status=currentSlotStatus(slot);
+      if(status==="active"){showLive();break;}
+      if(status!=="ready"){notify(status==="blocked"?"Сначала завершите текущую тренировку.":"Это занятие сейчас нельзя начать.");break;}
       if(template){
         const program=a.programs.find(p=>p.id===slot.program);
         const planned=Athlete.plannedRows(template.exercises,slot,program);
@@ -332,7 +356,7 @@ document.addEventListener("click", async (ev) => {
     }
     case "athlete-slot-move": {
       const slot = a.schedule.find((x) => x.id === key);
-      if (!slot) break;
+      if (!["ready","future","blocked"].includes(currentSlotStatus(slot))) break;
       openSheet(
         "Перенести занятие",
         `<form id="athleteMove" data-id="${esc(key)}"><label>Дата<input name="date" type="date" required value="${slot.date}"></label><label>Время (по желанию)<input name="time" type="time" value="${slot.time}"></label><button class="btn full">Сохранить</button></form>`,
@@ -368,6 +392,8 @@ document.addEventListener("submit", async (ev) => {
     return;
   }
   if (f.id === "athleteMove") {
+    const slot=Athlete.state(S).schedule.find(x=>x.id===f.dataset.id);
+    if(!["ready","future","blocked"].includes(currentSlotStatus(slot))){notify("Занятие уже начато или выполнено.");return;}
     if (
       !validDate(d.date) ||
       (d.time && !new RegExp("^" + timePattern + "$").test(d.time))

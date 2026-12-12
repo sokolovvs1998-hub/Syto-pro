@@ -481,3 +481,10 @@
 .family-strength-point b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .family-strength-point .family-track{height:8px}
 .family-strength-history p{overflow-wrap:anywhere}
+
+/* Planned session preview: actual template content and explicit launch state. */
+.family-slot-summary{display:grid;gap:6px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;min-width:0}
+.family-slot-summary h3,.family-slot-summary p{margin:0;overflow-wrap:anywhere}
+.family-slot-summary small{color:var(--muted)}
+.family-slot-exercises{display:grid;gap:8px}
+.atelier-program-slot .row .btn{min-height:44px;white-space:normal}
