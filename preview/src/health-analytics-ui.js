@@ -138,6 +138,15 @@ document.addEventListener("change",event=>{
 });
 
 
+function recoveryJournalPanel(j,R){
+  const fmt=(k,v)=>num(v,1)+" "+R.fields[k][1];
+  const last=j.last?dateLabel(j.last):"Нет записей";
+  const rows=j.recent.map(d=>'<div class="entry"><h3>'+esc(dateLabel(d.date))+'</h3>'+(d.count?'<div class="grid">'+Object.entries(d.values).map(([k,v])=>'<div><small class="muted">'+esc(R.fields[k][0])+'</small><br><b>'+esc(fmt(k,v))+'</b></div>').join("")+'</div>':'<p class="muted">Нет ручных измерений</p>')+'</div>').join("");
+  const counts=Object.entries(j.counts).map(([k,n])=>'<div class="row between"><span>'+esc(R.fields[k][0])+'</span><b>'+n+' / '+j.days+'</b></div>').join("");
+  return '<section class="card health-analytics-card"><h2>Дневник восстановления</h2><p class="muted">Ручные измерения за выбранный период до сегодняшнего дня. Данные устройств доступны отдельно.</p>'+
+    (j.days?'<div class="grid"><div><small class="muted">Дней с записями</small><div class="big">'+j.recorded+' / '+j.days+'</div></div><div><small class="muted">Пропущено дней</small><div class="big">'+j.missing+'</div></div></div><progress max="'+j.days+'" value="'+j.recorded+'" aria-label="Полнота дневника восстановления"></progress><p class="muted">Последняя запись: '+esc(last)+' · подряд с записями к концу периода: '+j.streak+' дн.</p><details><summary>Полнота по показателям</summary>'+counts+'</details><details><summary>Последние '+j.recent.length+' дн.</summary>'+rows+'</details>':'<p class="empty">В выбранном периоде пока нет прошедших дат.</p>')+
+    '<p class="muted">Пропуск означает отсутствие записи, а не плохое восстановление.</p></section>';
+}
 function recoveryAnalyticsPanel(dates){
   const R=SytoRecoveryAnalytics,source=healthSource();
   const data=R.rows(dates,source,shift(dates[0],-1));
@@ -151,5 +160,5 @@ function recoveryAnalyticsPanel(dates){
   }).join("");
   const paired=Object.entries(R.fields).map(([k,[label,unit]])=>'<div class="entry"><h3>'+esc(label)+'</h3><div class="grid"><div><p class="muted">После записанной тренировки</p><b>'+total(s[k].after,unit)+'</b></div><div><p class="muted">После дня без записи занятия</p><b>'+total(s[k].unrecorded,unit)+'</b></div></div></div>').join("");
   const trained=data.filter(d=>d.recordedTraining).length;
-  return '<details class="card health-analytics-card"><summary>Анализ восстановления</summary><p class="muted">'+dateLabel(dates[0])+' — '+dateLabel(dates.at(-1))+' · медианы, минимум три наблюдения.</p>'+rows+(familyHasModule("athlete")?'<details><summary>Восстановление на следующий день</summary><p class="muted">После записанных занятий: '+trained+' дн. · после дней без записи занятия: '+(data.length-trained)+' дн. Сопоставление по календарной дате, включая предшествующий дню начала периода день.</p>'+paired+'<p class="notice">День без записи не обязательно был днём отдыха. Сравнение не учитывает все различия между днями и не доказывает влияние нагрузки.</p></details>':'')+'<p class="notice">Значения 1–5 — ваши субъективные оценки. Аналитика не определяет медицинскую норму, не вычисляет процент восстановления и не назначает тренировку.</p></details>';
+  return recoveryJournalPanel(R.journal(data,today()),R)+'<details class="card health-analytics-card"><summary>Анализ восстановления</summary><p class="muted">'+dateLabel(dates[0])+' — '+dateLabel(dates.at(-1))+' · медианы, минимум три наблюдения.</p>'+rows+(familyHasModule("athlete")?'<details><summary>Восстановление на следующий день</summary><p class="muted">После записанных занятий: '+trained+' дн. · после дней без записи занятия: '+(data.length-trained)+' дн. Сопоставление по календарной дате, включая предшествующий дню начала периода день.</p>'+paired+'<p class="notice">День без записи не обязательно был днём отдыха. Сравнение не учитывает все различия между днями и не доказывает влияние нагрузки.</p></details>':'')+'<p class="notice">Значения 1–5 — ваши субъективные оценки. Аналитика не определяет медицинскую норму, не вычисляет процент восстановления и не назначает тренировку.</p></details>';
 }
