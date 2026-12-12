@@ -1139,7 +1139,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
       assert.equal(await emptySave.isDisabled(),false);
       await click(page,"close");
       await page.locator('#nav [data-page="progress"]').click();
-      await page.locator('[data-signature-target="progress-recovery"]').click();
+      await page.locator("#familyProgressSection").selectOption("progress-recovery");
       const recovery=await page.locator(".recovery-heading .btn").evaluate(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length;});
       assert.equal(recovery,1);
       assert.deepEqual(errors,[]);
