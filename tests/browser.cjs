@@ -1005,6 +1005,14 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     await page.getByRole("button",{name:"Записать еду",exact:true}).click();
     await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
     await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+    assert.equal(await page.locator("#batchForm button[type=submit]").count(),1);
+    assert.equal(await page.locator("#cartQuickSave").isDisabled(),false);
+    assert.equal(await page.locator("#batchForm .meal-save").evaluate(e=>getComputedStyle(e).position),"sticky");
+    const bar=await page.locator("#batchForm .meal-save").evaluate(e=>{
+      const sheet=document.querySelector("#sheetbody"),rect=sheet.getBoundingClientRect(),bar=e.getBoundingClientRect();
+      return {visible:bar.top>=rect.top-1&&bar.bottom<=rect.bottom+1,position:sheet.scrollTop};
+    });
+    assert.equal(bar.visible,true,JSON.stringify(bar));
     await click(page,"cart-review");
     await page.locator("#cartRows input[type=number]").fill("185");
     await page.setViewportSize({width:390,height:390});
@@ -1014,7 +1022,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
     await screen(page,"signature-mobile-short");
     await page.setViewportSize({width:390,height:844});
     await page.waitForFunction(()=>document.documentElement.dataset.shortViewport==="false");
-    await formSubmit(page,"batchForm");
+    await page.locator("#cartQuickSave").click();
     await stable(page);
     assert.equal(await page.evaluate(()=>S.food[0].grams),185);
     assert.deepEqual(errors,[]);
