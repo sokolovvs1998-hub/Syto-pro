@@ -84,6 +84,16 @@ document.addEventListener("input",event=>{
 });
 
 
+function bodyMeasurementHistory(r,A){
+  const entries=r.history.map(row=>{
+    const values=Object.entries(row.values).map(([k,v])=>{
+      const m=A.metrics[k],c=row.changes[k],unit=k==="fat"?"п. п.":m.unit;
+      return '<div class="entry"><div class="row between"><span>'+esc(m.label)+'</span><b>'+num(v,1)+' '+esc(m.unit)+'</b></div>'+(c?'<small class="muted">'+signed22(c.delta,1)+' '+esc(unit)+' к '+esc(dateLabel(c.date))+'</small>':'<small class="muted">Первое измерение в периоде</small>')+'</div>';
+    }).join("");
+    return '<details><summary>'+esc(dateLabel(row.date))+' · '+Object.keys(row.values).filter(k=>!["fatMass","leanMass"].includes(k)).length+' изм.</summary>'+values+'</details>';
+  }).join("");
+  return '<section class="card health-analytics-card"><h2>Дневник замеров</h2><p class="muted">'+r.history.length+' дн. с измерениями за выбранный период. Изменения — к предыдущему фактическому измерению этого показателя в периоде.</p>'+(entries||'<p class="empty">Нет замеров за выбранный период.</p>')+'<p class="muted">Жировая и безжировая масса вычисляются только по весу и доле жира за одну дату.</p></section>';
+}
 function bodyCompositionPanel(dates){
   const A=SytoHealthAnalytics,B=SytoBodySport,source=healthSource();
   const end=dates.at(-1),days=dates.length;
@@ -109,7 +119,7 @@ function bodyCompositionPanel(dates){
     const trend=r.timeline.map((t,i)=>t.median===null?"":`${i>0&&r.timeline[i-1].median!==null?`<line x1="${x(i-1)}" y1="${y(r.timeline[i-1].median)}" x2="${x(i)}" y2="${y(t.median)}" stroke="var(--accent)" stroke-width="2"/>`:""}<circle cx="${x(i)}" cy="${y(t.median)}" r="2" fill="var(--accent)"/>`).join("");
     graph=`<figure class="trend"><svg viewBox="0 0 360 112" role="img" aria-label="Измерения веса и скользящая медиана">${[lo,hi].map(v=>`<line x1="44" x2="340" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="39" y="${y(v)+4}" text-anchor="end">${num(v,1)}</text>`).join("")}${points}${trend}<text x="44" y="109">${dateLabel(r.start)}</text><text x="340" y="109" text-anchor="end">${dateLabel(r.end)}</text></svg><figcaption class="muted">Точки — измерения; акцентная линия — медиана за последние 7 дней.</figcaption></figure>`;
   }
-  const strength=SytoIntelligence.strengthChanges(S.sport,end).slice(0,8);
+  const strength=familyHasModule("athlete")?SytoIntelligence.strengthChanges(S.sport,end).slice(0,8):[];
   const strengthRows=strength.map(s=>`<div class="entry"><b>${esc(s.name)} · ${s.reps} повт.</b><p>${num(s.previous,1)} → ${num(s.current,1)} кг · ${signed22(s.delta,1)} кг</p><small class="muted">${esc(Athlete.loadModes[s.mode])} · ${s.previousDays} и ${s.currentDays} дней</small></div>`).join("");
   return `${orbitEnabled()?orbitBodyOverview(r):""}<section class="card health-analytics-card"><h2>Состав тела и динамика</h2>
     <p class="muted">${dateLabel(r.start)} — ${dateLabel(r.end)} · сравнение с ${dateLabel(r.priorStart)} — ${dateLabel(r.priorEnd)}</p>
@@ -117,8 +127,8 @@ function bodyCompositionPanel(dates){
     ${graph}
     ${r.target.weight!==null?`<div class="entry"><b>Сохранённая цель: ${fmt(r.target.weight,"кг")}</b><p>${r.target.gap===null?"Пока мало измерений для сравнения.":"Разница тренда и цели: "+signed22(r.target.gap,1)+" кг"}</p><small class="muted">Цель на дату окончания периода. Не прогноз срока достижения.</small></div>`:""}
     <details><summary>Замеры и сравнение периодов</summary>${rows}</details>
-    <details><summary>Силовые результаты за 28 дней</summary><p class="muted">Отдельный период до ${dateLabel(end)}: две половины по 14 дней. Одинаковые упражнение, режим веса и число повторений.</p>${strengthRows||'<p class="empty">Нужно минимум два сопоставимых дня в каждой половине периода.</p>'}<p class="notice">Изменения силы и состава тела не доказывают изменение мышечной массы.</p></details>
-    <p class="notice">Медианы рассчитываются минимум по трём измерениям. Пропуски не заполняются. Жировая и безжировая масса — оценки по весу и доле жира за один день; безжировая масса не равна мышечной. Дневные колебания жидкости и разные методы замера могут влиять на результаты.</p></section>`;
+    ${familyHasModule("athlete")?`<details><summary>Силовые результаты за 28 дней</summary><p class="muted">Отдельный период до ${dateLabel(end)}: две половины по 14 дней. Одинаковые упражнение, режим веса и число повторений.</p>${strengthRows||'<p class="empty">Нужно минимум два сопоставимых дня в каждой половине периода.</p>'}<p class="notice">Изменения силы и состава тела не доказывают изменение мышечной массы.</p></details>`:""}
+    <p class="notice">Медианы рассчитываются минимум по трём измерениям. Пропуски не заполняются. Жировая и безжировая масса — оценки по весу и доле жира за один день; безжировая масса не равна мышечной. Дневные колебания жидкости и разные методы замера могут влиять на результаты.</p></section>${bodyMeasurementHistory(r,A)}`;
 }
 let selectedStrengthKey="";
 function sportAnalyticsPanel(sessions){
