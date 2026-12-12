@@ -103,13 +103,19 @@ function undoMealReplacement(){
   mealReplacementUndo=null;renderCart();rememberScanDraft();
 }
 
-function recentMealDates() {
-  if (repeatMealState?.state === S && repeatMealState.date === cartDay) return repeatMealState.meals;
-  const meals = new Map(MEALS.map(meal => [meal, ""]));
-  for (const item of S.food) {
-    if (item.date <= today() && item.date < cartDay && item.date > meals.get(item.meal)) meals.set(item.meal, item.date);
+// Share the same historical cutoff between the diary shortcuts and meal editor.
+function previousMealDates(entries,date,now,mealNames){
+  const meals=new Map(mealNames.map(meal=>[meal,""]));
+  for(const item of entries){
+    if(meals.has(item.meal)&&item.date<=now&&item.date<date&&item.date>meals.get(item.meal))meals.set(item.meal,item.date);
   }
-  repeatMealState = {state:S,date:cartDay,meals};
+  return meals;
+}
+function recentMealDates() {
+  const now=today();
+  if (repeatMealState?.state === S && repeatMealState.date === cartDay && repeatMealState.now===now) return repeatMealState.meals;
+  const meals=previousMealDates(S.food,cartDay,now,MEALS);
+  repeatMealState = {state:S,date:cartDay,now,meals};
   return meals;
 }
 function recurringMeal(meal) {

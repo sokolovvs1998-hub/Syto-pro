@@ -92,6 +92,31 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="portion-history-fixture");})),true);
    await p.evaluate(()=>render());
  });
+ await scenario("daily meal shortcuts: preview, additive entry and repeat without silent writes",async()=>{
+   const preview=p.locator('.orbit-meal[data-meal="Завтрак"] .family-meal-preview');
+   await preview.waitFor({state:"visible"});
+   assert.match(await preview.innerText(),/рис/i);
+   await p.locator('[data-action="orbit-meal-add"][data-meal="Завтрак"]').click();
+   assert.equal(await p.locator("#cartRows input[type=number]").count(),0);
+   assert.equal((await state()).food.length,1);
+   await action("close");await stable();
+   assert.equal(await p.evaluate(()=>change(s=>{s.food.push({...structuredClone(s.food[0]),id:"repeat-dinner-fixture",meal:"Ужин",date:shift(day,-1),grams:125,quantity:undefined});})),true);
+   await p.evaluate(()=>render());
+   const shortcut=p.locator('[data-action="orbit-repeat-meal"][data-meal="Ужин"]');
+   await shortcut.click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"125");
+   assert.equal(await p.locator('#batchForm select[name="meal"]').inputValue(),"Ужин");
+   assert.equal((await state()).food.length,2,"repeat is a draft, not a diary write");
+   await action("close");await stable();
+   await shortcut.click();await p.locator("#cartQuickSave").click();await stable();
+   const entries=(await state()).food;
+   assert.equal(entries.length,3);
+   assert.equal(entries.find(x=>x.date===current&&x.meal==="Ужин").grams,125);
+   assert.equal(entries.find(x=>x.id==="repeat-dinner-fixture").grams,125);
+   assert.equal(await shortcut.count(),0);
+   assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>x.id!=="repeat-dinner-fixture"&&!(x.date===day&&x.meal==="Ужин"));})),true);
+   await p.evaluate(()=>render());
+ });
  await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
    await p.locator('[data-orbit-remember="meal-details"] > summary').click();
    await p.locator('[data-action="food-photo"][data-meal="Завтрак"]').click();

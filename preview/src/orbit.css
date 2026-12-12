@@ -435,3 +435,11 @@
 #batchForm .family-cart-presets .btn{min-height:44px;padding:4px 2px;font-size:12px;white-space:nowrap;margin:0}
 #batchForm .family-cart-presets .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:355px){#batchForm .family-cart-presets{gap:3px}#batchForm .family-cart-presets .btn{font-size:11px}}
+
+/* Meal previews and direct repeat actions remain separate accessible buttons. */
+.family-meal-card{display:grid;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.family-meal-card .orbit-meal{border:0;border-radius:0;width:100%;min-width:0;background:transparent}
+.family-meal-preview{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.family-meal-actions{display:flex;justify-content:flex-end;min-width:0;border-top:1px solid var(--line);padding:0 7px}
+.family-meal-actions .btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;font-size:12px;margin:0;color:var(--accent);white-space:normal;text-align:center}
+.family-meal-actions .ico{width:15px;height:15px;flex:none}

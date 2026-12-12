@@ -859,6 +859,18 @@ document.addEventListener("click", async (ev) => {
       foodPicker();
       document.querySelector('#batchForm [data-action="favfilter"]')?.click();
       break;
+    case "orbit-meal-add":
+      if(MEALS.includes(b.dataset.meal))foodPicker(b.dataset.meal);
+      break;
+    case "orbit-repeat-meal": {
+      const meal=b.dataset.meal,source=b.dataset.date;
+      if(!MEALS.includes(meal)||dayFood(day).some(x=>x.meal===meal)||!validDate(source)||source>=day||source>today()||previousMealDates(S.food,day,today(),MEALS).get(meal)!==source){notify("Дневник изменился. Выберите приём пищи заново.");render();break;}
+      const items=dayFood(source).filter(x=>x.meal===meal);
+      if(!items.length)break;
+      foodPicker(meal);
+      replaceMealCart(items,meal);
+      break;
+    }
     case "addfood":
       foodPicker(b.dataset.meal);
       break;
