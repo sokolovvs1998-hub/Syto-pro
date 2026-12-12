@@ -45,11 +45,23 @@
     });
     const paired=list.filter(r=>r.date>=start&&r.date<=end&&Number.isFinite(r.values.fatMass)&&Number.isFinite(r.values.leanMass)).at(-1);
     const pairedComposition=paired?{date:paired.date,weight:paired.values.weight,fat:paired.values.fat,fatMass:paired.values.fatMass,leanMass:paired.values.leanMass}:null;
+    // Each delta compares two actual observations of the same metric within the period.
+    const previousValues=new Map();
+    const history=list.filter(r=>r.date>=start&&r.date<=end).flatMap(r=>{
+      const values=Object.fromEntries(Object.entries(r.values).filter(([,v])=>Number.isFinite(v)));
+      if(!Object.keys(values).length)return [];
+      const changes=Object.fromEntries(Object.entries(values).map(([k,v])=>{
+        const prior=previousValues.get(k);
+        previousValues.set(k,{date:r.date,value:v});
+        return [k,prior?{date:prior.date,delta:v-prior.value}:null];
+      }));
+      return [{date:r.date,values,changes}];
+    }).reverse();
     const latest=timeline.at(-1),targetWeight=n(target,25,400)?target:null;
     const baseline=summarize(offset(end,-13),offset(end,-7),"weight");
     const goalGap=targetWeight!==null&&latest.median!==null?latest.median-targetWeight:null;
     const lastWeight=metrics.weight.current.last;
-    return {start,end,days,priorStart,priorEnd,metrics,timeline,pairedComposition,weekly:{current:{count:latest.count,median:latest.median},previous:baseline,delta:latest.median!==null&&baseline.median!==null?latest.median-baseline.median:null},target:{weight:targetWeight,gap:goalGap,lastGap:targetWeight!==null&&lastWeight?lastWeight.value-targetWeight:null,lastWeight}};
+    return {start,end,days,priorStart,priorEnd,metrics,timeline,history,pairedComposition,weekly:{current:{count:latest.count,median:latest.median},previous:baseline,delta:latest.median!==null&&baseline.median!==null?latest.median-baseline.median:null},target:{weight:targetWeight,gap:goalGap,lastGap:targetWeight!==null&&lastWeight?lastWeight.value-targetWeight:null,lastWeight}};
   }
   function training(sessions){
     const muscles=new Map(),exercises=new Map(),disciplines=new Map();
