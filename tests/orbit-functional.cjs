@@ -138,6 +138,9 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator('#athleteRecovery input[name="readiness"][value="4"]').check();
    await p.locator('#athleteRecovery button[type=submit]').click();await stable();
    assert.equal((await state()).wellbeing.find(x=>x.date===current).sleep,7.5);
+   assert.match(await p.locator(".orbit-night .orbit-subtle").first().innerText(),/Ручная запись/);
+   assert.match(await p.locator(".family-sleep-coverage").innerText(),/Вручную: 1 · устройство: 0/);
+   assert.equal(await p.locator(".family-sleep-actions [data-action=athlete-recovery]").count(),1);
    await action("orbit-back");assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
    await nav("progress");await p.locator('[data-signature-target="progress-body"]').click();
    await p.locator('.orbit-body-overview [data-action="weight"]').click();

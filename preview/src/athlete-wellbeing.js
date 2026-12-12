@@ -79,7 +79,7 @@ function recoveryForm() {
   if(day>today())return;
   const r=recoveryDay(day);
   openSheet("Восстановление",`<form id="athleteRecovery" data-date="${day}"><p class="muted">${dateLabel(day)} · личные наблюдения. Заполняйте только известные показатели.</p>
-    <section class="atelier-recovery-form-section"><h3>Сон и пульс</h3><div class="atelier-recovery-inputs"><label>Сон, часов<input type="number" inputmode="decimal" name="sleep" min="0" max="24" step="0.25" value="${r.sleep??""}" placeholder="—"></label><label>Пульс покоя, уд/мин<input type="number" inputmode="numeric" name="pulse" min="25" max="220" value="${r.pulse??""}" placeholder="—"></label></div></section>
+    <section class="atelier-recovery-form-section"><h3>Сон и пульс</h3><p class="muted">Ручная запись имеет приоритет над импортом. Пустое поле не заменяется нулём. Например, 7,5 часа — это 7 ч 30 мин.</p><div class="atelier-recovery-inputs"><label>Сон, часов<input type="number" inputmode="decimal" name="sleep" min="0" max="24" step="any" value="${r.sleep??""}" placeholder="—"></label><label>Пульс покоя, уд/мин<input type="number" inputmode="numeric" name="pulse" min="25" max="220" value="${r.pulse??""}" placeholder="—"></label></div></section>
     <section class="atelier-recovery-form-section"><h3>Как вы себя чувствуете?</h3>${Object.entries(recoveryFields).map(([k,label])=>atelierRecoveryRating(k,label,r[k])).join("")}</section>
     <button class="btn full" type="submit">Сохранить наблюдения</button></form>`);
 }
