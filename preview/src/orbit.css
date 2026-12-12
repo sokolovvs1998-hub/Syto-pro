@@ -582,3 +582,11 @@
 .family-progress-index nav{display:grid;gap:5px}
 .family-progress-index label{font-size:.8rem;color:var(--muted);margin:0}
 .family-progress-index select{width:100%;min-width:0;min-height:44px;margin:0;font-weight:650}
+
+/* Three contextual shortcuts, no separate management screen. */
+#habitualMealFoods{display:grid;gap:4px;margin:8px 0}
+#habitualMealFoods[hidden]{display:none!important}
+#habitualMealFoods h3{font-size:.85rem;margin:2px 0;color:var(--muted)}
+#habitualMealFoods .family-habitual-food{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;text-align:left;width:100%;white-space:normal}
+#habitualMealFoods .family-habitual-food>span:first-child{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere}
+#habitualMealFoods .family-habitual-food>span:last-child{flex-shrink:0;color:var(--accent);font-size:1.2rem}
