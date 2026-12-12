@@ -105,7 +105,7 @@ function atelierHealthObservation(type,date){
   const series=importedHealthSeries(type),value=series.observations.get(date);
   const source=series.sources.find(s=>s.key===series.selected);
   const conflict=series.sources.length>0&&!source;
-  return {value:Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",method:source?.method||"",conflict};
+  return {value:!conflict&&Number.isFinite(value)?value:null,label:source?Health.providers[source.provider]+" · "+source.origin:"",method:source?.method||"",conflict};
 }
 function atelierSourceRow(type,series){
   const label=Health.metrics[type][0],selected=series.sources.find(s=>s.key===series.selected);

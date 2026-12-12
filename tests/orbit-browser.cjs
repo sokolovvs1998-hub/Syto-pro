@@ -16,7 +16,8 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    const url="http://127.0.0.1:"+server.address().port+"/preview/";
    await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:60000});
    const check=async(name)=>{await page.evaluate(()=>document.fonts.ready);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
-   await check("home");
+   const circle=async(selector)=>{const box=await page.locator(selector).boundingBox();assert.ok(box&&box.width>0&&Math.abs(box.width-box.height)<=1.5,selector+" is not square at "+width+": "+JSON.stringify(box));};
+   await check("home");await circle(".orbit-hero-ring");await circle(".orbit-hero-ring .orbit-circle");
    assert.equal(await page.evaluate(async()=>{const img=new Image();img.src="./assets/orbit/planet.svg";try{await img.decode();return img.naturalWidth>0;}catch{return false;}}),true,"local planet artwork must decode");
    assert.equal(await page.locator(".family-quick button").count(),4);
    assert.equal(await page.locator("html").getAttribute("data-orbit-accent"),"green");
@@ -26,9 +27,9 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator('#nav [data-page="home"]').click();
    await page.locator('.family-quick [data-action="orbit-favorites"]').click();await page.locator("#batchForm").waitFor();assert.equal(await page.locator('#batchForm [data-action="favfilter"]').getAttribute("aria-pressed"),"true");await check("favorites");await page.locator('dialog [data-action="close"]').click();
    await page.locator('.family-quick [data-action="scan-direct"]').click();await page.locator("#scanForm").waitFor();assert.equal(await page.locator("#scanVideo").isVisible(),false);await check("scanner");await page.locator('dialog [data-action="close"]').click();
-   await page.locator(".orbit-home .orbit-recovery-link").click();try{await page.locator(".orbit-sleep").waitFor({timeout:8000});}catch(e){console.error("Recovery diagnostics",JSON.stringify(await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,focus:adaptiveFocus,page,main:document.querySelector("#main")?.innerText.slice(0,400)}))),errors);await check("recovery-failure");throw e;}await check("sleep");
+   await page.locator(".orbit-home .orbit-recovery-link").click();try{await page.locator(".orbit-sleep").waitFor({timeout:8000});}catch(e){console.error("Recovery diagnostics",JSON.stringify(await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,focus:adaptiveFocus,page,main:document.querySelector("#main")?.innerText.slice(0,400)}))),errors);await check("recovery-failure");throw e;}await check("sleep");await circle(".orbit-night-ring");await circle(".orbit-night-ring svg");
    await page.locator("[data-orbit-sleep-tab=recovery]").click();await page.locator(".atelier-recovery-overview").waitFor({timeout:8000});await check("recovery");assert.equal(await page.locator("[data-orbit-sleep-tab=recovery]").evaluate(el=>getComputedStyle(el).whiteSpace),"nowrap");
-   await page.locator("[data-orbit-sleep-tab=hrv]").click();await page.locator("[data-orbit-sleep-tab=hrv][aria-pressed=true]").waitFor({timeout:8000});await check("hrv");
+   await page.locator("[data-orbit-sleep-tab=hrv]").click();await page.locator("[data-orbit-sleep-tab=hrv][aria-pressed=true]").waitFor({timeout:8000});await check("hrv");assert.equal(await page.locator(".family-hrv-card").count(),2);assert.equal(await page.locator(".family-hrv-week button").count(),7);
    await page.locator("[data-orbit-back]").click();await page.locator(".orbit-home").waitFor();
    await page.locator('#nav [data-page="food"]').click();await page.locator('[data-signature-target="food-journal"]').click();
    for(const [key,selector] of [["food",".orbit-food-summary"],["sport",".orbit-training-hero"],["progress",".orbit-analytics-overview"],["settings",".orbit-settings-index"]]){

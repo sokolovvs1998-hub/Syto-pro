@@ -494,3 +494,17 @@
 .family-sleep-actions .btn{white-space:normal;min-height:44px;margin:0;font-size:12px}
 .family-sleep-coverage{overflow-wrap:anywhere;line-height:1.35}
 .orbit-sleep-week>div:first-child{min-width:0}
+
+/* Keep square ring containers independent of intrinsic text dimensions. */
+:root[data-orbit]:not([data-orbit="off"]) :is(.orbit-hero-ring,.orbit-night-ring,.orbit-food-ring,.atelier-rest-reading){box-sizing:border-box;aspect-ratio:1/1;min-width:0;min-height:0;height:auto;align-self:center;justify-self:center;flex:none}
+:root[data-orbit]:not([data-orbit="off"]) :is(.orbit-circle,.orbit-sleep-arc,.orbit-rest-dial){width:100%;height:100%;aspect-ratio:1/1}
+.family-hrv-card{display:grid;gap:8px;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--card);min-width:0}
+.family-hrv-card h2,.family-hrv-card p{margin:0;overflow-wrap:anywhere}
+.family-hrv-card>strong{font-size:32px;font-variant-numeric:tabular-nums}
+.family-hrv-card small{color:var(--muted);font-size:12px}
+.family-hrv-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.family-hrv-week button{min-width:0;display:grid;gap:4px;justify-items:center;align-items:end;background:transparent;border:1px solid transparent;border-radius:8px;padding:4px 1px;color:var(--ink)}
+.family-hrv-week button[aria-pressed=true]{border-color:var(--accent)}
+.family-hrv-week b{font-size:10px;overflow-wrap:anywhere;max-width:100%}
+.family-hrv-bar{height:72px;width:65%;display:flex;align-items:end;background:var(--soft);border-radius:6px;overflow:hidden}
+.family-hrv-bar i{background:var(--accent);width:100%;border-radius:6px}

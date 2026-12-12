@@ -156,6 +156,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.locator("#athlete-progress").innerText(),"Подходы: 1 / 1");
    const draft=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")));
    const before=await draft();assert.ok(before.restUntil>before.restStartedAt);
+   const ring=await p.locator("#athlete-rest-panel .atelier-rest-reading").boundingBox();assert.ok(ring&&Math.abs(ring.width-ring.height)<=1.5,"rest timer must be circular");
    await action("athlete-set-add");
    const second=p.locator('[data-ex-index="0"] [data-set-index="1"]');
    await second.getByLabel("Повторы",{exact:true}).fill("5");
