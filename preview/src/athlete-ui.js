@@ -628,14 +628,23 @@ function validLiveInputs(scope){
   for(const field of scope.querySelectorAll('input[type="number"]')){
     const required=["reps","load"].includes(field.dataset.athleteValue);
     if(!field.validity.valid||(required&&field.value==="")){
-      const detail=field.closest("details");
-      if(detail)detail.open=true;
+      for(let detail=field.closest("details");detail;detail=detail.parentElement?.closest("details"))detail.open=true;
       field.focus();
       notify("Проверьте число в поле «"+field.getAttribute("aria-label")+"».");
       return false;
     }
   }
   return true;
+}
+function syncCompletedSetEditor(field){
+  const row=field.closest("[data-set-index]"),ex=row?.closest("[data-ex-index]");
+  const exercise=liveWorkout.exercises[Number(ex?.dataset.exIndex)],j=Number(row?.dataset.setIndex),set=exercise?.sets[j];
+  const summary=row?.querySelector(".family-completed-set > summary");
+  if(!set||!summary)return;
+  summary.textContent=set.done?"✓ "+athleteCompletedSetLabel(exercise,set,j):"Подход "+(j+1)+" · уточните значения";
+  row.classList.toggle("athlete-set-done",set.done);
+  const button=row.querySelector('[data-action="athlete-check"]');
+  if(button){button.setAttribute("aria-pressed",String(set.done));button.setAttribute("aria-label",(set.done?"Снять отметку с подхода":"Отметить подход")+" "+(j+1));}
 }
 function workoutInput(ev) {
   const t = ev.target;
@@ -673,13 +682,13 @@ function workoutInput(ev) {
         const button=t.closest("[data-set-index]").querySelector('[data-action="athlete-check"]');
         button.setAttribute("aria-pressed","false");
         button.closest(".athlete-set").classList.remove("athlete-set-done");
-        refreshLiveClock();
+        syncCompletedSetEditor(t);refreshLiveClock();
       }
     }
     return;
   }
   const i = Number(t.closest("[data-ex-index]").dataset.exIndex);
-  patchLive(
+  const updated=patchLive(
     (d) => {
       if (t.dataset.athleteRow !== undefined) {
         d.exercises[i][t.dataset.athleteRow] = t.value;
@@ -701,6 +710,7 @@ function workoutInput(ev) {
     },
     t.dataset.athleteRow !== undefined || t.dataset.athleteValue === "kind",
   );
+  if(updated&&t.isConnected){syncCompletedSetEditor(t);refreshLiveClock();}
 }
 document.addEventListener("input", workoutInput);
 document.addEventListener("submit", async (ev) => {
