@@ -325,7 +325,7 @@ async function replaceData(next, keepPrevious, expectedRevision=revision) {
 // Serialise repeated water taps; capture the day at the time of the tap.
 let waterWrites=Promise.resolve();
 function queueWater(date,delta){
-  if(!validDate(date)||!Number.isSafeInteger(delta)||Math.abs(delta)>20000)return Promise.resolve(false);
+  if(!validDate(date)||date>today()||!Number.isSafeInteger(delta)||Math.abs(delta)>20000)return Promise.resolve(false);
   const operation=waterWrites.then(async()=>{
     if(busy){notify("Идёт сохранение другой записи. Повторите действие.");return false;}
     const saved=await change(s=>{s.water[date]=Math.max(0,Math.min(20000,(s.water[date]||0)+delta));});
@@ -821,9 +821,10 @@ let editingSport = null;
 function weightForm() {
   const date = day <= today() ? day : today();
   const existing = byDate("weights", date)[0];
+  const prior=S.weights.filter(x=>x.date<date&&Number.isFinite(x.kg)).reduce((last,x)=>!last||x.date>last.date?x:last,null);
   openSheet(
     "Записать вес",
-    `<form id="weightForm"><label>Дата<input name="date" type="date" required max="${today()}" value="${date}"></label><label>Вес, кг<input name="kg" type="number" min="15" max="500" step="0.1" required value="${existing?.kg ?? ""}" placeholder="Например, 80,5"></label><p class="muted" id="weightDateHint">${existing ? "Сохранение обновит измерение за выбранную дату." : "За выбранную дату ещё нет измерения."}</p><button class="btn full">Сохранить</button></form>`,
+    `<form id="weightForm"><label>Вес, кг<input name="kg" type="number" inputmode="decimal" min="15" max="500" step="0.1" required value="${existing?.kg ?? ""}" placeholder="Например, 80,5"></label>${!existing&&prior?`<p class="muted" id="weightPreviousHint">Предыдущий замер: ${num(prior.kg,1)} кг · ${dateLabel(prior.date)}</p>`:""}<label>Дата<input name="date" type="date" required max="${today()}" value="${date}"></label><p class="muted" id="weightDateHint">${existing ? "Сохранение обновит измерение за выбранную дату." : "За выбранную дату ещё нет измерения."}</p><button class="btn full">Сохранить</button></form>`,
   );
 }
 function downloadFile(contents, name) {
