@@ -511,7 +511,9 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const saved=await p.evaluate(id=>S.food.find(x=>x.product.id===id),recipe.id);
    assert.equal(saved.grams,125);
    await p.locator('[data-signature-target="food-recipes"]').click();
-   await p.locator('[data-action="recipe-edit"][data-id="'+recipe.id+'"]').click();
+   const edit=p.locator('[data-action="recipe-edit"][data-id="'+recipe.id+'"]');
+   await edit.locator("xpath=ancestor::details[1]/summary").click();
+   await edit.click();
    await p.locator('#recipeForm [name="cooked"]').fill("300");
    await p.locator('#recipeForm button[type="submit"]').click();await stable();
    const after=await p.evaluate(id=>({saved:S.food.find(x=>x.product.id===id),current:S.custom.find(x=>x.id===id)}),recipe.id);
