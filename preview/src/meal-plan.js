@@ -104,6 +104,22 @@
   function shoppingText(entries,formatAmount){
     return entries.map(entry=>entry.name.replace(/\s+/g," ").trim()+" — "+formatAmount(entry.amount,entry.unit)).join("\n");
   }
+  // A one-off ingredient search, never a pantry or a claim about available quantities.
+  function ingredientTerms(text){
+    return [...new Set(String(text||"").split(/[,;\n]+/).map(v=>C.normalize(v).trim()).filter(Boolean))].slice(0,30);
+  }
+  function recipeMatches(recipes,text){
+    const terms=ingredientTerms(text);
+    if(!terms.length)return [];
+    const matches=(name,term)=>(" "+C.normalize(name)+" ").includes(" "+term+" ");
+    return recipes.flatMap(recipe=>{
+      const names=[...new Set(recipe.ingredients.filter(Boolean))];
+      if(!names.length)return [];
+      const found=names.filter(name=>terms.some(term=>matches(name,term)));
+      if(!found.length)return [];
+      return [{...recipe,found,missing:names.filter(name=>!found.includes(name))}];
+    }).sort((a,b)=>a.missing.length-b.missing.length||b.found.length-a.found.length||a.name.localeCompare(b.name,"ru"));
+  }
   // Match the exact slot used to open the editor, including an empty slot.
   function sameSlot(expected,current){
     if(expected==null||current==null)return expected==null&&current==null;
@@ -134,5 +150,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, recipeMatches, sameSlot, transfer, copyDay };
 })(globalThis);
