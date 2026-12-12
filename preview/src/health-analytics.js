@@ -91,5 +91,24 @@
     const delta=metrics[key].kind==="mean"&&current.days===previous.days&&current.count>=Math.min(3,current.days)&&previous.count>=Math.min(3,previous.days)&&current.count/current.days>=.5&&previous.count/previous.days>=.5&&Math.abs(current.count-previous.count)<=Math.max(1,current.days*.2)?current.value-previous.value:null;
     return {current,previous,delta};
   }
-  root.SytoHealthAnalytics={metrics,rows,summarize,buckets,compare};
+  // Same-day paired observations. Unknown values never become zero.
+  // Descriptive only: no causality, no predicted health outcomes.
+  function pairedObservations(data,a,b){
+    if(!metrics[a]||!metrics[b]||a===b||!Array.isArray(data))return null;
+    const pairs=data.filter(d=>known(d.values?.[a])&&known(d.values?.[b])&&!d.partial?.[a]&&!d.partial?.[b]).map(d=>({date:d.date,a:d.values[a],b:d.values[b]}));
+    const aCount=data.filter(d=>known(d.values?.[a])&&!d.partial?.[a]).length,bCount=data.filter(d=>known(d.values?.[b])&&!d.partial?.[b]).length;
+    return {days:data.length,count:pairs.length,aCount,bCount,pairs,meanA:mean(pairs.map(p=>p.a)),meanB:mean(pairs.map(p=>p.b))};
+  }
+  function trainingContext(data,key){
+    if(!metrics[key]||metrics[key].kind!=="mean"||!Array.isArray(data))return null;
+    const training=data.filter(d=>known(d.values?.sessions)&&d.values.sessions>0);
+    const other=data.filter(d=>!known(d.values?.sessions)||d.values.sessions===0);
+    const group=rows=>{
+      const values=rows.filter(d=>known(d.values?.[key])&&!d.partial?.[key]).map(d=>d.values[key]);
+      return {days:rows.length,count:values.length,mean:values.length>=3?mean(values):null};
+    };
+    const a=group(training),b=group(other);
+    return {training:a,other:b,difference:a.mean!==null&&b.mean!==null?a.mean-b.mean:null};
+  }
+  root.SytoHealthAnalytics={metrics,rows,summarize,buckets,compare,pairedObservations,trainingContext};
 })(globalThis);
