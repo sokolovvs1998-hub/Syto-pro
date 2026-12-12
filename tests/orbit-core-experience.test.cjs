@@ -46,10 +46,10 @@ test("Orbit date heading clearly marks past and future dates with a return to to
 test("Family Beta energy card uses only recorded nutrition and goals",()=>{
   const empty=home("2026-12-11",null,{k:2200,p:150,f:70,c:250});
   assert.match(empty,/Нет записей питания/);
-  assert.match(empty,/<strong>—<\/strong>/);
+  assert.match(empty,/<strong>—<span>/);
   const html=home("2026-12-11",{k:1782,p:112,f:56,c:198},{k:2200,p:150,f:70,c:250});
-  assert.match(html,/<strong>1782<\/strong>/);
-  assert.match(html,/из 2200/);
+  assert.match(html,/<strong>1782<span>/);
+  assert.match(html,/Дневная цель 2200/);
   for(const label of ["Белки","Жиры","Углеводы"])assert.ok(html.includes(label));
   assert.match(html,/112 \/ 150 г/);
   assert.match(html,/data-section="food-recipes"/);
