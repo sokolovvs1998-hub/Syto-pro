@@ -45,6 +45,33 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator("#orbitEffects").uncheck();assert.equal(await page.locator("html").getAttribute("data-orbit-effects"),"false");
    await page.locator("[data-orbit-settings-back]").click();await page.locator(".orbit-settings-index").waitFor();
    await page.locator('#nav [data-page="home"]').click();await page.reload();await page.locator(".orbit-home").waitFor();assert.equal(await page.locator("html").getAttribute("data-orbit-effects"),"false");
+   const openStyle=()=>page.locator(".orbit-home [data-home-style]").click();
+   await openStyle();
+   assert.equal(await page.locator("#homeStylePreview .family-energy-preview .family-macro").count(),3);
+   await page.locator('[data-home-preset="mountain"]').click();
+   assert.equal(await page.locator('#homeStylePreview .home-backdrop[data-preset="mountain"]').count(),1);
+   assert.equal(await page.locator('.orbit-home .family-energy-card > .home-backdrop').count(),0);
+   await page.locator('dialog [data-action="close"]').click();
+   await openStyle();
+   assert.equal(await page.locator('[data-home-preset="plain"]').getAttribute("aria-pressed"),"true");
+   await page.locator('[data-home-preset="mountain"]').click();
+   await page.locator('#homeStyleForm button[type="submit"]').click();
+   await page.locator("#sheet").waitFor({state:"hidden"});
+   await page.reload();await page.locator(".orbit-home").waitFor();
+   assert.equal(await page.locator('.orbit-home .family-energy-card > .home-backdrop[data-preset="mountain"]').count(),1);
+   await check("mountain");
+   if(width===390){
+     await openStyle();
+     const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=80;c.height=60;const ctx=c.getContext("2d");ctx.fillStyle="#2f8d7b";ctx.fillRect(0,0,80,60);return c.toDataURL("image/png").split(",")[1];});
+     await page.locator("#homeStylePhoto").setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+     await page.locator('#homeStylePreview .home-backdrop[data-preset="photo"] img').waitFor();
+     await page.locator('#homeStyleForm button[type="submit"]').click();await page.locator("#sheet").waitFor({state:"hidden"});
+     await page.reload();await page.locator(".orbit-home").waitFor();
+     assert.equal(await page.locator(".orbit-home .family-energy-card .home-backdrop img").evaluate(async im=>{await im.decode();return im.naturalWidth>0;}),true);
+     await openStyle();await page.locator("[data-home-photo-remove]").click();await page.locator('#homeStyleForm button[type="submit"]').click();await page.locator("#sheet").waitFor({state:"hidden"});
+     assert.equal(await page.locator(".orbit-home .family-energy-card .home-backdrop").count(),0);
+     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("syto-home-style-v1")).photo),"");
+   }
    assert.deepEqual(errors,[]);
   }catch(error){const page=context.pages()[0];if(page){console.error("Failed width",width,await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,active:document.activeElement?.outerHTML.slice(0,300),main:document.querySelector("#main")?.innerText.slice(0,400)})).catch(()=>null));await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-failure.png")}).catch(()=>{});}throw error;}finally{await context.close();}
  }

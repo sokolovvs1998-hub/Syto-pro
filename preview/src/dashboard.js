@@ -34,16 +34,19 @@ function atelierEnergyRing(actual,goals,p=homeStyle,preview=false){
 }
 function homeStylePreview(){
   const p=homeStyleDraft||homeStyle;
-  return atelierEnergyRing(recorded(day)?totals(day):null,goalsAt(day),p,true);
+  const actual=recorded(day)?totals(day):null,goals=goalsAt(day);
+  return typeof orbitEnabled==="function"&&orbitEnabled()?orbitEnergyCard(actual,goals,p,true):atelierEnergyRing(actual,goals,p,true);
 }
 function openHomeStyle(){
   homeStyleDraft={...homeStyle};
-  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">Фон только за кругом калорий. Можно убрать изображение совсем. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>Фон круга калорий</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Приглушение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset><fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset><button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
+  const orbit=typeof orbitEnabled==="function"&&orbitEnabled();
+  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">'+(orbit?"Изображение только внутри карточки питания, не на всём экране.":"Фон только за кругом калорий.")+' Можно убрать изображение совсем. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>'+(orbit?"Фон карточки питания":"Фон круга калорий")+'</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><button type="button" class="btn plain full" data-home-photo-remove '+(homeStyleDraft.photo?"":"hidden")+'>Удалить сохранённое фото</button><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Приглушение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset>'+(orbit?'<p class="muted">Акцент Orbit настраивается в разделе «Оформление».</p>':'<fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset>')+'<button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
 }
 function patchHomeStyle(){
   const f=document.getElementById("homeStyleForm");if(!f||!homeStyleDraft)return;
   document.getElementById("homeStylePreview").innerHTML=homeStylePreview();
   f.querySelectorAll("[data-home-preset]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.homePreset===homeStyleDraft.preset)));
+  f.querySelector("[data-home-photo-remove]").hidden=!homeStyleDraft.photo;
   f.querySelectorAll("[data-home-color]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.homeColor===homeStyleDraft.accent)));
   for(const [k,u] of [["blur"," px"],["dim","%"],["position","%"]]){
     f.elements[k].value=homeStyleDraft[k];document.getElementById("homeStyle-"+k).textContent=homeStyleDraft[k]+u;
@@ -58,6 +61,7 @@ document.addEventListener("click",e=>{
     homeStyleDraft.preset=preset.dataset.homePreset;patchHomeStyle();
   }
   if(color){homeStyleDraft.accent=color.dataset.homeColor;patchHomeStyle();}
+  if(e.target.closest("[data-home-photo-remove]")){homeStyleDraft.photo="";if(homeStyleDraft.preset==="photo")homeStyleDraft.preset="plain";patchHomeStyle();}
   if(e.target.closest("[data-home-reset]")){Object.assign(homeStyleDraft,homeStyleDefaults());patchHomeStyle();}
 });
 document.addEventListener("input",e=>{
@@ -67,7 +71,8 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",async e=>{
   if(e.target.id!=="homeStylePhoto"||!e.target.files?.[0]||!homeStyleDraft)return;
   const input=e.target,f=input.form,status=document.getElementById("homeStyleStatus"),draft=homeStyleDraft;
-  const save=f.querySelector('[type="submit"]');input.disabled=true;save.disabled=true;status.textContent="Подготавливаем фото…";
+  const save=f.querySelector('[type="submit"]'),controls=[...f.querySelectorAll("button,input")].filter(el=>!el.disabled);
+  controls.forEach(el=>el.disabled=true);status.textContent="Подготавливаем фото…";
   try{
     const canvas=await SytoImages.canvasFrom(input.files[0],{max:1000});
     let photo=canvas.toDataURL("image/jpeg",.76);
@@ -76,7 +81,7 @@ document.addEventListener("change",async e=>{
     if(!f.isConnected||homeStyleDraft!==draft)return;
     draft.photo=photo;draft.preset="photo";patchHomeStyle();status.textContent="Фото готово. Нажмите «Сохранить стиль».";
   }catch{if(f.isConnected)status.textContent="Не удалось открыть фото. Попробуйте JPEG, PNG или другое изображение до 20 МБ.";}
-  finally{if(f.isConnected){input.disabled=false;save.disabled=false;input.value="";}}
+  finally{if(f.isConnected){controls.forEach(el=>el.disabled=false);input.value="";}}
 });
 document.addEventListener("submit",e=>{
   if(e.target.id!=="homeStyleForm")return;
