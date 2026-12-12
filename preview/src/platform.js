@@ -128,7 +128,13 @@
     const rect=sheet.getBoundingClientRect();
     const header=sheet.querySelector(".sheethead");
     const top=Math.max(rect.top,(viewport?.offsetTop||0),header?.getBoundingClientRect().bottom||rect.top);
-    const bottom=Math.min(rect.bottom,(viewport?.offsetTop||0)+m.height);
+    let bottom=Math.min(rect.bottom,(viewport?.offsetTop||0)+m.height);
+    // A visible sticky confirmation bar is part of the usable viewport boundary.
+    const footer=sheet.querySelector("#batchForm .meal-save[data-empty='false']");
+    if(footer&&!footer.contains(field)&&getComputedStyle(footer).position==="sticky"){
+      const bounds=footer.getBoundingClientRect();
+      if(bounds.bottom>top&&bounds.top<bottom&&bounds.top>top)bottom=bounds.top;
+    }
     if(bottom-top<70)return;
     const delta=root.SytoMobileLayout.scrollDelta(field.getBoundingClientRect(),{top,bottom});
     if(delta)sheet.scrollTop+=delta;
