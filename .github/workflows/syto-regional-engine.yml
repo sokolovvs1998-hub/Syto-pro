@@ -1,0 +1,30 @@
+name: Regional Nutrition Engine 2.0
+on:
+  push:
+    branches: [develop/regional-nutrition-engine-v2, develop/family-beta-integrated]
+  pull_request:
+    paths: ['syto_catalog/**', 'preview/src/regional-catalog.js', 'tests/regional*', 'scripts/build-regional.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: python -m unittest discover -s tests -p regional_engine_test.py
+      - run: python scripts/build-regional.py
+      - run: git diff --exit-code -- preview/catalog/regional-v2 syto_catalog/reports/review.jsonl
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/regional-browser.cjs

@@ -1,0 +1,96 @@
+{
+  "method": "Synthetic cards, Chrome headless 141 in Linux; five warmed queries per term. p95 is highest observed of five (proxy). Installation includes local package fetch, validation, IndexedDB insert and cross-package verification. Memory is a JavaScript heap delta, not total browser footprint. Data are temporary and never shipped.",
+  "browser100000InitialEngine": {
+    "before": {
+      "indexMs": 536.8,
+      "retainedHeapBytes": 103979224,
+      "searchMs": {
+        "exactP50": 23.4,
+        "broadP50": 76.0,
+        "barcodeP50": 113.3
+      }
+    },
+    "after": {
+      "installMs": 431411.8,
+      "retainedHeapBytes": 76433,
+      "diskUsageBytes": 103513606,
+      "searchMs": {
+        "exactP50": 0.6,
+        "broadP50": 597.6,
+        "barcodeP50": 0.5
+      },
+      "broadQueryCandidateCap": 2000,
+      "note": "100000-row indexed measurement used the initial 2000-candidate search. This exposed a broad-query regression. The final 400-candidate bulk-read search was measured at 30000 rows; exact barcode and ID lookup and installation architecture are unchanged."
+    }
+  },
+  "browser300000BaselineOnly": {
+    "indexMs": 1603.4,
+    "retainedHeapBytes": 331070720,
+    "searchMs": {
+      "exactP50": 55.6,
+      "broadP50": 246.3,
+      "barcodeP50": 294.9
+    },
+    "indexedResult": null,
+    "note": "Indexed 300000-row browser run intentionally stopped after observing impractical first-install indexing time. No claim of verified browser installation at this size."
+  },
+  "diskPipeline300000": {
+    "synthetic": true,
+    "generatedSeconds": 2.216,
+    "importSeconds": 16.056,
+    "buildSeconds": 10.636,
+    "verifySeconds": 2.278,
+    "inputBytes": 76166670,
+    "packages": 304,
+    "accepted": 300000,
+    "verified": 300000,
+    "rejected": 0
+  },
+  "browser30000FinalEngine": {
+    "count": 30000,
+    "baseline": {
+      "indexMs": 304.80000000004657,
+      "retainedHeapBytes": 31211920,
+      "searchMs": {
+        "exact": {
+          "p50": 11.199999999953434,
+          "p95": 14.699999999953434
+        },
+        "broad": {
+          "p50": 33.89999999990687,
+          "p95": 42.5
+        },
+        "barcode": {
+          "p50": 31.799999999813735,
+          "p95": 79
+        }
+      }
+    },
+    "indexed": {
+      "installMs": 91689.20000000019,
+      "retainedHeapBytes": 44313,
+      "searchMs": {
+        "exact": {
+          "p50": 0.30000000004656613,
+          "p95": 0.8000000000465661,
+          "scanned": 1,
+          "truncated": false
+        },
+        "broad": {
+          "p50": 15.599999999860302,
+          "p95": 17.600000000093132,
+          "scanned": 400,
+          "truncated": true
+        },
+        "barcode": {
+          "p50": 0.39999999990686774,
+          "p95": 1.4000000001396984,
+          "scanned": 0,
+          "truncated": false
+        }
+      },
+      "diskUsageBytes": 29955394,
+      "cached": 41
+    }
+  }
+}
