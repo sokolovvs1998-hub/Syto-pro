@@ -95,6 +95,24 @@
   }
   // A new attempt may inherit planned repetitions and load, never observed effort.
   function freshSet(set){return {...blankSet(),...set,rir:null,rpe:null,done:false};}
+  function templateSetEdit(row,index,field,value){
+    if(!row||!Number.isInteger(index)||!row.sets[index]||!["reps","load","rest","kind"].includes(field))return false;
+    const next=freshSet({...row.sets[index],[field]:value});
+    if(row.mode==="body")next.load=0;
+    if(!validSet(next))return false;
+    row.sets[index]=next;return true;
+  }
+  function templateResize(row,count){
+    if(!row?.sets?.length||!Number.isInteger(count)||count<1||count>100)return false;
+    const previous=row.sets;
+    row.sets=Array.from({length:count},(_,i)=>freshSet(previous[i]||previous.at(-1)));
+    return true;
+  }
+  function templateMove(rows,index,delta){
+    const next=index+delta;
+    if(!Array.isArray(rows)||!Number.isInteger(index)||![-1,1].includes(delta)||index<0||index>=rows.length||next<0||next>=rows.length)return false;
+    [rows[index],rows[next]]=[rows[next],rows[index]];return true;
+  }
   function progressionEvidence(sessions,{asOf,mode="implement",unit="reps",min=8,max=12}={}){
     const days=new Map();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf||"")||!Number.isFinite(Date.parse(asOf))||!Object.hasOwn(loadModes,mode)||!["reps","seconds"].includes(unit)||!validRepRange({min,max}))return [];
@@ -767,6 +785,9 @@
     repRange,
     setRepRange,
     freshSet,
+    templateSetEdit,
+    templateResize,
+    templateMove,
     progressionEvidence,
     validCycle,
     cycleWeek,

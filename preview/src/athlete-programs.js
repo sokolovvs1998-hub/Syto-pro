@@ -118,33 +118,41 @@ function programForm(p) {
   );
 }
 let templateDraft = null;
-function templateForm(old) {
+function templateForm(old,copy=false) {
   templateDraft = structuredClone(old || { id: "", name: "", exercises: [] });
+  if(copy){templateDraft.id="";templateDraft.name=(templateDraft.name+" — копия").slice(0,120);}
+  templateDraft.exercises=templateDraft.exercises.map(Athlete.rowFromLegacy);
   openSheet(
-    old ? "Изменить шаблон" : "Новый шаблон",
+    copy ? "Копия шаблона" : old ? "Изменить шаблон" : "Новый шаблон",
     `<form id="athleteTemplateForm"><label>Название<input name="name" required maxlength="120" value="${esc(templateDraft.name)}"></label>
     <label>Добавить упражнение<input id="athlete-template-query" type="search" placeholder="Например, присед"></label>
     <div id="athlete-template-results"></div><div id="athlete-template-rows"></div>
     <button class="btn full">Сохранить шаблон</button>
-    ${old ? '<button type="button" class="btn danger" data-action="athlete-template-remove">Удалить шаблон</button>' : ""}</form>`,
+    ${old&&!copy ? '<button type="button" class="btn secondary full" data-action="athlete-template-copy">Создать копию</button><button type="button" class="btn danger" data-action="athlete-template-remove">Удалить шаблон</button>' : ""}</form>`,
   );
   drawTemplateRows();
 }
-function drawTemplateRows() {
-  $("#athlete-template-rows").innerHTML =
-    templateDraft.exercises
-      .map(
-        (
-          e,
-          i,
-        ) => `<section class="entry" data-template-index="${i}"><strong>${esc(e.name)}</strong>
-    <div class="grid"><label>Подходы<input type="number" min="1" max="100" required data-template-prop="count" value="${e.sets.length}"></label>
-    <label>${e.unit === "seconds" ? "Секунды" : "Повторы"}<input type="number" min="1" max="1000" required data-template-prop="reps" value="${e.sets[0].reps}"></label>
-    ${e.mode !== "body" ? `<label>Вес, кг<input type="number" min="0" max="1000" step="0.1" required data-template-prop="load" value="${e.sets[0].load}"></label>` : ""}</div>
-    ${e.unit==="reps"?`<div class="grid"><label>Диапазон от<input type="number" min="1" max="100" required data-rep-bound="min" value="${e.repRange?.min??8}"></label><label>Диапазон до<input type="number" min="1" max="100" required data-rep-bound="max" value="${e.repRange?.max??12}"></label></div>`:""}
-    <button type="button" class="btn plain" data-action="athlete-template-row-remove">Убрать</button></section>`,
-      )
-      .join("") || '<p class="empty">Выберите упражнения для шаблона.</p>';
+function templateSetFields(e,s,j){
+ const number=(key,label,min,max,step=1)=>'<label>'+label+'<input type="number" aria-label="'+label+'" data-template-set-prop="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" '+(key==="rest"?"":"required")+' value="'+(s[key]??"")+'"></label>';
+ return '<div class="family-template-set" data-template-set-index="'+j+'"><div class="row between"><b>Подход '+(j+1)+'</b><button type="button" class="btn plain" data-action="athlete-template-set-remove" '+(e.sets.length===1?"disabled":"")+' aria-label="Удалить подход '+(j+1)+'">×</button></div><label>Тип подхода<select data-template-set-prop="kind">'+athleteOptions(Athlete.setKinds,s.kind)+'</select></label><div class="grid">'+number("reps",e.unit==="seconds"?"Секунды":"Повторы",1,1000)+(e.mode==="body"?"":number("load","Вес, кг",0,1000,.1))+number("rest","Отдых, с",0,3600)+'</div></div>';
+}
+function drawTemplateRows(){
+ const root=$("#athlete-template-rows");
+ const opened=new Set([...root.querySelectorAll("details[open]")].map(x=>x.closest("[data-template-index]")?.dataset.templateIndex));
+ root.innerHTML=templateDraft.exercises.map((e,i)=>'<section class="entry family-template-exercise" data-template-index="'+i+'"><div class="row between"><strong>'+esc(e.name)+'</strong><small class="muted">'+e.sets.length+' подх.</small></div><div class="row wrap"><button type="button" class="iconbtn" data-action="athlete-template-up" aria-label="Поднять упражнение" '+(i===0?"disabled":"")+'>↑</button><button type="button" class="iconbtn" data-action="athlete-template-down" aria-label="Опустить упражнение" '+(i===templateDraft.exercises.length-1?"disabled":"")+'>↓</button><button type="button" class="btn plain" data-action="athlete-template-row-remove">Убрать</button></div><label>Группа суперсета<select data-template-row-prop="group">'+athleteOptions({"":"Нет",A:"A",B:"B",C:"C",D:"D"},e.group)+'</select></label>'+
+ (e.unit==="reps"?'<div class="grid"><label>Диапазон от<input type="number" min="1" max="100" required data-rep-bound="min" value="'+Athlete.repRange(e).min+'"></label><label>Диапазон до<input type="number" min="1" max="100" required data-rep-bound="max" value="'+Athlete.repRange(e).max+'"></label></div>':"")+
+ '<details class="family-template-sets" '+(opened.has(String(i))||templateDraft.exercises.length===1?"open":"")+'><summary>Подходы · '+e.sets.length+'</summary>'+e.sets.map((s,j)=>templateSetFields(e,s,j)).join("")+'<button type="button" class="btn secondary full" data-action="athlete-template-set-add" '+(e.sets.length>=100?"disabled":"")+'>Добавить подход</button></details></section>').join("")||'<p class="empty">Выберите упражнения для шаблона.</p>';
+}
+function templateFieldsValid(){
+ const root=$("#athlete-template-rows");if(!root)return false;
+ for(const field of root.querySelectorAll("input,select")){
+   if(!field.checkValidity()){const detail=field.closest("details");if(detail)detail.open=true;field.reportValidity();return false;}
+ }
+ for(const el of root.querySelectorAll("[data-template-index]")){
+   const row=templateDraft.exercises[Number(el.dataset.templateIndex)];
+   if(row.unit==="reps"&&!Athlete.validRepRange({min:Number(el.querySelector("[data-rep-bound=min]").value),max:Number(el.querySelector("[data-rep-bound=max]").value)})){notify("Проверьте диапазон повторений.");return false;}
+ }
+ return true;
 }
 function templateSearch() {
   const query = $("#athlete-template-query").value.trim();
@@ -241,31 +249,24 @@ document.addEventListener("change",ev=>{
     if(panel)panel.outerHTML=athleteStrengthPanel();
   }
 });
-document.addEventListener("input", (ev) => {
-  const t = ev.target;
-  if (t.id === "athlete-template-query") templateSearch();
-  if(t.dataset.repBound&&t.value&&t.validity.valid){
-    const row=templateDraft?.exercises[Number(t.closest("[data-template-index]").dataset.templateIndex)];
-    if(row){row.repRange={...(row.repRange||Athlete.repRange(row)),[t.dataset.repBound]:Number(t.value)};}
-    return;
-  }
-  if (!t.dataset.templateProp || !t.validity.valid || !t.value) return;
-  const e =
-      templateDraft.exercises[
-        Number(t.closest("[data-template-index]").dataset.templateIndex)
-      ],
-    value = Number(t.value);
-  if (t.dataset.templateProp === "count") {
-    const source = e.sets.at(-1);
-    e.sets = Array.from(
-      { length: value },
-      (_, i) => e.sets[i] || { ...source, done: false },
-    );
-  } else
-    e.sets.forEach((s) => {
-      s[t.dataset.templateProp] = value;
-    });
-});
+function templateInput(ev){
+ const t=ev.target;
+ if(t.id==="athlete-template-query"){templateSearch();return;}
+ const form=t.closest("#athleteTemplateForm"),el=t.closest("[data-template-index]");
+ if(!form||!el||!templateDraft||!t.validity.valid)return;
+ const row=templateDraft.exercises[Number(el.dataset.templateIndex)];
+ if(!row)return;
+ if(t.dataset.repBound&&t.value){
+   row.repRange={...(row.repRange||Athlete.repRange(row)),[t.dataset.repBound]:Number(t.value)};
+ }else if(t.dataset.templateRowProp==="group"&&["","A","B","C","D"].includes(t.value))row.group=t.value;
+ else if(t.dataset.templateSetProp){
+   const field=t.dataset.templateSetProp,index=Number(t.closest("[data-template-set-index]")?.dataset.templateSetIndex);
+   if(field!=="rest"&&!t.value)return;
+   Athlete.templateSetEdit(row,index,field,field==="kind"?t.value:t.value===""?null:Number(t.value));
+ }
+}
+document.addEventListener("input",templateInput);
+document.addEventListener("change",templateInput);
 document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (t.id !== "athlete-strength-mode") return;
@@ -300,7 +301,27 @@ document.addEventListener("click", async (ev) => {
       if (t) templateForm(t);
       break;
     }
+    case "athlete-template-copy": {
+      if(!templateFieldsValid())break;
+      const name=$("#athleteTemplateForm [name=name]").value.trim();
+      templateForm({...templateDraft,name},true);break;
+    }
+    case "athlete-template-set-add":
+    case "athlete-template-set-remove":
+    case "athlete-template-up":
+    case "athlete-template-down": {
+      if(!templateFieldsValid())break;
+      const index=Number(b.closest("[data-template-index]")?.dataset.templateIndex),row=templateDraft.exercises[index];
+      if(!row)break;
+      if(b.dataset.action==="athlete-template-set-add")Athlete.templateResize(row,row.sets.length+1);
+      else if(b.dataset.action==="athlete-template-set-remove"){
+        const j=Number(b.closest("[data-template-set-index]")?.dataset.templateSetIndex);
+        if(row.sets.length>1&&Number.isInteger(j)&&row.sets[j])row.sets.splice(j,1);
+      }else Athlete.templateMove(templateDraft.exercises,index,b.dataset.action==="athlete-template-up"?-1:1);
+      drawTemplateRows();break;
+    }
     case "athlete-template-pick": {
+      if(!templateFieldsValid())break;
       const exercise = Exercises.search("", { custom: a.custom }).find(
         (e) => e.id === key,
       );
@@ -312,6 +333,7 @@ document.addEventListener("click", async (ev) => {
       break;
     }
     case "athlete-template-row-remove":
+      if(!templateFieldsValid())break;
       templateDraft.exercises.splice(
         Number(b.closest("[data-template-index]").dataset.templateIndex),
         1,
@@ -417,6 +439,7 @@ document.addEventListener("submit", async (ev) => {
     )
       done("Занятие перенесено");
   } else if (f.id === "athleteTemplateForm") {
+    if(!templateFieldsValid())return;
     if (!templateDraft.exercises.length) {
       notify("Выберите хотя бы одно упражнение.");
       return;
@@ -431,7 +454,7 @@ document.addEventListener("submit", async (ev) => {
     const next = {
       id: templateDraft.id || id(),
       name: d.name.trim(),
-      exercises: templateDraft.exercises,
+      exercises: templateDraft.exercises.map(Athlete.rowFromLegacy),
     };
     if (
       await change((s) => {

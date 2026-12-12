@@ -332,6 +332,39 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.match(await p.locator(".family-strength-record").first().innerText(),/60\s*кг/);
    await action("close");await stable();
  });
+ await scenario("athlete template: individual sets, ordering and copy preserve independent values",async()=>{
+   await nav("sport");await action("athlete-template-new");
+   await p.locator('#athleteTemplateForm [name="name"]').fill("Силовой шаблон — тест");
+   const pick=async(query,id)=>{await p.locator("#athlete-template-query").fill(query);await p.locator('[data-action="athlete-template-pick"][data-id="'+id+'"]').click();};
+   await pick("жим лёжа","bench-press");
+   const row=p.locator('[data-template-index="0"]');
+   const set=j=>row.locator('[data-template-set-index="'+j+'"]');
+   await set(0).locator('[data-template-set-prop="kind"]').selectOption("warmup");
+   await set(0).locator('[data-template-set-prop="load"]').fill("20");
+   await row.locator('[data-action="athlete-template-set-add"]').click();
+   await set(1).locator('[data-template-set-prop="kind"]').selectOption("work");
+   await set(1).locator('[data-template-set-prop="load"]').fill("60");
+   await set(1).locator('[data-template-set-prop="reps"]').fill("8");
+   await set(1).locator('[data-template-set-prop="rest"]').fill("120");
+   await row.locator('[data-template-row-prop="group"]').selectOption("A");
+   await pick("планка","plank");
+   await p.locator('[data-template-index="1"] [data-action="athlete-template-up"]').click();
+   await p.locator('#athleteTemplateForm button.btn.full').filter({hasText:"Сохранить шаблон"}).click();await stable();
+   const original=await p.evaluate(()=>Athlete.state(S).templates.find(x=>x.name==="Силовой шаблон — тест"));
+   assert.equal(original.exercises[0].exerciseId,"plank");assert.equal(original.exercises[1].group,"A");
+   assert.deepEqual(original.exercises[1].sets.map(s=>[s.kind,s.load,s.reps,s.rest]),[["warmup",20,10,90],["work",60,8,120]]);
+   await p.evaluate(id=>templateForm(Athlete.state(S).templates.find(t=>t.id===id)),original.id);
+   await action("athlete-template-copy");
+   await p.locator('#athleteTemplateForm [name="name"]').fill("Копия шаблона — тест");
+   const copyRow=p.locator('[data-template-index="1"]');
+   await copyRow.locator("details > summary").click();
+   await copyRow.locator('[data-template-set-index="1"] [data-template-set-prop="load"]').fill("65");
+   await p.locator('#athleteTemplateForm button.btn.full').filter({hasText:"Сохранить шаблон"}).click();await stable();
+   const copies=await p.evaluate(()=>Athlete.state(S).templates.filter(t=>t.name.endsWith("шаблона — тест")||t.name==="Силовой шаблон — тест"));
+   assert.equal(copies.length,2);assert.equal(copies.find(t=>t.id===original.id).exercises[1].sets[1].load,60);
+   assert.equal(copies.find(t=>t.id!==original.id).exercises[1].sets[1].load,65);
+   assert.equal(await p.evaluate(()=>readLive()),null);
+ });
  await scenario("planned session preview does not start a future or completed slot",async()=>{
    assert.equal(await p.evaluate(()=>change(s=>{
      const a=Athlete.writable(s),exercise=structuredClone(s.sport[0].exercises[0]);
