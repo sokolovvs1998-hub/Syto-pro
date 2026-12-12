@@ -33,6 +33,7 @@
   };
   const cooked = /отвар|варен|готов|запеч|тушен|жарен/;
   const dry = /(?:^| )(?:сух[а-я]*|сыр(?:ой|ая|ое|ые|ого|ую|ом)|неприготов[а-я]*)(?: |$)/u;
+  const nameOrder=new Intl.Collator("ru");
   const aliasKeys=Object.keys(aliases).sort((a,b)=>b.length-a.length);
   const variants = (token) => {
     const rule = aliasKeys.find((key) => token.startsWith(key));
@@ -191,31 +192,32 @@
       if (options.mode === "frequent") score += Math.min(500, used) * 2;
       hits.push({ row, score });
     }
-    const seen = new Set();
-    const result = [];
-    hits.sort(
-      (a, b) =>
-        (!q && options.mode==="recent" ? (recent.get(b.row.product.id)??recent.get(b.row.name)??0)-(recent.get(a.row.product.id)??recent.get(a.row.name)??0) : 0) ||
-        b.score - a.score ||
-        a.row.name.localeCompare(b.row.name, "ru") ||
-        a.row.product.id.localeCompare(b.row.product.id),
-    );
-    const verifiedNames = new Set(
-      hits
-        .filter(({ row }) => row.product.source === "USDA SR28")
-        .map(({ row }) => row.name),
-    );
-    for (const { row } of hits) {
-      if (
-        row.product.source === "Справочник 0.2.3" &&
-        !favorite.has(row.product.id) &&
-        verifiedNames.has(row.name)
-      )
-        continue;
-      if (seen.has(row.product.id)) continue;
-      seen.add(row.product.id);
-      result.push(row.product);
-      if (result.length === (options.limit || 40)) break;
+    const compare=(a,b)=>
+      (!q && options.mode==="recent" ? (recent.get(b.row.product.id)??recent.get(b.row.name)??0)-(recent.get(a.row.product.id)??recent.get(a.row.name)??0) : 0) ||
+      b.score-a.score || nameOrder.compare(a.row.name,b.row.name) || a.row.product.id.localeCompare(b.row.product.id);
+    const verifiedNames=new Set(hits.filter(({row})=>row.product.source==="USDA SR28").map(({row})=>row.name));
+    const eligible=hits.filter(({row})=>!(row.product.source==="Справочник 0.2.3"&&!favorite.has(row.product.id)&&verifiedNames.has(row.name)));
+    const limit=options.limit||40;
+    // Indexed catalogs contain unique IDs. Preserve the original fallback for
+    // nonstandard limits and duplicate IDs in manually constructed catalogs.
+    const ids=new Set();
+    const unique=eligible.every(({row})=>{const id=row.product.id;if(ids.has(id))return false;ids.add(id);return true;});
+    let ordered;
+    if(unique&&Number.isSafeInteger(limit)&&limit>0&&limit<eligible.length/2){
+      ordered=[];
+      for(const hit of eligible){
+        if(ordered.length===limit&&compare(hit,ordered[limit-1])>=0)continue;
+        let lo=0,hi=ordered.length;
+        while(lo<hi){const mid=(lo+hi)>>>1;if(compare(hit,ordered[mid])<0)hi=mid;else lo=mid+1;}
+        ordered.splice(lo,0,hit);
+        if(ordered.length>limit)ordered.pop();
+      }
+    }else ordered=eligible.sort(compare);
+    const seen=new Set(),result=[];
+    for(const {row} of ordered){
+      if(seen.has(row.product.id))continue;
+      seen.add(row.product.id);result.push(row.product);
+      if(result.length===limit)break;
     }
     return result;
   }
