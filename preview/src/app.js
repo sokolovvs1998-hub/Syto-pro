@@ -732,6 +732,7 @@ function saveMealDraft() {
       ids: [...editedProducts],
       day: cartDay,
       plan: cartPlan,
+      search: mealSearchContext(),
     };
 }
 function restoreMealDraft(product) {
@@ -748,7 +749,8 @@ function restoreMealDraft(product) {
   cartDay = draft.day;
   editedMeal = draft.editing;
   editedProducts = draft.ids;
-  if (product) cart.push(newFoodItem(product));
+  if (product) cart.push(mealDraftFoodItem(product,cartDay,!cartPlan));
+  restoreMealSearchContext(draft.search);
   renderCart();
 }
 function productForm(product, barcode, confirmOCR = false) {
