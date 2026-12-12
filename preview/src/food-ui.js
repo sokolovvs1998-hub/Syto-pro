@@ -532,6 +532,13 @@ function updateSearchMarkup(host,markup){
   if(host.searchMarkup===markup)return false;
   host.searchMarkup=markup;host.innerHTML=markup;return true;
 }
+function foodSearchEmpty(q,mode,category){
+  const filtered=mode!=="all"||category!=="all";
+  const noQuery=!q.trim();
+  const title=noQuery&&mode==="fav"?"Пока нет избранных продуктов":noQuery&&mode==="recent"?"Пока нет недавних продуктов":noQuery&&mode==="frequent"?"Пока нет часто используемых продуктов":"Ничего не найдено";
+  const description=noQuery&&mode==="fav"?"Нажмите звёздочку рядом с продуктом, чтобы он появился здесь.":noQuery&&["recent","frequent"].includes(mode)?"Здесь появятся продукты из ваших записей питания.":filtered?"Попробуйте поиск без выбранного фильтра.":"Попробуйте другое название, бренд или штрихкод. Если продукта нет, внесите данные с этикетки.";
+  return '<div class="atelier-search-empty"><b>'+title+'</b><p>'+description+'</p><button type="button" class="btn secondary" data-action="'+(filtered?"resetfoodfilter":"label-food")+'">'+(filtered?"Все продукты":"Добавить вручную")+'</button></div>';
+}
 function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
   for(const [action,mode] of Object.entries(modes)){
@@ -541,9 +548,9 @@ function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLim
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Показано продуктов: ")+a.length:"Нет совпадений";
   if(regionalLimited)$("#foodResultCount").textContent+=" · Уточните название или бренд";
   if(regionalUnavailable)$("#foodResultCount").textContent+=" · Региональное дополнение недоступно";
-  $('#batchForm [data-action="resetfoodfilter"]').hidden=!q.trim()&&foodMode==="all"&&foodCategory23==="all";
+  $('#batchForm [data-action="resetfoodfilter"]').hidden=(!q.trim()&&foodMode==="all"&&foodCategory23==="all")||(!a.length&&(foodMode!=="all"||foodCategory23!=="all"));
   updateArchiveButton();
-  updateSearchMarkup($("#foodList"),a.slice(0,60).map(atelierSearchResult).join("")||'<div class="atelier-search-empty"><b>Ничего не найдено</b><p>Попробуйте название, бренд или штрихкод. Если нужной жирности нет, проверьте этикетку и добавьте продукт вручную.</p><button type="button" class="btn secondary" data-action="label-food">Добавить вручную</button></div>');
+  updateSearchMarkup($("#foodList"),a.slice(0,60).map(atelierSearchResult).join("")||foodSearchEmpty(q,foodMode,foodCategory23));
   updateCartSearchMarkers();
   updateHabitualFoods();
   if((foodMode==="all"&&q.trim().length>=3)||foodMode==="fav"||foodMode==="recent"||foodMode==="frequent")loadArchiveForForm($("#batchForm"),false);
