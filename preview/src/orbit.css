@@ -598,3 +598,11 @@
 .family-digest-row span{min-width:0;overflow-wrap:anywhere;font-size:.85rem}
 .family-digest-row b{font-size:.85rem;text-align:right;white-space:normal}
 .family-digest-row .ico{width:16px;height:16px;color:var(--muted)}
+
+/* One confirmation surface, reachable at the bottom without a second save button. */
+#batchForm .meal-save.atelier-cart-overview{position:sticky;bottom:0;z-index:1;margin:8px 0 0;padding:6px 8px max(6px,env(safe-area-inset-bottom));background:var(--card);box-shadow:0 -3px 12px #0000000c}
+#batchForm .meal-save #cartQuickSave{min-height:48px;font-size:.95rem}
+#batchForm .meal-save[data-empty="true"]{position:static;box-shadow:none}
+#sheetbody:has(#batchForm .meal-save[data-empty="false"]){scroll-padding-bottom:10rem}
+:root[data-short-viewport="true"] #batchForm .meal-save.atelier-cart-overview{position:static;box-shadow:none}
+:root[data-short-viewport="true"] #sheetbody:has(#batchForm){scroll-padding-bottom:1rem}
