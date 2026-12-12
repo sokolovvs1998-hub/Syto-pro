@@ -83,6 +83,34 @@
     };
   }
 
+  // Compact observations for the last seven finished calendar days.
+  // Never infer a full diary, a missed workout or a zero measurement.
+  function weekDigest(days,enabled){
+    if(!validDates(days,7)||!Array.isArray(enabled))return null;
+    const result={start:days[0].date,end:days[6].date,items:[]};
+    const add=(module,key,value,count)=>result.items.push({module,key,value,count});
+    if(enabled.includes("nutrition")){
+      const logged=days.filter(d=>d.actual!=null).length;
+      const full=days.filter(d=>d.complete&&finite(d.actual?.k,0,1e6));
+      if(logged)add("nutrition","logged",logged,7);
+      if(full.length>=3)add("nutrition","calories",mean(full.map(d=>d.actual.k)),full.length);
+    }
+    if(enabled.includes("athlete")){
+      const sessions=days.flatMap(d=>d.sessions||[]);
+      if(sessions.length)add("athlete","sessions",sessions.length,days.filter(d=>d.sessions?.length).length);
+    }
+    if(enabled.includes("recovery")){
+      const sleep=days.filter(d=>finite(d.sleep,0,24));
+      if(sleep.length>=3)add("recovery","sleep",mean(sleep.map(d=>d.sleep)),sleep.length);
+      else if(sleep.length)add("recovery","sleepCount",sleep.length,7);
+    }
+    if(enabled.includes("body")){
+      const weights=days.filter(d=>finite(d.kg,15,500));
+      if(weights.length>=2)add("body","weightChange",weights.at(-1).kg-weights[0].kg,weights.length);
+      else if(weights.length)add("body","weight",weights[0].kg,1);
+    }
+    return result;
+  }
   const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
@@ -164,5 +192,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,foodHabits,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,weekDigest,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);
