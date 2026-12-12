@@ -148,6 +148,17 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal((await state()).weights.find(x=>x.date===current).kg,83.4);
    await p.reload();await p.locator(".orbit-home").waitFor();assert.equal(await p.locator(".family-readiness strong").innerText(),"4/5");
  });
+ await scenario("analytics: real observations, measurement change and confirmed nutrition only",async()=>{
+   await nav("progress");await p.locator('[data-signature-target="progress-comparison"]').click();
+   await p.locator("#chartKind").selectOption("weight");
+   assert.match(await p.locator(".family-chart-summary").innerText(),/83[,.]4/);
+   assert.match(await p.locator(".family-chart-summary").innerText(),/Нужны две разные даты/);
+   await p.locator("#chartKind").selectOption("protein");
+   assert.match(await p.locator(".family-chart-summary").innerText(),/Среднее за подтверждённые дни/);
+   await p.locator("#chartKind").selectOption("sleep");
+   assert.match(await p.locator("#chartSelectedValue").innerText(),/7[,.]5/);
+   await p.locator("#chartKind").selectOption("weight");
+ });
  await scenario("active training: valid set, real countdown, saved draft and resume",async()=>{
    await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();await action("athlete-add");
    await p.locator("#athlete-search").fill("жим лёжа");await p.locator('[data-action="athlete-pick"][data-id="bench-press"]').click();

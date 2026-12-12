@@ -1,5 +1,9 @@
 const chartLabels = {
   food: ["Калории", "ккал"],
+  protein: ["Белки", "г"],
+  fatIntake: ["Жиры в рационе", "г"],
+  carbs: ["Углеводы", "г"],
+  fiber: ["Клетчатка", "г"],
   weight: ["Масса тела", "кг"],
   fat: ["Доля жира", "%"],
   waist: ["Талия", "см"],
@@ -21,10 +25,21 @@ function atelierChartSegments(points,X,Y){
   if(segment.length>1)paths.push(segment);
   return paths.map(p=>p.map(([x,y],i)=>(i?"L":"M")+x.toFixed(2)+" "+y.toFixed(2)).join(" ")).join(" ");
 }
+function familyChartSummary(points,kind,unit){
+ const s=SytoAnalytics.summarize(points,kind);
+ const val=(v,u=unit)=>Number.isFinite(v)?num(v,1)+" "+u:"—";
+ const cell=(label,value,detail)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(detail)+'</span></div>';
+ if(s.measurement){
+   const delta=s.delta===null?"—":(s.delta>0?"+":"")+val(s.delta,kind==="fat"?"п. п.":unit);
+   return '<div class="family-chart-summary">'+cell("Первое измерение",val(s.first?.value),s.first?dateLabel(s.first.date):"Нет записи")+cell("Последнее измерение",val(s.last?.value),s.last?dateLabel(s.last.date):"Нет записи")+cell("Изменение",delta,s.delta===null?"Нужны две разные даты":"От первого до последнего")+'</div>';
+ }
+ return '<div class="family-chart-summary family-chart-average">'+cell(s.nutrition?"Среднее за подтверждённые дни":"Среднее по записям",val(s.mean),s.sampleCount+" из "+points.length+" дн.")+cell("Последняя запись",val(s.last?.value),s.last?dateLabel(s.last.date):"Нет записи")+'</div>';
+}
 function chartsPanel(dates) {
   const [label, unit] = chartLabels[chartKind];
   const points = SytoAnalytics.series(chartKind, dates, {
     total: observed, goal: goalsAt, closed: completeDay, workouts: daySport, state: S,
+    sleep: typeof orbitReading==="function"?orbitReading:undefined,
   });
   const range = SytoAnalytics.bounds(points);
   const known=points.filter(x=>Number.isFinite(x.value));
@@ -41,6 +56,7 @@ function chartsPanel(dates) {
   const values=points.map(({value})=>Number.isFinite(value)?num(value,1):"—");
   const payload={description,values,dates:points.map(p=>dateLabel(p.date)),points:points.map(({value},i)=>[X(i),Number.isFinite(value)?Y(value):null])};
   return `<section class="card atelier-chart-card">${title}<div class="atelier-chart-reading"><div><small id="chartSelectedDate">${esc(payload.dates[latest])}</small><div><strong id="chartSelectedValue">${esc(values[latest])}</strong> <span>${esc(unit)}</span></div></div><span class="atelier-chart-coverage">${known.length} из ${points.length} дн.<small>с записями</small></span></div>
+  ${familyChartSummary(points,chartKind,unit)}
   <figure class="trend atelier-trend"><svg id="atelierChartPlot" viewBox="0 0 360 180" role="img" aria-label="${esc(label+", "+unit)}">${axes}<path class="atelier-chart-line" d="${line}"/>${marks}<line id="chartCursor" class="atelier-chart-cursor" x1="${X(latest)}" x2="${X(latest)}" y1="12" y2="152"/><circle id="chartMarker" cx="${X(latest)}" cy="${Y(points[latest].value)}" r="6"/><text x="48" y="174">${esc(dateLabel(dates[0]))}</text><text x="348" y="174" text-anchor="end">${esc(dateLabel(dates.at(-1)))}</text></svg>
   <label class="atelier-chart-slider">Выбрать день<input id="chartDay" type="range" min="0" max="${points.length-1}" value="${latest}" ${points.length===1?"disabled":""} aria-valuetext="${esc(description[latest])}"></label>
   <figcaption id="chartReading" role="status">${esc(description[latest])}</figcaption>
