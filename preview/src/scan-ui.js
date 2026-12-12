@@ -1,5 +1,29 @@
 let scannedProduct = null,
   stopScan = null;
+const scanOperations=new WeakMap();
+function scanOperationGate(){
+ let generation=0;
+ return {begin:()=>++generation,current:token=>token===generation};
+}
+function scanOperation(form){
+ if(!scanOperations.has(form))scanOperations.set(form,scanOperationGate());
+ return scanOperations.get(form);
+}
+function scanIsCurrent(form,token){
+ return form.isConnected&&$("#sheet").open&&$("#scanForm")===form&&scanOperation(form).current(token);
+}
+function resetScanResult(form){
+ const token=scanOperation(form).begin();
+ scannedProduct=null;form.querySelector("#scanResult").replaceChildren();
+ form.querySelector("#scanStatus").textContent="";
+ form.querySelector("button[type=submit]").disabled=false;
+ return token;
+}
+function scanCodeChanged(form,code){
+ form.elements.code.value=code;
+ resetScanResult(form);
+ rememberScanDraft();
+}
 const barcodeLookup = SytoScan.cachedLookup({
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
@@ -8,7 +32,7 @@ function stopLiveScan() {
   stopScan?.();
   stopScan = null;
 }
-$("#sheet").addEventListener("close", stopLiveScan);
+$("#sheet").addEventListener("close",()=>{if(!$("#sheet").open)stopLiveScan();});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopLiveScan();
 });
@@ -25,7 +49,7 @@ function openScanner(code = "") {
     </div>
     <div class="family-scan-frame"><video id="scanVideo" playsinline muted hidden aria-label="Камера для штрихкода"></video><div class="family-scan-guide" aria-hidden="true"><i></i></div></div>
     <label>Штрихкод<input name="code" inputmode="numeric" pattern="[0-9]{8,14}" minlength="8" maxlength="14" required autocomplete="off" value="${esc(code)}"></label>
-    <p class="muted">Фото остаётся на устройстве. Для поиска по сети передаётся только код в Open Food Facts.</p>
+    <p class="muted">Сначала ищем в локальной библиотеке. При поиске по сети в Open Food Facts передаётся только штрихкод, фото остаётся на устройстве.</p>
     <button class="btn full" type="submit">Найти продукт</button>
     <button class="btn plain full" type="button" data-action="scan-manual">Ввести данные с этикетки</button>
     <button class="btn plain full" type="button" data-action="ocr-open">Распознать этикетку</button>
@@ -42,6 +66,7 @@ async function liveScan(button) {
   const form = $("#scanForm"),
     video = $("#scanVideo"),
     status = $("#scanStatus");
+  const token=resetScanResult(form);
   let active = true,
     closeStream,
     timer;
@@ -57,8 +82,8 @@ async function liveScan(button) {
   button.textContent = "Остановить камеру";
   try {
     video.hidden = false;
-    closeStream = await SytoPlatform.openCamera(video);
-    if (!active || !form.isConnected) {
+    closeStream = await SytoPlatform.openCamera(video,()=>active&&scanIsCurrent(form,token));
+    if (!active || !scanIsCurrent(form,token)) {
       closeStream();
       return;
     }
@@ -68,15 +93,16 @@ async function liveScan(button) {
       if (!active) return;
       try {
         const code = await frame();
-        if (!active || !form.isConnected) return;
+        if (!active || !scanIsCurrent(form,token)) return;
         if (code) {
           stopLiveScan();
-          form.elements.code.value = code;
+          scanCodeChanged(form,code);
           form.requestSubmit();
           return;
         }
         timer = setTimeout(next, 220);
       } catch {
+        if(!active||!scanIsCurrent(form,token))return;
         stopLiveScan();
         status.textContent =
           "Код не прочитан. Попробуйте фото или ручной ввод.";
@@ -84,7 +110,7 @@ async function liveScan(button) {
     };
     await next();
   } catch (error) {
-    if (!active) return;
+    if (!active||!scanIsCurrent(form,token)) return;
     stopLiveScan();
     status.textContent =
       error.name === "NotAllowedError"
@@ -140,8 +166,7 @@ document.addEventListener("submit", async (event) => {
   const code = form.elements.code.value.trim();
   const status = form.querySelector("#scanStatus"),
     result = form.querySelector("#scanResult");
-  result.replaceChildren();
-  scannedProduct = null;
+  const token=resetScanResult(form);
   if (!SytoScan.validBarcode(code)) {
     status.textContent = "Проверьте цифры штрихкода.";
     return;
@@ -157,8 +182,9 @@ document.addEventListener("submit", async (event) => {
         local = await SytoBrands.lookupUsda(code);
       } catch {}
     }
+    if(!scanIsCurrent(form,token)||form.elements.code.value.trim()!==code)return;
     const found = await barcodeLookup(code, local, navigator.onLine);
-    if (!form.isConnected || form.elements.code.value.trim() !== code) return;
+    if (!scanIsCurrent(form,token) || form.elements.code.value.trim() !== code) return;
     if (!nutrient(found.product)) throw new Error("incomplete");
     const product = found.product;
     scannedProduct = product;
@@ -172,6 +198,7 @@ document.addEventListener("submit", async (event) => {
       <button class="btn secondary full" type="button" data-action="scan-save">${returnToMeal ? "Добавить к приёму пищи" : "Сохранить в каталог"}</button>
       <button class="btn plain full" type="button" data-action="scan-edit">Исправить карточку</button></article>`;
   } catch (error) {
+    if(!scanIsCurrent(form,token))return;
     status.textContent =
       {
         missing: "В базе нет этого штрихкода. Можно занести этикетку вручную.",
@@ -181,8 +208,13 @@ document.addEventListener("submit", async (event) => {
       }[error.message] ||
       "Сервис поиска недоступен. Можно занести этикетку вручную.";
   } finally {
-    submit.disabled = false;
+    if(scanIsCurrent(form,token))submit.disabled = false;
   }
+});
+document.addEventListener("input",event=>{
+ const field=event.target;
+ if(field.form?.id!=="scanForm"||field.name!=="code")return;
+ stopLiveScan();resetScanResult(field.form);
 });
 document.addEventListener("change", async (event) => {
   if (!["scanPhoto", "scanCapture"].includes(event.target.id)) return;
@@ -192,19 +224,23 @@ document.addEventListener("change", async (event) => {
   event.target.value = "";
   if (!file) return;
   stopLiveScan();
+  const token=resetScanResult(form);
   if (file.size > 20_000_000) {
     status.textContent = "Выберите фото размером до 20 МБ.";
     return;
   }
+  form.querySelector("button[type=submit]").disabled=true;
   status.textContent = "Читаем штрихкод на фото…";
   try {
     const code = await SytoScan.decodeImage(file);
-    if (form.isConnected) {
-      form.elements.code.value = code;
+    if (scanIsCurrent(form,token)) {
+      scanCodeChanged(form,code);
       status.textContent = "Код считан. Нажмите «Найти продукт».";
     }
   } catch {
-    status.textContent =
+    if(scanIsCurrent(form,token))status.textContent =
       "Штрихкод не прочитан. Сделайте фото ближе или введите цифры вручную.";
+  } finally {
+    if(scanIsCurrent(form,token))form.querySelector("button[type=submit]").disabled=false;
   }
 });

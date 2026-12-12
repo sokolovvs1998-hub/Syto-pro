@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
   const readers = new Set();
-  async function openCamera(video) {
+  async function openCamera(video,isCurrent=()=>true) {
     if (!navigator.mediaDevices?.getUserMedia)
       throw new Error("camera-unavailable");
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -14,13 +14,14 @@
       readers.delete(stop);
     };
     readers.add(stop);
-    if (document.hidden || !video.isConnected) {
+    if (document.hidden || !video.isConnected || !isCurrent()) {
       stop();
       return stop;
     }
     try {
       video.srcObject = stream;
       await video.play();
+      if(document.hidden||!video.isConnected||!isCurrent())stop();
       return stop;
     } catch (error) {
       stop();

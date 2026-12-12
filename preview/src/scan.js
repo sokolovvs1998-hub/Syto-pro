@@ -211,8 +211,9 @@
     return async function frame() {
       if (!video.videoWidth || video.readyState < 2) return null;
       const scale = Math.min(1, 1000 / video.videoWidth);
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
+      const width=Math.max(1,Math.round(video.videoWidth*scale)),height=Math.max(1,Math.round(video.videoHeight*scale));
+      if(canvas.width!==width)canvas.width=width;
+      if(canvas.height!==height)canvas.height=height;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const native = await detector;
       if (native) {

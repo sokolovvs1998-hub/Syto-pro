@@ -156,6 +156,27 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>window.SytoHandleBack()),false);
    await nav("food");
  });
+ await scenario("scanner: stale photo cannot overwrite manual barcode or a newer photo",async()=>{
+   await nav("home");await action("scan-direct");
+   const photo=p.locator("#scanPhoto"),code=p.locator('#scanForm [name="code"]'),submit=p.locator('#scanForm button[type=submit]');
+   await p.evaluate(()=>{window.__scanOriginal=SytoScan.decodeImage;window.__scanPending=[];SytoScan.decodeImage=()=>new Promise(resolve=>window.__scanPending.push(resolve));});
+   const file={name:"barcode.png",mimeType:"image/png",buffer:Buffer.from([1,2,3])};
+   try{
+     await photo.setInputFiles(file);await p.waitForFunction(()=>window.__scanPending.length===1);
+     assert.equal(await submit.isDisabled(),true);
+     await code.fill("4600338010984");assert.equal(await submit.isDisabled(),false);
+     await p.evaluate(()=>window.__scanPending[0]("5901234123457"));
+     assert.equal(await code.inputValue(),"4600338010984");
+     await photo.setInputFiles(file);await p.waitForFunction(()=>window.__scanPending.length===2);
+     await photo.setInputFiles(file);await p.waitForFunction(()=>window.__scanPending.length===3);
+     await p.evaluate(()=>window.__scanPending[2]("5901234123457"));
+     await p.waitForFunction(()=>document.querySelector('#scanForm [name="code"]').value==="5901234123457");
+     await p.evaluate(()=>window.__scanPending[1]("4600338010984"));
+     assert.equal(await code.inputValue(),"5901234123457");
+     assert.equal(await p.evaluate(()=>loadScanDraft().fields.code),"5901234123457");
+   }finally{await p.evaluate(()=>{SytoScan.decodeImage=window.__scanOriginal;delete window.__scanOriginal;delete window.__scanPending;});}
+   await action("close");await stable();await p.evaluate(()=>{clearScanDraft();refreshDraftResume();});await nav("food");
+ });
  await scenario("meal photo: upload, save, reload and retain original diary",async()=>{
    await p.locator('[data-orbit-remember="meal-details"] > summary').click();
    await p.locator('[data-action="food-photo"][data-meal="Завтрак"]').click();
