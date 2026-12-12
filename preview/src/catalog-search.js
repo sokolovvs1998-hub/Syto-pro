@@ -60,13 +60,14 @@
       if (byId.has(product.id)) continue;
       byId.set(product.id, product);
       const name = C.normalize(product.name);
+      const extra=C.normalize([product.syn,product.brand].filter(Boolean).join(" "));
       rows.push({
         product,
         name,
         percentages:percentages(product.name),
-        extra: C.normalize([product.syn,product.brand].filter(Boolean).join(" ")),
+        extra,
         tokens: name.split(" "),
-        fuzzyTokens: [...new Set((name + " " + C.normalize([product.syn,product.brand].filter(Boolean).join(" "))).split(" "))],
+        fuzzyTokens: [...new Set((name + " " + extra).split(" "))],
         category: category(product),
       });
     }
@@ -91,22 +92,46 @@
     return { byId, rows };
   }
 
+  // Each immutable pack owns its index. Publishing another pack must not
+  // normalize every existing product again or allocate a flattened product array.
+  function layeredIndex(layers){
+    const byId={
+      get(id){for(const layer of layers)if(layer.byId.has(id))return layer.byId.get(id);},
+      has(id){return layers.some(layer=>layer.byId.has(id));}
+    };
+    const rows={
+      *[Symbol.iterator](){
+        for(let i=0;i<layers.length;i++){
+          for(const row of layers[i].rows){
+            let shadowed=false;
+            for(let j=0;j<i;j++)if(layers[j].byId.has(row.product.id)){shadowed=true;break;}
+            if(!shadowed)yield row;
+          }
+        }
+      }
+    };
+    return {byId,rows};
+  }
   function catalogCache(category) {
-    let references, referenceIndex, customKey, customIndex, combined;
-    return (custom, ...packs) => {
-      const changed = !references || packs.length !== references.length ||
-        packs.some((pack, i) => pack !== references[i]);
-      const key = JSON.stringify(custom);
-      const customChanged = !customIndex || key !== customKey;
-      if (changed) {
-        referenceIndex = index(packs.flat(), category);
-        references = packs;
+    let references,referenceIndex,customKey,customIndex,combined;
+    const indexedPacks=new WeakMap();
+    return (custom,...packs)=>{
+      const changed=!references||packs.length!==references.length||packs.some((pack,i)=>pack!==references[i]);
+      const key=JSON.stringify(custom);
+      const customChanged=!customIndex||key!==customKey;
+      if(changed){
+        const layers=packs.map(pack=>{
+          if(!indexedPacks.has(pack))indexedPacks.set(pack,index(pack,category));
+          return indexedPacks.get(pack);
+        });
+        referenceIndex=layeredIndex(layers);
+        references=packs;
       }
-      if (customChanged) {
-        customIndex = index(custom, category);
-        customKey = key;
+      if(customChanged){
+        customIndex=index(custom,category);
+        customKey=key;
       }
-      if (changed || customChanged) combined = combine(customIndex, referenceIndex);
+      if(changed||customChanged)combined=combine(customIndex,referenceIndex);
       return combined;
     };
   }
