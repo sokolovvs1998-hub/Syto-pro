@@ -17,6 +17,8 @@ function home(date, actual=null, goals={}) {
     showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"",
     document:{addEventListener:()=>{}}, localStorage:{getItem:()=>null}
   });
+  const dashboard=fs.readFileSync(path.join(__dirname,"../preview/src/dashboard.js"),"utf8");
+  vm.runInContext(dashboard.slice(dashboard.indexOf("function everydayWater("),dashboard.indexOf("function adaptiveMetrics(")),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/src/orbit.js"),"utf8"),context);
   return vm.runInContext("orbitHome()",context);
 }
