@@ -1,6 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const s=fs.readFileSync(path.join(__dirname,"../preview/src/workspace-modules.js"),"utf8");
-const {normalize,page,section}=new Function("localStorage",s.slice(0,s.indexOf("function familyModuleSettings("))+";return {normalize:familyNormalizeModules,page:familyModulePageAllowed,section:familyModuleSectionAllowed};")({getItem:()=>null});
+const {normalize,page,section,chartKeys,healthKeys,pair}=new Function("localStorage",s.slice(0,s.indexOf("function familyModuleSettings("))+";return {normalize:familyNormalizeModules,page:familyModulePageAllowed,section:familyModuleSectionAllowed,chartKeys:familyChartKeys,healthKeys:familyHealthKeys,pair:familyMetricPair};")({getItem:()=>null});
 test("module selection is backward compatible and independent",()=>{
  const all=["nutrition","kitchen","athlete","recovery","body"];
  assert.deepEqual(normalize(null),all);assert.deepEqual(normalize([]),all);
@@ -10,5 +10,22 @@ test("module selection is backward compatible and independent",()=>{
  assert.equal(page("progress",["kitchen"]),false);assert.equal(page("progress",["body"]),true);
  assert.equal(page("sport",["athlete"]),true);assert.equal(page("sport",["nutrition"]),false);
  assert.equal(section("food-recipes",["kitchen"]),true);assert.equal(section("food-journal",["kitchen"]),false);
- assert.equal(section("progress-body",["body"]),true);assert.equal(section("progress-comparison",["body"]),false);assert.equal(section("progress-comparison",all),true);
+ assert.equal(section("progress-body",["body"]),true);assert.equal(section("progress-comparison",["body"]),true);assert.equal(section("progress-comparison",["kitchen"]),false);assert.equal(section("progress-report",["body"]),false);assert.equal(section("progress-comparison",all),true);
+});
+
+test("all 31 workspace combinations expose only relevant metrics",()=>{
+ const all=["nutrition","kitchen","athlete","recovery","body"];
+ const groups={nutrition:"k",athlete:"minutes",recovery:"sleep",body:"weight"};
+ const health={k:{nutrition:true},minutes:{},sleep:{},weight:{},imported_hrv:{},imported_weight:{},unknown:{}};
+ const charts={food:[],workout:[],sleep:[],weight:[]},chartMap={nutrition:"food",athlete:"workout",recovery:"sleep",body:"weight"};
+ for(let bits=1;bits<32;bits++){
+   const enabled=all.filter((_,i)=>bits&(1<<i)),keys=healthKeys(health,enabled),simple=chartKeys(charts,enabled);
+   for(const [id,k] of Object.entries(groups))assert.equal(keys.includes(k),enabled.includes(id));
+   for(const [id,k] of Object.entries(chartMap))assert.equal(simple.includes(k),enabled.includes(id));
+   assert.equal(keys.includes("imported_hrv"),enabled.includes("recovery"));assert.equal(keys.includes("imported_weight"),enabled.includes("body"));assert.equal(keys.includes("unknown"),false);
+   assert.equal(section("progress-comparison",enabled),keys.length>0);
+   if(keys.length){const [a,b]=pair(keys,"weight","k");assert.ok(keys.includes(a));assert.ok(b===null||keys.includes(b)&&a!==b);}
+ }
+ assert.deepEqual(pair(["k","p"],"weight","k"),["k","p"]);
+ assert.deepEqual(pair(["sleep"],"weight","k"),["sleep",null]);
 });

@@ -28,13 +28,15 @@ function familyHealthRows(dates){
   return familyHealthRowsCache(S,dates.join("/"),()=>SytoHealthAnalytics.rows(dates,healthSource()));
 }
 function healthAnalyticsPanel(dates){
-  const A=SytoHealthAnalytics;
+  const A=SytoHealthAnalytics,keys=familyHealthKeys(A.metrics);
+  if(!keys.length)return "";
+  [healthA,healthB]=familyMetricPair(keys,healthA,healthB);
   const data=familyHealthRows(dates),previous=familyHealthRows(dates22(dates.length,shift(dates[0],-1)));
   const size=healthBucket==="auto"?(dates.length<=31?1:7):Number(healthBucket);
   const buckets=A.buckets(data,size),rangeKey=dates[0]+"/"+dates.at(-1)+"/"+size;
   if(rangeKey!==healthRangeKey){healthRangeKey=rangeKey;healthSelection=buckets.length-1;}
   healthSelection=Math.max(0,Math.min(buckets.length-1,healthSelection));
-  const options=key=>Object.entries(A.metrics).map(([k,m])=>'<option value="'+k+'" '+(key===k?'selected':'')+'>'+esc(m.label)+'</option>').join("");
+  const options=key=>keys.map(k=>[k,A.metrics[k]]).map(([k,m])=>'<option value="'+k+'" '+(key===k?'selected':'')+'>'+esc(m.label)+'</option>').join("");
   const format=(v,m)=>v==null?"—":num(v,["ккал","зан.","подх.","мин"].includes(m.unit)?0:1)+" "+m.unit;
   const desc=(b,k)=>{
     const m=A.metrics[k],v=b.metrics[k];
@@ -55,13 +57,13 @@ function healthAnalyticsPanel(dates){
     const provenance=m.imported?'<p class="notice">'+(origin?esc(Health.providers[origin.provider]+" · "+origin.origin+" · "+(methodNames[origin.method]||origin.method)):"Выберите один источник в разделе «Данные здоровья».")+' Импорт показан отдельно от ручных записей.</p>':"";
     return '<section class="entry">'+provenance+'<h3>'+esc(m.label)+' · '+(m.kind==="sum"?"сумма записей":"среднее")+'</h3><div class="grid"><div><p class="muted">Текущий период</p><b>'+format(c.current.value,m)+'</b><p class="muted">'+c.current.count+'/'+c.current.days+' дн.</p></div><div><p class="muted">Предыдущий период</p><b>'+format(c.previous.value,m)+'</b><p class="muted">'+c.previous.count+'/'+c.previous.days+' дн.</p></div></div>'+(c.delta===null?"":'<p class="muted">Разница средних: '+signed22(c.delta,1)+' '+m.unit+'</p>')+(c.current.partial?'<p class="muted">Неполные данные исключены: '+c.current.partial+' дн.</p>':"")+graph+'<p class="muted" id="healthReading'+i+'">'+esc(desc(buckets[healthSelection],key))+'</p></section>';
   };
-  const payload=buckets.map(b=>({date:dateLabel(b.from)+(b.to===b.from?"":" — "+dateLabel(b.to)),a:desc(b,healthA),b:desc(b,healthB)}));
-  return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label><label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label></div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+make(healthB,1)+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">Нутриенты: только подтверждённые дни с полным известным составом. Отсутствие записи тренировки не означает подтверждённый отдых. Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';
+  const payload=buckets.map(b=>({date:dateLabel(b.from)+(b.to===b.from?"":" — "+dateLabel(b.to)),a:desc(b,healthA),b:healthB?desc(b,healthB):null}));
+  return '<section class="card health-analytics-card"><h2>Сопоставление показателей</h2><p class="muted">Одинаковый период, отдельные шкалы. Предыдущий период такой же длины.</p><div class="grid"><label>Первый показатель<select id="healthMetricA">'+options(healthA)+'</select></label>'+(healthB?'<label>Второй показатель<select id="healthMetricB">'+options(healthB)+'</select></label>':'')+'</div><label>Группировка<select id="healthBucket"><option value="auto" '+(healthBucket==="auto"?"selected":"")+'>Автоматически</option><option value="1" '+(healthBucket==="1"?"selected":"")+'>По дням</option><option value="7" '+(healthBucket==="7"?"selected":"")+'>По 7 дней</option><option value="30" '+(healthBucket==="30"?"selected":"")+'>По 30 дней</option></select></label>'+make(healthA,0)+(healthB?make(healthB,1):"")+'<label>Общий указатель<input id="healthDay" type="range" min="0" max="'+(buckets.length-1)+'" value="'+healthSelection+'" '+(buckets.length===1?"disabled":"")+' aria-valuetext="'+esc(payload[healthSelection].date)+'"></label><p id="healthDate" role="status">'+esc(payload[healthSelection].date)+'</p><p class="notice">'+(familyHasModule("nutrition")?"Нутриенты: только подтверждённые дни с полным известным составом. ":"")+(familyHasModule("athlete")?"Отсутствие записи тренировки не означает подтверждённый отдых. ":"")+'Графики не устанавливают причинно-следственную связь.</p><template id="healthData">'+esc(JSON.stringify(payload))+'</template></section>';
 }
 document.addEventListener("change",event=>{
   const {id,value}=event.target;
-  if(id==="healthMetricA"&&Object.hasOwn(SytoHealthAnalytics.metrics,value))healthA=value;
-  else if(id==="healthMetricB"&&Object.hasOwn(SytoHealthAnalytics.metrics,value))healthB=value;
+  if(id==="healthMetricA"&&familyHealthKeys(SytoHealthAnalytics.metrics).includes(value)){if(value===healthB)healthB=healthA;healthA=value;}
+  else if(id==="healthMetricB"&&familyHealthKeys(SytoHealthAnalytics.metrics).includes(value)){if(value===healthA)healthA=healthB;healthB=value;}
   else if(id==="healthBucket"&&["auto","1","7","30"].includes(value))healthBucket=value;
   else return;
   render();$( "#"+id)?.focus();
@@ -73,7 +75,7 @@ document.addEventListener("input",event=>{
   healthSelection=i;
   $("#healthDate").textContent=data[i].date;
   $("#healthReading0").textContent=data[i].a;
-  $("#healthReading1").textContent=data[i].b;
+  if($("#healthReading1"))$("#healthReading1").textContent=data[i].b;
   event.target.setAttribute("aria-valuetext",data[i].date);
   for(const j of [0,1]){
     const cursor=$("#healthCursor"+j),x=44+i/Math.max(1,data.length-1)*296;
@@ -149,5 +151,5 @@ function recoveryAnalyticsPanel(dates){
   }).join("");
   const paired=Object.entries(R.fields).map(([k,[label,unit]])=>'<div class="entry"><h3>'+esc(label)+'</h3><div class="grid"><div><p class="muted">После записанной тренировки</p><b>'+total(s[k].after,unit)+'</b></div><div><p class="muted">После дня без записи занятия</p><b>'+total(s[k].unrecorded,unit)+'</b></div></div></div>').join("");
   const trained=data.filter(d=>d.recordedTraining).length;
-  return '<details class="card health-analytics-card"><summary>Анализ восстановления</summary><p class="muted">'+dateLabel(dates[0])+' — '+dateLabel(dates.at(-1))+' · медианы, минимум три наблюдения.</p>'+rows+'<details><summary>Восстановление на следующий день</summary><p class="muted">После записанных занятий: '+trained+' дн. · после дней без записи занятия: '+(data.length-trained)+' дн. Сопоставление по календарной дате, включая предшествующий дню начала периода день.</p>'+paired+'<p class="notice">День без записи не обязательно был днём отдыха. Сравнение не учитывает все различия между днями и не доказывает влияние нагрузки.</p></details><p class="notice">Значения 1–5 — ваши субъективные оценки. Аналитика не определяет медицинскую норму, не вычисляет процент восстановления и не назначает тренировку.</p></details>';
+  return '<details class="card health-analytics-card"><summary>Анализ восстановления</summary><p class="muted">'+dateLabel(dates[0])+' — '+dateLabel(dates.at(-1))+' · медианы, минимум три наблюдения.</p>'+rows+(familyHasModule("athlete")?'<details><summary>Восстановление на следующий день</summary><p class="muted">После записанных занятий: '+trained+' дн. · после дней без записи занятия: '+(data.length-trained)+' дн. Сопоставление по календарной дате, включая предшествующий дню начала периода день.</p>'+paired+'<p class="notice">День без записи не обязательно был днём отдыха. Сравнение не учитывает все различия между днями и не доказывает влияние нагрузки.</p></details>':'')+'<p class="notice">Значения 1–5 — ваши субъективные оценки. Аналитика не определяет медицинскую норму, не вычисляет процент восстановления и не назначает тренировку.</p></details>';
 }

@@ -25,8 +25,30 @@ const familyModuleSections={
  "progress-nutrition":"nutrition","progress-body":"body","progress-measurements":"body","progress-sport":"athlete","progress-recovery":"recovery"
 };
 function familyModuleSectionAllowed(key,enabled=familyEnabledModules){
- if(["progress-comparison","progress-report"].includes(key))return familyModuleIds.every(x=>enabled.includes(x));
+ if(key==="progress-comparison")return enabled.some(x=>x!=="kitchen");
+ if(key==="progress-report")return familyModuleIds.every(x=>enabled.includes(x));
  return !familyModuleSections[key]||enabled.includes(familyModuleSections[key]);
+}
+const familyChartModules={
+ food:"nutrition",protein:"nutrition",fatIntake:"nutrition",carbs:"nutrition",fiber:"nutrition",
+ weight:"body",fat:"body",waist:"body",workout:"athlete",sleep:"recovery",mood:"recovery",energy:"recovery"
+};
+const familyHealthMetricModules={
+ weight:"body",fat:"body",waist:"body",hips:"body",chest:"body",arm:"body",fatMass:"body",leanMass:"body",
+ workSets:"athlete",implementVolume:"athlete",addedVolume:"athlete",rpeLoad:"athlete",minutes:"athlete",activeEnergy:"athlete",sessions:"athlete",
+ sleep:"recovery",quality:"recovery",feeling:"recovery",energy:"recovery",readiness:"recovery",fatigue:"recovery",soreness:"recovery",stress:"recovery",pulse:"recovery",
+ imported_steps:"athlete",imported_distance:"athlete",imported_active:"athlete",imported_workout:"athlete",imported_weight:"body",imported_fat:"body",
+ imported_sleep:"recovery",imported_heart:"recovery",imported_resting:"recovery",imported_hrv:"recovery"
+};
+function familyChartKeys(labels,enabled=familyEnabledModules){
+ return Object.keys(labels).filter(k=>enabled.includes(familyChartModules[k]));
+}
+function familyHealthKeys(metrics,enabled=familyEnabledModules){
+ return Object.entries(metrics).filter(([k,v])=>enabled.includes(v.nutrition?"nutrition":familyHealthMetricModules[k])).map(([k])=>k);
+}
+function familyMetricPair(keys,a,b){
+ const first=keys.includes(a)?a:keys[0];
+ return [first,keys.includes(b)&&b!==first?b:keys.find(k=>k!==first)??null];
 }
 function familyModuleSettings(){
  return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm">'+familyModules.map(([id,label,desc])=>atelierSwitch(id,label,desc,familyHasModule(id))).join("")+'<button type="submit" class="btn full">Сохранить модули</button></form></section>';

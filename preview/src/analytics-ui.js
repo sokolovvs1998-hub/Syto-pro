@@ -36,6 +36,9 @@ function familyChartSummary(points,kind,unit){
  return '<div class="family-chart-summary family-chart-average">'+cell(s.nutrition?"Среднее за подтверждённые дни":"Среднее по записям",val(s.mean),s.sampleCount+" из "+points.length+" дн.")+cell("Последняя запись",val(s.last?.value),s.last?dateLabel(s.last.date):"Нет записи")+'</div>';
 }
 function chartsPanel(dates) {
+  const keys=familyChartKeys(chartLabels);
+  if(!keys.length)return "";
+  if(!keys.includes(chartKind))chartKind=keys[0];
   const [label, unit] = chartLabels[chartKind];
   const points = SytoAnalytics.series(chartKind, dates, {
     total: observed, goal: goalsAt, closed: completeDay, workouts: daySport, state: S,
@@ -43,7 +46,7 @@ function chartsPanel(dates) {
   });
   const range = SytoAnalytics.bounds(points);
   const known=points.filter(x=>Number.isFinite(x.value));
-  const title = `<div class="atelier-chart-head"><h2>Динамика</h2><label class="atelier-chart-picker"><span>Показатель</span><select id="chartKind">${Object.entries(chartLabels).map(([k,[name]])=>`<option value="${k}" ${k===chartKind?"selected":""}>${name}</option>`).join("")}</select></label></div>`;
+  const title = `<div class="atelier-chart-head"><h2>Динамика</h2><label class="atelier-chart-picker"><span>Показатель</span><select id="chartKind">${keys.map(k=>[k,chartLabels[k]]).map(([k,[name]])=>`<option value="${k}" ${k===chartKind?"selected":""}>${name}</option>`).join("")}</select></label></div>`;
   if(!range||!known.length)return `<section class="card atelier-chart-card">${title}<div class="atelier-chart-empty"><span aria-hidden="true">—</span><p>За выбранный период нет записей</p><small>Данные появятся после внесения измерений или заполнения дневника.</small></div></section>`;
   const [min,max]=range;
   const X=i=>48+(points.length===1?150:i/(points.length-1)*300);
@@ -107,7 +110,7 @@ document.addEventListener("pointercancel",e=>{if(atelierChartGesture?.id===e.poi
 document.addEventListener("change", (event) => {
   if (
     event.target.id === "chartKind" &&
-    Object.hasOwn(chartLabels, event.target.value)
+    familyChartKeys(chartLabels).includes(event.target.value)
   ) {
     chartKind = event.target.value;
     render();
