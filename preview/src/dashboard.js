@@ -260,12 +260,17 @@ function atelierEndDrag(e,commit){
 }
 document.addEventListener("pointerup",e=>atelierEndDrag(e,true));
 document.addEventListener("pointercancel",e=>atelierEndDrag(e,false));
-function adaptiveMetrics(date) {
+function everydayWater(date){
+  if(!showWidget("water")||date>today())return "";
+  const ml=S.water[date]||0;
+  return '<div class="adaptive-water"><div><small>Вода</small><strong>'+num(ml)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл" '+(ml>0?"":"disabled")+'>−</button></div>';
+}
+function adaptiveMetrics(date,{omitWater=false}={}) {
   const workouts=daySport(date),past=date<=today(),r=past?recoveryDay(date):{},w=past?byDate("weights",date)[0]:null;
   const minutes=workouts.reduce((sum,x)=>sum+(Number.isFinite(x.minutes)?x.minutes:0),0);
   const tiles={
     sport:showWidget("sport")?adaptiveMetric("Тренировки",workouts.length?num(minutes)+" мин":"—",workouts.length?num(workouts.length)+" зан.":"Нет записей","nav",'data-page="sport"'):"",
-    water:showWidget("water")?'<div class="adaptive-water"><div><small>Вода</small><strong>'+num(S.water[date]||0)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл">−</button></div>':"",
+    water:omitWater?"":everydayWater(date),
     recovery:past&&showWidget("recovery")?adaptiveMetric("Сон",r.sleep==null?"—":num(r.sleep,1)+" ч","Записать состояние","athlete-recovery"):"",
     weight:past?adaptiveMetric("Вес",w?num(w.kg,1)+" кг":"—","Записать измерение","weight"):""
   };
