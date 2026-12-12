@@ -571,3 +571,8 @@
 #batchForm #cartAmountOverview{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere}
 #batchForm #cartAmountOverview[hidden]{display:none!important}
 #batchForm .family-cart-save{grid-column:1/-1}
+
+/* Completed sets remain editable, but do not occupy the active training controls. */
+#athlete-rows .family-completed-set{margin:0;min-width:0}
+#athlete-rows .family-completed-set>summary{min-height:44px;display:flex;align-items:center;overflow-wrap:anywhere;font-size:.9rem;color:var(--ink);cursor:pointer}
+#athlete-rows .family-completed-set[open]>summary{margin-bottom:8px}
