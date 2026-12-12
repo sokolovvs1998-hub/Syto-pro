@@ -255,6 +255,7 @@ let storageProblem = "",
   db,
   revision = 0,
   busy = false;
+let appUpdateInProgress=false;
 let page = "home",
   day = today(),
   timer;
@@ -294,6 +295,7 @@ async function start() {
   if(typeof atelierForegroundHealthSync==="function")atelierForegroundHealthSync();
 }
 async function replaceData(next, keepPrevious, expectedRevision=revision) {
+  if(appUpdateInProgress){notify("Идёт обновление приложения.");return false;}
   if (!db || busy) return false;
   if(expectedRevision!==revision){notify("Дневник изменился. Повторите действие.");return false;}
   busy = true;
@@ -335,6 +337,7 @@ function queueWater(date,delta){
   return waterWrites;
 }
 async function change(fn) {
+  if(appUpdateInProgress){notify("Идёт обновление приложения.");return false;}
   if (storageProblem) {
     notify(storageProblem);
     return false;
