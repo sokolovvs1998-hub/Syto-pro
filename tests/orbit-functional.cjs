@@ -242,6 +242,19 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{const a=Athlete.writable(s);a.templates=a.templates.filter(t=>t.id!=="family-plan-fixture");a.schedule=a.schedule.filter(t=>t.id!=="family-slot-future");})),true);
    await p.evaluate(()=>{athleteWeek=null;render();});
  });
+ await scenario("profile weight target saves independently without rewriting nutrition history",async()=>{
+   await nav("settings");await p.locator('[data-signature-target="settings-profile"]').click();
+   const before=await p.evaluate(()=>({from:effectiveDate(),nutrition:targetKeys.map(k=>baseGoalsAt(effectiveDate())[k]),past:JSON.stringify(baseGoalsAt(shift(effectiveDate(),-1)))}));
+   await p.locator('#personForm [name="targetWeight"]').fill("80");
+   await p.locator('#personForm button:not([type]), #personForm button[type="submit"]').last().click();
+   await p.waitForFunction(()=>S.person.targetWeight===80);
+   const after=await p.evaluate(()=>({weight:baseGoalsAt(effectiveDate()).weight,nutrition:targetKeys.map(k=>baseGoalsAt(effectiveDate())[k]),past:JSON.stringify(baseGoalsAt(shift(effectiveDate(),-1)))}));
+   assert.equal(after.weight,80);assert.deepEqual(after.nutrition,before.nutrition);assert.equal(after.past,before.past);
+   await p.locator('#personForm [name="targetWeight"]').fill("");
+   await p.locator('#personForm button:not([type]), #personForm button[type="submit"]').last().click();
+   await p.waitForFunction(()=>S.person.targetWeight===null);
+   assert.equal(await p.evaluate(()=>baseGoalsAt(effectiveDate()).weight??null),null);
+ });
  await scenario("backup: checksum envelope contains actual records and restore preserves them",async()=>{
    await nav("settings");await p.locator('[data-signature-target="settings-backup"]').click();
    const downloaded=p.waitForEvent("download");await action("export");const file=await fs.readFile(await (await downloaded).path());

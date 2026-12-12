@@ -201,7 +201,19 @@
     return Math.min(60, Math.round(effectiveMinutes / 15) * 5);
   }
 
+  // Weight-only edits leave historical nutrition and existing recommendation IDs intact.
+  function weightTargetHistory(history,from,weight,keys){
+    const before=history.filter(e=>e.from<=from).slice().sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
+    const patch=targets=>{const next={...targets};if(weight==null)delete next.weight;else next.weight=weight;return next;};
+    const result=history.map(e=>e.from<from?e:{...e,targets:patch(e.targets)});
+    if(!history.some(e=>e.from===from)&&(before?.targets.weight??null)!==(weight??null)){
+      const targets=patch(before?.targets||Object.fromEntries(keys.map(k=>[k,0])));
+      result.push({from,targets,source:before?.source||"manual",...(before?.basis!==undefined?{basis:before.basis}:{})});
+    }
+    return result;
+  }
   root.SytoPersonal = {
+    weightTargetHistory,
     estimate,
     macros,
     profileValid,

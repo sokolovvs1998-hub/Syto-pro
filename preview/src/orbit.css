@@ -539,3 +539,6 @@
 .family-energy-card>.home-backdrop{position:absolute;inset:0;pointer-events:none}
 .family-energy-card>.home-backdrop::after{background:#101b1b;opacity:var(--home-dim,.65)}
 .family-energy-card>.home-backdrop img{width:100%;height:100%;object-fit:cover;object-position:var(--home-position,50%) center;filter:blur(var(--home-blur,0px))}
+
+.family-profile-target{display:grid;gap:5px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;min-width:0}
+.family-profile-target label{margin:0}.family-profile-target small{font-size:12px;overflow-wrap:anywhere}
