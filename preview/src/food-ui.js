@@ -824,9 +824,36 @@ function recipeCards() {
       <button class="btn secondary" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button><button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button></div></article>`;
   }).join("");
 }
+function recipeIngredientFinder(){
+  return '<details class="food-details"><summary>Что приготовить из того, что есть?</summary><form id="recipeIngredientForm"><p class="muted">Перечислите продукты через запятую. Ничего не нужно сохранять или взвешивать заранее.</p><label>Продукты дома<input name="ingredients" required maxlength="500" placeholder="Рис, яйца, помидоры"></label><button class="btn secondary full" type="submit">Подобрать блюда</button></form><div id="recipeIngredientResults" aria-live="polite"></div></details>';
+}
+function recipeIngredientResults(recipes,query,limited=false){
+  const rows=Plan.recipeMatches(recipes,query).slice(0,20);
+  return (limited?'<p class="muted">Часть заготовок недоступна в текущем каталоге.</p>':"")+
+    (rows.length?rows.map(r=>'<article class="entry"><b>'+esc(r.name)+'</b><p class="muted">Совпало: '+esc(r.found.join(", "))+'</p><p>'+ (r.missing.length?'Не указаны: '+esc(r.missing.join(", ")):"Все названия ингредиентов совпали")+'</p><button type="button" class="btn secondary full" '+(r.kind==="starter"?'data-action="recipe-starter" data-index="'+r.index+'"':'data-action="recipe-edit" data-id="'+esc(r.id)+'"')+'>Открыть состав</button></article>').join(""):'<p class="notice">Совпадений нет. Попробуйте другие названия продуктов.</p>')+
+    '<p class="muted">Проверяются названия, а не количество, срок годности или состояние продуктов. Состав и ограничения питания проверьте перед приготовлением.</p>';
+}
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(form.id!=="recipeIngredientForm")return;
+  event.preventDefault();
+  const host=document.getElementById("recipeIngredientResults"),query=form.elements.ingredients.value;
+  if(!host)return;
+  if(!Plan.ingredientTerms(query).length){host.textContent="Укажите хотя бы один продукт.";return;}
+  const token=Symbol();host.recipeSearchToken=token;
+  host.textContent="Подбираем блюда…";
+  const catalog=new Map(C.products.map(p=>[p.sourceId,p]));
+  if(recipeStarters.some(r=>r.items.some(([id])=>!catalog.has(id)))){
+    try{for(const p of await SytoArchive.load())catalog.set(p.sourceId,p);}catch{}
+  }
+  if(!host.isConnected||host.recipeSearchToken!==token)return;
+  const saved=(S.recipes||[]).map(r=>({kind:"saved",id:r.id,name:r.name,ingredients:r.items.map(i=>i.product.name)}));
+  const starters=recipeStarters.flatMap((r,index)=>r.items.every(([id])=>catalog.has(id))?[{kind:"starter",index,name:r.name,ingredients:r.items.map(([id])=>catalog.get(id).name)}]:[]);
+  host.innerHTML=recipeIngredientResults([...saved,...starters],query,starters.length!==recipeStarters.length);
+});
 function recipesPanel() {
   return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
-    ${recipeStarterCards()}
+    ${recipeIngredientFinder()}\n    ${recipeStarterCards()}
     ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
 }
 function scaleRecipeDraft(form) {
