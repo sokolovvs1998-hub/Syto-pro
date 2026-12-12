@@ -64,7 +64,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  });
  await scenario("food: search, portion, confirm, edit and persisted totals",async()=>{
    await nav("food");
-   await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
+   await p.locator('.next-meal-heading[data-meal="Завтрак"]').click();
    await p.locator("#foodSearch").fill("рис длиннозёрный отварной");
    await p.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
    const marker=p.locator('[data-cart-selection="sr28-20445"]');
@@ -81,7 +81,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#cartQuickSave").click();await stable();
    let s=await state();assert.equal(s.food.length,1);assert.equal(s.food[0].grams,185);assert.equal(s.food[0].date,current);assert.equal(s.food[0].meal,"Завтрак");
    await action("complete22");await p.waitForFunction(()=>completeDay(day));
-   await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
+   await p.locator('.next-meal-heading[data-meal="Завтрак"]').click();
    await p.locator("#cartRows input[type=number]").first().fill("200");
    await p.locator('#batchForm button[type=submit]').click();await stable();
    s=await state();assert.equal(s.food.length,1);assert.equal(s.food[0].grams,200);assert.equal(s.completedDays.some(x=>x.date===current),false);
@@ -91,7 +91,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    // Create prior-day history through the same validated storage path.
    assert.equal(await p.evaluate(()=>change(s=>{s.food.push({...structuredClone(s.food[0]),id:"portion-history-fixture",date:shift(day,-1),grams:175,quantity:undefined});})),true);
    await p.evaluate(()=>render());
-   await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
+   await p.locator('.next-meal-heading[data-meal="Завтрак"]').click();
    const previous=p.locator('#cartRows [data-history-portion="175"]');
    await previous.click();
    assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"175");
@@ -137,7 +137,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.evaluate(()=>{clearScanDraft();render();});
  });
  await scenario("daily meal shortcuts: preview, additive entry and repeat without silent writes",async()=>{
-   const preview=p.locator('.orbit-meal[data-meal="Завтрак"] .family-meal-preview');
+   const preview=p.locator('.next-meal-group:has(.next-meal-heading[data-meal="Завтрак"]) .next-meal-items');
    await preview.waitFor({state:"visible"});
    assert.match(await preview.innerText(),/рис/i);
    await p.locator('[data-action="orbit-meal-add"][data-meal="Завтрак"]').click();
@@ -247,13 +247,13 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator('#foodPhotoForm button[type=submit]').click();
    await waitForState(d=>S.foodPhotos?.some(x=>x.date===d&&x.meal==="Завтрак"),current);
    await action("close");await stable();
-   await p.locator('.orbit-meal[data-meal="Завтрак"] img').waitFor();
+   await p.locator('.next-meal-photo[data-meal="Завтрак"] img').waitFor();
    await p.reload();await p.locator(".orbit-home").waitFor();await nav("food");
-   await p.locator('.orbit-meal[data-meal="Завтрак"] img').waitFor();
+   await p.locator('.next-meal-photo[data-meal="Завтрак"] img').waitFor();
    assert.equal((await state()).food[0].grams,200);
  });
  await scenario("recovery and weight: observations survive reload",async()=>{
-   await nav("home");await p.locator(".orbit-home .orbit-recovery-link").click();
+   await nav("home");await p.locator('.orbit-home [data-action="orbit-sleep"]').click();
    await p.locator(".orbit-sleep").waitFor();await action("athlete-recovery");
    await p.locator('#athleteRecovery input[name="sleep"]').fill("7.5");
    assert.equal(await p.locator("#recoveryExtra").getAttribute("open"),null);
@@ -589,7 +589,7 @@ test("Orbit offline: cached cold start, regional barcode and durable diary", {ti
  await page.locator('#scanForm button[type=submit]').click();
  await page.getByText(/Найден в офлайн-библиотеке Open Food Facts/).waitFor();
  await page.locator('#sheet [data-action="close"]').click();
- await page.locator('.orbit-meal[data-meal="Завтрак"]').click();
+ await page.locator('.next-meal-heading[data-meal="Завтрак"]').click();
  await page.locator("#foodSearch").fill(barcode);
  await page.locator('[data-action="cartadd"][data-id="off-'+barcode.padStart(14,"0")+'"]').click();
  await page.locator('#batchForm button[type=submit]').click();
