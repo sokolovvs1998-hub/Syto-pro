@@ -542,3 +542,7 @@
 
 .family-profile-target{display:grid;gap:5px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;min-width:0}
 .family-profile-target label{margin:0}.family-profile-target small{font-size:12px;overflow-wrap:anywhere}
+
+/* Allow vertical page scrolling while recognizing deliberate horizontal calendar swipes. */
+.adaptive-week-days{touch-action:pan-y pinch-zoom}
+.adaptive-week-days button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}

@@ -105,31 +105,61 @@ document.addEventListener("click",e=>{
   const d=e.target.closest("[data-home-day]"),w=e.target.closest("[data-home-week]");
   if(d&&validDate(d.dataset.homeDay)){day=d.dataset.homeDay;render();document.querySelector('[data-home-day="'+day+'"]')?.focus({preventScroll:true});}
   else if(w&&["-7","7"].includes(w.dataset.homeWeek)){
-    const delta=Number(w.dataset.homeWeek);adaptiveWeekStart=shift(adaptiveWeekStart||shift(day,-5),delta);day=shift(day,delta);render();
+    const delta=Number(w.dataset.homeWeek);if(!familyCalendarShift(delta))return;
     document.querySelector('[data-home-week="'+delta+'"]')?.focus({preventScroll:true});
   }
 });
 
-// Horizontal gestures are restricted to the calendar; vertical scrolling is untouched.
-let atelierWeekGesture=null,atelierSuppressClick=false;
+// Gestures apply only to the visible calendar. Never convert vertical scroll into navigation.
+function familyCalendarSwipe(dx,dy){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.5)return 0;
+ return dx<0?7:-7;
+}
+function familyCalendarShift(delta){
+ const next=shift(day,delta);
+ if(!validDate(next))return false;
+ adaptiveWeekStart=shift(adaptiveWeekStart||day,delta);day=next;
+ if(page==="progress")customPeriod=null;
+ render();return true;
+}
+let atelierWeekGesture=null,atelierSuppressClickUntil=0;
 document.addEventListener("pointerdown",e=>{
-  if(!e.isPrimary||e.pointerType==="mouse"||!e.target.closest(".adaptive-week-days"))return;
-  atelierWeekGesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+ atelierWeekGesture=null;
+ const root=e.target.closest(".adaptive-week-days");
+ if(!e.isPrimary||e.pointerType==="mouse"||e.button!==0||!root)return;
+ atelierSuppressClickUntil=0;
+ atelierWeekGesture={id:e.pointerId,x:e.clientX,y:e.clientY,root};
 });
-document.addEventListener("pointercancel",()=>{atelierWeekGesture=null;});
+document.addEventListener("pointermove",e=>{
+ const g=atelierWeekGesture;
+ if(!g||g.id!==e.pointerId)return;
+ const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);
+ if(dy>12&&dy>dx)atelierWeekGesture=null;
+});
+document.addEventListener("pointercancel",e=>{if(atelierWeekGesture?.id===e.pointerId)atelierWeekGesture=null;});
 document.addEventListener("pointerup",e=>{
-  const g=atelierWeekGesture;atelierWeekGesture=null;
-  if(!g||g.id!==e.pointerId)return;
-  const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  if(Math.abs(dx)<45||Math.abs(dx)<Math.abs(dy)*1.5)return;
-  atelierSuppressClick=true;
-  setTimeout(()=>{atelierSuppressClick=false;},350);
-  const delta=dx<0?7:-7;
-  adaptiveWeekStart=shift(adaptiveWeekStart||day,delta);day=shift(day,delta);render();
+ const g=atelierWeekGesture;
+ if(!g||g.id!==e.pointerId)return;
+ atelierWeekGesture=null;
+ if(!g.root.isConnected)return;
+ const delta=familyCalendarSwipe(e.clientX-g.x,e.clientY-g.y);
+ if(!delta)return;
+ if(familyCalendarShift(delta))atelierSuppressClickUntil=Date.now()+350;
 });
 document.addEventListener("click",e=>{
-  if(atelierSuppressClick&&e.target.closest(".adaptive-week")){e.preventDefault();e.stopImmediatePropagation();}
+ if(Date.now()<atelierSuppressClickUntil&&e.detail!==0&&e.target.closest(".adaptive-week")){
+   atelierSuppressClickUntil=0;e.preventDefault();e.stopImmediatePropagation();
+ }
 },true);
+document.addEventListener("keydown",e=>{
+ const b=e.target.closest(".adaptive-week-days [data-home-day]");
+ if(!b||e.altKey||e.ctrlKey||e.metaKey||!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+ const days=[...b.closest(".adaptive-week-days").querySelectorAll("[data-home-day]")];
+ const next=e.key==="Home"?days[0]?.dataset.homeDay:e.key==="End"?days.at(-1)?.dataset.homeDay:shift(b.dataset.homeDay,e.key==="ArrowLeft"?-1:1);
+ if(!validDate(next))return;
+ e.preventDefault();day=next;render();
+ document.querySelector('.adaptive-week-days [data-home-day="'+day+'"]')?.focus({preventScroll:true});
+});
 const widgetNames = {
   water: "Вода",
   sport: "Тренировки",

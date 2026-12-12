@@ -41,6 +41,26 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#dateInput").fill(current);await p.waitForFunction(d=>day===d,current);
    assert.equal((await state()).water[current]||0,0);
  });
+ await scenario("calendar gestures, keyboard navigation and direct profile links",async()=>{
+   const week=()=>p.evaluate(()=>day);
+   await p.locator('.adaptive-week-days [aria-pressed="true"]').press("ArrowLeft");
+   assert.equal(await week(),yesterday);
+   await p.locator('.adaptive-week-days [aria-pressed="true"]').press("ArrowRight");
+   assert.equal(await week(),current);
+   const swipe=async(dx,dy)=>p.evaluate(({dx,dy})=>{
+     const el=document.querySelector(".adaptive-week-days button");
+     const send=(type,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,pointerType:"touch",isPrimary:true,button:0,clientX:x,clientY:y}));
+     send("pointerdown",100,100);send("pointermove",100+dx,100+dy);send("pointerup",100+dx,100+dy);
+   },{dx,dy});
+   await swipe(8,80);assert.equal(await week(),current);
+   await swipe(-85,5);assert.equal(await week(),await p.evaluate(()=>shift(today(),7)));
+   await swipe(85,5);assert.equal(await week(),current);
+   await nav("progress");await p.locator('[data-signature-target="progress-body"]').click();
+   await p.locator('.orbit-body-overview [data-section="settings-profile"]').click();
+   await p.locator("#personForm").waitFor({state:"visible"});
+   assert.equal(await p.locator(".orbit-settings-index").isVisible(),false);
+   await nav("home");assert.equal(await week(),current);
+ });
  await scenario("food: search, portion, confirm, edit and persisted totals",async()=>{
    await nav("food");
    await p.locator('.orbit-meal[data-meal="Завтрак"]').click();

@@ -14,6 +14,15 @@ function signatureProgressIndex(p){
 }
 // Keep sections mounted so unsaved fields survive switching within a page.
 const atelierSelected={progress:"progress-comparison",settings:"settings-profile",food:"food-journal",sport:"sport-today"};
+const familyNavigationSections={
+ food:["food-journal","food-recipes","food-nutrients"],
+ sport:["sport-today","sport-history","sport-plans"],
+ progress:["progress-comparison","progress-nutrition","progress-body","progress-measurements","progress-sport","progress-recovery","progress-report"],
+ settings:["settings-profile","settings-energy","settings-targets","settings-view","settings-health","settings-backup"]
+};
+function familySectionRoute(page,section){
+ return Object.hasOwn(familyNavigationSections,page)&&familyNavigationSections[page].includes(section)?section:null;
+}
 function atelierMotion(element,direction=0){
   if(!element?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches||(typeof orbitEnabled==="function"&&orbitEnabled()&&!orbitEffects))return;
   for(const animation of element.getAnimations?.()||[])if(animation.id==="atelier-motion")animation.cancel();

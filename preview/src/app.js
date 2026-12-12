@@ -824,10 +824,11 @@ document.addEventListener("click", async (ev) => {
     case "nav":
       page = b.dataset.page;
       if(page==="home"&&orbitEnabled())adaptiveFocus="fuel";
-      if(page==="food"&&["food-journal","food-recipes","food-nutrients"].includes(b.dataset.section))atelierSelected.food=b.dataset.section;
-      if(page==="progress"&&b.dataset.section==="progress-recovery")atelierSelected.progress="progress-recovery";
-      if(page==="settings"){orbitSettingsOpen=b.dataset.section==="settings-health";if(orbitSettingsOpen)atelierSelected.settings="settings-health";}
-      if(page==="sport"&&b.dataset.section==="sport-history")atelierSelected.sport="sport-history";
+      {
+        const section=familySectionRoute(page,b.dataset.section);
+        if(section)atelierSelected[page]=section;
+        if(page==="settings")orbitSettingsOpen=Boolean(section);
+      }
       render();
       window.scrollTo(0, 0);
       break;
