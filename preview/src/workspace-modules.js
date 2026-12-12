@@ -78,6 +78,7 @@ function familyModuleHome(){
   const t=recorded(day)?totals(day):null,g=goalsAt(day);
   tiles.push('<section class="family-module-nutrition">'+(orbitEnabled()?orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null):atelierEnergyRing(t,g))+'<div class="grid"><button class="btn full" data-action="addfood">Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button></div></section>');
  }
+ if(familyHasModule("nutrition"))tiles.push(everydayWater(day));
  if(familyHasModule("kitchen"))tiles.push(familyModuleTile("kitchen","Мои рецепты",num(S.recipes.length)+" рецептов","food","food-recipes")+'<button class="btn secondary full" data-action="open-planner">План питания</button>');
  if(familyHasModule("athlete"))tiles.push(familyModuleTile("athlete","Тренировки",daySport(day).length?num(daySport(day).length)+" зан.":"Нет записей","sport","sport-today")+'<button class="btn secondary full" data-action="athlete-start">Начать тренировку</button>');
  if(familyHasModule("recovery")){
