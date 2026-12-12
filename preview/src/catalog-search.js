@@ -243,5 +243,27 @@
     rows.slice(-limit).forEach(({entry:{product}},i)=>recent.set(product.id||C.normalize(product.name),i+1));
     return recent;
   }
-  root.SytoSearch = { variants, index, combine, catalogCache, search, searchDetailed, recentEntries };
+  // Coalesce expensive asynchronous catalog work, not the immediate local results.
+  // Superseded queued work settles without running; in-flight work cannot publish stale results.
+  function latestRequest({schedule=setTimeout,cancel=clearTimeout}={}){
+    let generation=0,pending=null;
+    return (task,delay=100)=>{
+      const token=++generation;
+      if(pending){cancel(pending.timer);pending.resolve(null);pending=null;}
+      return new Promise((resolve,reject)=>{
+        const start=()=>{
+          pending=null;
+          const current=()=>token===generation;
+          if(!current()){resolve(null);return;}
+          Promise.resolve().then(()=>current()?task(current):null).then(
+            value=>resolve(current()?value:null),
+            error=>current()?reject(error):resolve(null)
+          );
+        };
+        if(delay<=0)start();
+        else pending={timer:schedule(start,delay),resolve};
+      });
+    };
+  }
+  root.SytoSearch = { variants, index, combine, catalogCache, search, searchDetailed, recentEntries, latestRequest };
 })(globalThis);
