@@ -78,6 +78,7 @@ document.addEventListener("change",event=>{
   const row=byDate("weights",field.value)[0];
   // Never silently carry the weight of the previous date into a new entry.
   field.form.elements.kg.value=row?.kg??"";
+  const prior=$("#weightPreviousHint");if(prior)prior.hidden=true;
   const hint=$("#weightDateHint");
   if(hint)hint.textContent=row?"Сохранение обновит измерение за выбранную дату.":"За выбранную дату ещё нет измерения.";
 });
