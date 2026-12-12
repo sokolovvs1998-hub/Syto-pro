@@ -281,6 +281,13 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await first.getByLabel("Повторы",{exact:true}).fill("8");await first.getByLabel("Кг",{exact:true}).fill("60");await first.locator("details > summary").click();
    await first.getByLabel("Повторы в запасе",{exact:true}).fill("3");await first.locator("details > summary").click();
    await first.locator('[data-action="athlete-check"]').click();
+   const completed=first.locator(".family-completed-set");
+   assert.equal(await completed.getAttribute("open"),null);
+   assert.match(await completed.locator("summary").first().innerText(),/8 повт.*60 кг/);
+   await completed.locator("summary").first().click();
+   assert.equal(await first.getByLabel("Повторы",{exact:true}).inputValue(),"8");
+   await completed.locator("summary").first().click();
+
    assert.equal(await p.locator("#athlete-progress").innerText(),"Подходы: 1 / 1");
    const draft=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("syto-active-workout-v1")));
    const before=await draft();assert.ok(before.restUntil>before.restStartedAt);
