@@ -91,6 +91,19 @@
       a.name.localeCompare(b.name, "ru"),
     );
   }
+  // Preserve existing period + product + quantity keys so saved marks survive upgrades.
+  function shoppingChecklist(slots,period,checked=[]){
+    const marked=new Set(checked);
+    const entries=shoppingList(slots).map(entry=>{
+      const checkKey=period+"|"+entry.key+"|"+entry.amount.toFixed(3);
+      return {...entry,checkKey,checked:marked.has(checkKey)};
+    });
+    const pending=entries.filter(entry=>!entry.checked),purchased=entries.filter(entry=>entry.checked);
+    return {entries,pending,purchased,total:entries.length,done:purchased.length};
+  }
+  function shoppingText(entries,formatAmount){
+    return entries.map(entry=>entry.name.replace(/\s+/g," ").trim()+" — "+formatAmount(entry.amount,entry.unit)).join("\n");
+  }
   // Match the exact slot used to open the editor, including an empty slot.
   function sameSlot(expected,current){
     if(expected==null||current==null)return expected==null&&current==null;
@@ -121,5 +134,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, sameSlot, transfer, copyDay };
 })(globalThis);
