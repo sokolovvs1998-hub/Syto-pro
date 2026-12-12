@@ -883,25 +883,39 @@ function recipeStarterCards() {
 let recipesFilter={query:"",favorites:false};
 let recipePlanId=null;
 let recipeStarterRequest=0;
+// Personal library: derive usage once per committed diary snapshot.
+let recipeUsageCache;
+function recipeUsage(state,asOf){
+  if(recipeUsageCache?.state===state&&recipeUsageCache.asOf===asOf)return recipeUsageCache.usage;
+  const usage=new Map((state.recipes||[]).map(r=>[r.id,{dates:new Set(),last:""}]));
+  for(const {date,product} of state.food){
+    const row=usage.get(product.id);
+    if(!row||date>asOf)continue;
+    row.dates.add(date);if(date>row.last)row.last=date;
+  }
+  recipeUsageCache={state,asOf,usage};return usage;
+}
 function recipeCards() {
-  const query=C.normalize(recipesFilter.query);
+  const query=C.normalize(recipesFilter.query),usage=recipeUsage(S,today()),favorites=new Set(S.favorites);
   const recipes=(S.recipes||[]).filter(recipe=>
-    (!recipesFilter.favorites||S.favorites.includes(recipe.id))&&
+    (!recipesFilter.favorites||favorites.has(recipe.id))&&
     (!query||C.normalize(recipe.name).includes(query)||recipe.items.some(item=>C.normalize(item.product.name).includes(query))));
   if(!recipes.length)return '<p class="notice">Подходящих рецептов пока нет.</p>';
-  const datesByRecipe=new Map(recipes.map(recipe=>[recipe.id,new Set()]));
-  for(const {date,product} of S.food)datesByRecipe.get(product.id)?.add(date);
+  recipes.sort((a,b)=>Number(favorites.has(b.id))-Number(favorites.has(a.id))||
+    (usage.get(b.id)?.last||"").localeCompare(usage.get(a.id)?.last||"")||
+    a.name.localeCompare(b.name,"ru"));
+  const diary=familyHasModule("nutrition"),kitchen=familyHasModule("kitchen");
   return recipes.map(recipe=>{
-    const favorite=S.favorites.includes(recipe.id);
-    const dates=datesByRecipe.get(recipe.id);
-    const last=[...dates].reduce((latest,date)=>date>latest?date:latest,"");
+    const favorite=favorites.has(recipe.id),stats=usage.get(recipe.id);
     const product=recipeCalc(recipe).product;
-    return `<article class="entry"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
-      <p class="muted">${fmt(product.k,1)} ккал/100 г · порция ${num(product.portion,1)} г</p>
-      ${last?`<p class="muted">В дневнике: ${dates.size} дн. · последний раз ${dateLabel(last)}</p>`:""}</div>
+    const serving=product.portion,energy=product.k===null?null:product.k*serving/100;
+    return `<article class="entry family-recipe-card"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
+      <p class="muted">Порция ${num(serving,1)} г · ${fmt(energy,1)} ккал</p>
+      ${stats?.last?`<p class="muted">В дневнике: ${stats.dates.size} дн. · ${dateLabel(stats.last)}</p>`:""}</div>
       <button class="iconbtn" data-action="recipe-star" data-id="${esc(recipe.id)}" aria-label="В избранном: ${esc(recipe.name)}" aria-pressed="${favorite}">${favorite?"★":"☆"}</button></div>
-      <div class="row wrap"><button class="btn plain" data-action="recipe-duplicate" data-id="${esc(recipe.id)}" aria-label="Копировать рецепт">Копия</button><button class="btn plain" data-action="recipe-edit" data-id="${esc(recipe.id)}" aria-label="Редактировать">Изменить</button>
-      <button class="btn secondary" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button><button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button></div></article>`;
+      <div class="row wrap family-recipe-actions">${diary?`<button class="btn" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button>`:""}${kitchen?`<button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button>`:""}</div>
+      <details class="food-details family-recipe-more"><summary>Состав и действия</summary><p class="muted">${fmt(product.k,1)} ккал/100 г · ${recipe.items.length} ингредиентов</p><p>${esc(recipe.items.slice(0,5).map(item=>item.product.name).join(", "))}${recipe.items.length>5?" и ещё "+(recipe.items.length-5):""}</p>
+      <div class="row wrap"><button class="btn plain" data-action="recipe-edit" data-id="${esc(recipe.id)}" aria-label="Редактировать">Изменить</button><button class="btn plain" data-action="recipe-duplicate" data-id="${esc(recipe.id)}" aria-label="Копировать рецепт">Копия</button></div></details></article>`;
   }).join("");
 }
 const kitchenQuickIngredients=["Яйца","Курица","Картофель","Помидоры","Огурцы","Морковь","Лук","Рис","Гречка","Макароны","Молоко","Творог","Сыр","Шампиньоны"];
@@ -963,8 +977,7 @@ document.addEventListener("submit",async event=>{
 });
 function recipesPanel() {
   return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
-    ${recipeIngredientFinder()}\n    ${recipeStarterCards()}
-    ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}</section>`;
+    ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}${recipeIngredientFinder()}${recipeStarterCards()}</section>`;
 }
 function scaleRecipeDraft(form) {
   const original=recipeData();
