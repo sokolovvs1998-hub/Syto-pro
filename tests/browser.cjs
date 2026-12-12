@@ -2371,6 +2371,7 @@ test("preview browser integration", { timeout: 240000 }, async (t) => {
         "3017620422003",
       );
       await click(page, "back-to-meal");
+      assert.equal(await page.locator("#foodSearch").inputValue(),"рис длиннозёрный отварной");
       await page
         .locator("#cartRows")
         .getByText("Рис длиннозёрный отварной", { exact: true })
