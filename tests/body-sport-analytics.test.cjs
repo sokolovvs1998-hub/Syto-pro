@@ -29,3 +29,28 @@ test("50,000 strength sessions use one pass and preserve independent exercise va
  const a=B.training(Array.from({length:50000},()=>w));
  assert.equal(a.workSets,200000);assert.equal(a.implementVolume,28000000);assert.equal(a.exercises.length,4);assert.equal(a.exercises[0].days,1);
 });
+
+test("body measurement journal compares only prior observations of same metric in period",()=>{
+ const rows=[
+ {date:"2026-12-05",values:{weight:92}},
+ {date:"2026-12-10",values:{weight:90,fat:20,waist:91}},
+ {date:"2026-12-11",values:{waist:90,fat:0}},
+ {date:"2026-12-12",values:{weight:89,waist:89}},
+ {date:"2026-12-13",values:{weight:88,fat:19}}
+ ];
+ const before=JSON.stringify(rows),r=B.bodyTrend(rows,{end:"2026-12-12",days:7});
+ assert.equal(r.history.length,3);assert.equal(r.history[0].date,"2026-12-12");
+ assert.deepEqual(r.history[0].changes.weight,{date:"2026-12-10",delta:-1});
+ assert.deepEqual(r.history[0].changes.waist,{date:"2026-12-11",delta:-1});
+ assert.equal(r.history[2].changes.weight,null);
+ assert.equal(r.history[0].values.fatMass,undefined);assert.equal(r.history[1].values.fat,undefined);
+ assert.equal(r.history[2].values.fatMass,18);assert.equal(r.history[2].values.leanMass,72);
+ assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(B.bodyTrend([],{end:"2026-12-12",days:7}).history,[]);
+});
+test("body history handles full annual period and same-day paired composition",()=>{
+ const rows=Array.from({length:366},(_,i)=>({date:new Date(Date.UTC(2024,0,i+1)).toISOString().slice(0,10),values:{weight:80,fat:25}}));
+ const r=B.bodyTrend(rows,{end:"2024-12-31",days:366});
+ assert.equal(r.history.length,366);assert.equal(r.history[0].changes.fatMass.delta,0);
+ assert.equal(r.history.at(-1).changes.leanMass,null);
+});
