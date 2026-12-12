@@ -122,7 +122,7 @@
     html.style.setProperty("--keyboard-offset",m.inset+"px");
     html.dataset.shortViewport=String(m.compact);
     html.dataset.editing=String(m.editing);
-    if(!m.editing||!m.compact||!field.closest("#sheet[open]"))return;
+    if(!m.editing||!field.closest("#sheet[open]"))return;
     const sheet=document.getElementById("sheetbody");
     const rect=sheet.getBoundingClientRect();
     const header=sheet.querySelector(".sheethead");

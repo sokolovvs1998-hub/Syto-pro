@@ -60,15 +60,14 @@ function foodSearchResults(query, options = {}) {
 }
 
 // Both diary/meal planning and recipe composition use this shared regional path.
-async function regionalFoodResults(query, options = {}) {
-  const local = foodSearchResults(query, options);
+async function regionalFoodResults(query, options = {}, local = foodSearchResults(query, options)) {
   if (!globalThis.SytoRegional) return local;
   try {
     const {catalog, ...context} = foodSearchState();
     const regional = await SytoRegional.search(query, {...context, ...options});
     const ids = new Set(local.items.map(p => p.id));
     const extra = regional.items.filter(p => !ids.has(p.id) && !catalog.byId.has(p.id));
-    if (!extra.length) return {...local,regionalLimited:regional.truncated};
+    if (!extra.length) return regional.truncated ? {...local,regionalLimited:true} : local;
     // Reuse established ranking, unit/percentage rules and custom-food precedence.
     const candidates = Search.index([...local.items, ...extra], p => category23(p));
     return {...Search.searchDetailed(candidates, query, {...context, ...options}),regionalLimited:regional.truncated};
@@ -440,10 +439,11 @@ async function filterFood(q) {
   const container=$("#foodList"),generation=++foodSearchGeneration;
   if (!container) return;
   const options={category:foodCategory23,mode:foodMode,limit:40};
-  renderFoodSearch(q,foodSearchResults(q,options));
-  const result=await regionalFoodResults(q,options);
+  const local=foodSearchResults(q,options);
+  renderFoodSearch(q,local);
+  const result=await regionalFoodResults(q,options,local);
   if(generation!==foodSearchGeneration || container!==$("#foodList"))return;
-  renderFoodSearch(q,result);
+  if(result!==local)renderFoodSearch(q,result);
 }
 function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLimited}) {
   const modes={allfoodfilter:"all",favfilter:"fav",recentfilter:"recent",frequentfilter:"frequent"};
@@ -523,10 +523,11 @@ async function recipeSearch(q) {
   const root=$("#recipeResults"),generation=++recipeSearchGeneration;
   if(!root)return;
   const options={exclude:recipeId,limit:40};
-  renderRecipeSearch(q,foodSearchResults(q,options));
-  const result=await regionalFoodResults(q,options);
+  const local=foodSearchResults(q,options);
+  renderRecipeSearch(q,local);
+  const result=await regionalFoodResults(q,options,local);
   if(generation!==recipeSearchGeneration || root!==$("#recipeResults"))return;
-  renderRecipeSearch(q,result);
+  if(result!==local)renderRecipeSearch(q,result);
 }
 function renderRecipeSearch(q,result){
   const root=$("#recipeResults");
