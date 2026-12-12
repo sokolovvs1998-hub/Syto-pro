@@ -420,6 +420,10 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await setModules(["athlete"]);await nav("home");
    assert.equal(await p.locator(".family-module-nutrition").count(),0);assert.equal(await p.locator('#nav [data-page="food"]').count(),0);
    await nav("sport");await p.locator(".orbit-training-hero").waitFor();
+   await setModules(["kitchen"]);await nav("home");
+   assert.equal(await p.locator('#nav [data-page="progress"]').count(),0);
+   await nav("food");await p.locator("#food-recipes").waitFor({state:"visible"});
+   assert.equal(await p.locator("#food-journal").count(),0);
    await setModules(["nutrition","kitchen","athlete","recovery","body"]);await nav("home");await p.locator(".orbit-home").waitFor();
    assert.deepEqual(await state(),before);
  });

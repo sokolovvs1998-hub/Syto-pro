@@ -601,7 +601,7 @@ function render() {
     ["home", "Главная", "home"],
     ...(familyHasModule("nutrition")||familyHasModule("kitchen")?[["food",familyHasModule("nutrition")?"Питание":"Кухня","food"]]:[]),
     ...(familyHasModule("athlete")?[["sport","Спорт","sport"]]:[]),
-    ["progress", "Прогресс", "chart"],
+    ...(familyModulePageAllowed("progress")?[["progress","Прогресс","chart"]]:[]),
     ...(orbitEnabled()?[["settings","Профиль","gear"]]:[]),
   ];
   $("#nav").style.setProperty("--family-nav-count",String(nav.length));

@@ -18,7 +18,7 @@ function familyHasModule(id){return familyEnabledModules.includes(id);}
 function familyFullWorkspace(){return familyEnabledModules.length===familyModuleIds.length;}
 function familyModulePageAllowed(screen,enabled=familyEnabledModules){
  const has=k=>enabled.includes(k);
- return ["home","settings","progress"].includes(screen)||(screen==="food"&&(has("nutrition")||has("kitchen")))||(screen==="planner"&&has("kitchen"))||(screen==="sport"&&has("athlete"));
+ return ["home","settings"].includes(screen)||(screen==="progress"&&enabled.some(k=>k!=="kitchen"))||(screen==="food"&&(has("nutrition")||has("kitchen")))||(screen==="planner"&&has("kitchen"))||(screen==="sport"&&has("athlete"));
 }
 const familyModuleSections={
  "food-journal":"nutrition","food-nutrients":"nutrition","food-recipes":"kitchen",
@@ -60,8 +60,9 @@ function familyFilterWorkspace(){
   document.querySelectorAll('[data-signature-target="'+key+'"],[data-atelier-companion="'+key+'"]').forEach(el=>el.remove());
  }
  if(!familyHasModule("kitchen"))document.querySelectorAll('#main [data-action="open-planner"]').forEach(el=>el.remove());
+ if(!familyHasModule("athlete"))document.querySelectorAll('#main [data-action="schedule-training"]').forEach(el=>el.remove());
  if(!familyHasModule("nutrition")){
-   document.querySelectorAll('#main [data-action="addcustom"],#main [data-action="addfood"],#main [data-action="scan-direct"]').forEach(el=>el.remove());
+   document.querySelectorAll('#main [data-action="addcustom"],#main [data-action="addfood"],#main [data-action="scan-direct"],#main [data-action="plan-log"]').forEach(el=>el.remove());
    const draft=document.getElementById("foodDraftResume");if(draft&&loadScanDraft()?.mode!=="recipeForm")draft.remove();
  }
 }
