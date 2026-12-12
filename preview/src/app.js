@@ -293,11 +293,12 @@ async function start() {
   render();
   if(typeof atelierForegroundHealthSync==="function")atelierForegroundHealthSync();
 }
-async function replaceData(next, keepPrevious) {
+async function replaceData(next, keepPrevious, expectedRevision=revision) {
   if (!db || busy) return false;
+  if(expectedRevision!==revision){notify("Дневник изменился. Повторите действие.");return false;}
   busy = true;
   try {
-    const snapshot = await Store.put(db, revision, next, keepPrevious);
+    const snapshot = await Store.put(db, expectedRevision, next, keepPrevious);
     accept(snapshot);
     storageProblem = "";
     return true;
@@ -549,7 +550,7 @@ function settings() {
       )
       .join(
         "",
-      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><button class="btn plain full" data-action="undo-import">Отменить последнее восстановление</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
+      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><p class="muted">Снимок до последнего восстановления хранится отдельно. Его можно скачать без замены текущего дневника.</p><button class="btn secondary full" data-action="export-previous">Скачать предыдущий снимок</button><button class="btn plain full" data-action="undo-import">Восстановить предыдущий снимок</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
   );
 }
 function effectiveDate() {
@@ -808,13 +809,15 @@ function weightForm() {
 function downloadFile(contents, name) {
   return SytoPlatform.saveBackup(name, contents);
 }
-async function downloadBackup() {
+async function downloadBackup(previous=false) {
   try {
     const saved = await Store.read(db);
-    if (!saved || !valid(saved.data)) throw new Error("Invalid snapshot");
+    const data=previous?saved?.previous:saved?.data;
+    if(!data&&previous){notify("Предыдущая копия отсутствует.");return;}
+    if (!data || !valid(data)) throw new Error("Invalid snapshot");
     await downloadFile(
-      await Store.encode(saved.data),
-      `syto-backup-${today()}.json`,
+      await Store.encode(data),
+      `syto-backup-${previous?"previous-":""}${today()}.json`,
     );
   } catch {
     notify("Не удалось подготовить копию дневника.");
@@ -1089,14 +1092,16 @@ document.addEventListener("submit", async (e) => {
       break;
   }
 });
+let backupImportGeneration=0;
 $("#importFile").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
-  const startingRevision=revision;
+  const startingRevision=revision,generation=++backupImportGeneration;
   try {
     if (file.size > 100_000_000) throw new Error("File too large");
     const next = await Store.decode(await file.text(), valid, migrate);
+    if(generation!==backupImportGeneration)return;
     if(startingRevision!==revision||busy){
       notify("Дневник изменился во время чтения файла. Выберите копию повторно.");
       return;
@@ -1105,13 +1110,13 @@ $("#importFile").addEventListener("change", async (event) => {
       confirm(
         "Заменить дневник данными из файла?\n\nТекущий дневник: "+signatureBackupText(S)+"\nКопия: "+signatureBackupText(next)+"\n\nПредыдущую версию можно восстановить в настройках. Проверьте незавершённые черновики отдельно.",
       ) &&
-      (await replaceData(next, true))
+      (await replaceData(next, true, startingRevision))
     ) {
       render();
       notify("Копия восстановлена");
     }
   } catch {
-    notify("Файл повреждён или несовместим с дневником.");
+    if(generation===backupImportGeneration)notify("Файл повреждён или несовместим с дневником.");
   }
 });
 document.addEventListener("click", async (event) => {
@@ -1129,16 +1134,22 @@ document.addEventListener("click", async (event) => {
       notify("Браузер не открыл данные предыдущей версии.");
     }
   }
+  if(action==="export-previous"){await downloadBackup(true);return;}
   if (action === "undo-import") {
+    const startingRevision=revision;
     try {
-      const previous = await Store.read(db, "previous");
-      if (!valid(previous)) {
-        notify("Предыдущая копия отсутствует.");
+      const snapshot = await Store.read(db);
+      if(!snapshot||snapshot.revision!==startingRevision||revision!==startingRevision||busy){
+        notify("Дневник изменился. Повторите действие.");return;
+      }
+      const previous=snapshot.previous;
+      if (!previous||!valid(previous)) {
+        notify("Предыдущая копия отсутствует или повреждена.");
         return;
       }
       if (
-        confirm("Вернуть предыдущую копию дневника?") &&
-        (await replaceData(previous, true))
+        confirm("Заменить текущий дневник предыдущим снимком?\n\nТекущий: "+signatureBackupText(snapshot.data)+"\nПредыдущий: "+signatureBackupText(previous)+"\n\nТекущий дневник станет предыдущим снимком.") &&
+        (await replaceData(previous, true, startingRevision))
       ) {
         render();
         notify("Предыдущая копия восстановлена");

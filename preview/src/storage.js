@@ -115,14 +115,18 @@
 
   async function decode(text, valid, migrate) {
     let candidate = JSON.parse(text);
-    if (candidate?.format === format) {
+    if (candidate && typeof candidate==="object" && Object.hasOwn(candidate,"format")) {
+      if(candidate.format!==format)throw new Error("Unsupported backup format");
       if (
         typeof candidate.payload !== "string" ||
+        typeof candidate.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(candidate.sha256) ||
         (await checksum(candidate.payload)) !== candidate.sha256
       ) {
         throw new Error("Invalid checksum");
       }
       candidate = JSON.parse(candidate.payload);
+      if(!valid(candidate))throw new Error("Invalid version 3 backup");
+      return candidate;
     }
     if (valid(candidate)) return candidate;
     const extensions = [

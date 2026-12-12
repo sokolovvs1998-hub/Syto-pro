@@ -40,3 +40,16 @@ test("eight concurrent writers: single winner per revision, no silent overwrites
    assert.deepEqual(await Store.read(dbs[1],"previous"),snapshot.data);
  }finally{dbs.forEach(db=>db.close());}
 });
+
+test("versioned backup rejects a bad schema or unknown format instead of silently migrating",async()=>{
+ const valid=x=>Array.isArray(x?.food)&&x.version===3;
+ let migrations=0;const migrate=x=>{migrations++;return {...x,version:3};};
+ const good={version:3,food:[{id:"a"}]};
+ assert.deepEqual(await Store.decode(await Store.encode(good),valid,migrate),good);
+ await assert.rejects(Store.decode(await Store.encode({food:[]}),valid,migrate),/Invalid version 3 backup/);
+ const wrong=JSON.parse(await Store.encode(good));wrong.format="syto-pro-backup-v99";
+ await assert.rejects(Store.decode(JSON.stringify(wrong),valid,migrate),/Unsupported backup format/);
+ assert.equal(migrations,0);
+ assert.deepEqual(await Store.decode(JSON.stringify({food:[]}),valid,migrate),{food:[],version:3});
+ assert.equal(migrations,1);
+});

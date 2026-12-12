@@ -346,6 +346,22 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#importFile").setInputFiles({name:"orbit-backup.json",mimeType:"application/json",buffer:file});
    await p.getByText("Копия восстановлена",{exact:true}).waitFor();
    const restored=await state();assert.deepEqual(restored.food,data.food);assert.deepEqual(restored.foodPhotos,data.foodPhotos);assert.deepEqual(restored.water,data.water);
+   const broken={...envelope,sha256:"0".repeat(64)};
+   const revBefore=await p.evaluate(()=>revision);
+   await p.locator("#importFile").setInputFiles({name:"corrupt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(broken))});
+   await p.getByText("Файл повреждён или несовместим с дневником.",{exact:true}).waitFor();
+   assert.deepEqual(await state(),restored);assert.equal(await p.evaluate(()=>revision),revBefore);
+   assert.equal(await p.evaluate(d=>change(s=>{s.water[d]=(s.water[d]||0)+250;}),yesterday),true);
+   const modified=await state();
+   await p.evaluate(()=>render());
+   const legacy=p.locator("#settings-backup details").filter({hasText:"Предыдущие версии"});await legacy.locator("summary").click();
+   const previousDownload=p.waitForEvent("download");await action("export-previous");
+   const previousFile=JSON.parse(await fs.readFile(await (await previousDownload).path(),"utf8"));
+   assert.deepEqual(JSON.parse(previousFile.payload),restored);assert.deepEqual(await state(),modified);
+   await action("undo-import");await p.getByText("Предыдущая копия восстановлена",{exact:true}).waitFor();
+   assert.deepEqual(await state(),restored);
+   const prior=await p.evaluate(async()=>{const db=await SytoStorage.open(indexedDB);try{return await SytoStorage.read(db,"previous");}finally{db.close();}});
+   assert.deepEqual(prior,modified);
  });
  await scenario("recipe: live nutrition preview, portion logging and immutable historical nutrition",async()=>{
    await nav("food");await p.locator('[data-signature-target="food-recipes"]').click();await action("recipe-new");
