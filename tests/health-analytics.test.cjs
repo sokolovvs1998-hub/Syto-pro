@@ -33,3 +33,28 @@ test("annual grouping preserves end and partial buckets; 50,000 food entries are
  assert.equal(A.summarize(r,"k").value*366,5000000);
  assert.equal(A.buckets(r,30).at(-1).days,6);
 });
+
+test("paired observations require both valid values on the same date and preserve true zero",()=>{
+ const rows=[
+  {date:"2026-12-01",values:{sleep:0,p:100},partial:{}},
+  {date:"2026-12-02",values:{sleep:8,p:null},partial:{}},
+  {date:"2026-12-03",values:{sleep:7,p:80},partial:{p:true}},
+  {date:"2026-12-04",values:{sleep:6,p:120},partial:{}}
+ ];
+ const before=JSON.stringify(rows),x=A.pairedObservations(rows,"sleep","p");
+ assert.equal(x.count,2);assert.equal(x.aCount,4);assert.equal(x.bCount,2);assert.equal(x.meanA,3);assert.equal(x.meanB,110);
+ assert.deepEqual(x.pairs.map(p=>p.date),["2026-12-01","2026-12-04"]);
+ assert.equal(A.pairedObservations(rows,"sleep","sleep"),null);
+ assert.equal(A.pairedObservations(rows,"unknown","p"),null);
+ assert.equal(JSON.stringify(rows),before);
+});
+test("training context compares recorded workout dates against dates without recorded sessions",()=>{
+ const rows=Array.from({length:8},(_,i)=>({date:"2026-12-0"+(i+1),values:{sessions:i<4?1:null,sleep:[6,7,8,24,8,9,10,null][i]},partial:i===3?{sleep:true}:{}}));
+ const x=A.trainingContext(rows,"sleep");
+ assert.deepEqual(x.training,{days:4,count:3,mean:7});
+ assert.deepEqual(x.other,{days:4,count:3,mean:9});
+ assert.equal(x.difference,-2);
+ assert.equal(A.trainingContext(rows.slice(0,6),"sleep").difference,null);
+ assert.equal(A.trainingContext(rows,"sessions"),null);
+ assert.equal(A.trainingContext([],"sleep").difference,null);
+});
