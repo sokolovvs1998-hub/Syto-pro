@@ -30,3 +30,11 @@ test("secondary capture is collapsed by default and all previous entry methods a
  assert.ok(form.indexOf('id="everydayRepeat"')<form.indexOf('id="foodList"'));
  assert.ok(form.includes('id="cartAmountOverview"'));
 });
+
+test("meal picker uses a single native confirmation with portion preview at the end",()=>{
+ const form=src.slice(src.indexOf("function foodPicker("),src.indexOf("let foodMode",src.indexOf("function foodPicker(")));
+ assert.equal((form.match(/type="submit"/g)||[]).length,1);
+ assert.match(form,/type="submit" class="btn family-cart-save" id="cartQuickSave" disabled/);
+ assert.ok(form.indexOf('id="cartAmountOverview"')>form.indexOf('id="cartRows"'));
+ assert.ok(form.includes('class="meal-save signature-cart-overview atelier-cart-overview" data-empty="true"'));
+});
