@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 require("../preview/src/food-detail.js");
 const source=fs.readFileSync(path.join(__dirname,"../preview/src/food-ui.js"),"utf8");
-const a=source.indexOf("let portionHistorySnapshot"),b=source.indexOf("function portionSuggestionButtons",a);
+const a=source.indexOf("let portionHistorySnapshot"),b=source.indexOf("// Rank only actually recorded foods",a);
 assert.ok(a>=0&&b>a);
 const portions=new Function("Food",source.slice(a,b)+";return historicalPortions;")(SytoFoodDetail);
 const product={id:"milk",unit:"ml",name:"Молоко 2,5%"};
