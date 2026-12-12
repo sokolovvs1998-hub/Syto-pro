@@ -576,3 +576,9 @@
 #athlete-rows .family-completed-set{margin:0;min-width:0}
 #athlete-rows .family-completed-set>summary{min-height:44px;display:flex;align-items:center;overflow-wrap:anywhere;font-size:.9rem;color:var(--ink);cursor:pointer}
 #athlete-rows .family-completed-set[open]>summary{margin-bottom:8px}
+
+/* A single section picker replaces the horizontally scrolling analytics tabs. */
+.family-progress-index{padding:10px 12px}
+.family-progress-index nav{display:grid;gap:5px}
+.family-progress-index label{font-size:.8rem;color:var(--muted);margin:0}
+.family-progress-index select{width:100%;min-width:0;min-height:44px;margin:0;font-weight:650}
