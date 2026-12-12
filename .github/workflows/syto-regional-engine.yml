@@ -1,7 +1,7 @@
 name: Regional Nutrition Engine 2.0
 on:
   push:
-    branches: [develop/regional-nutrition-engine-v2, develop/family-beta-integrated]
+    branches: [develop/regional-nutrition-engine-v2, develop/family-beta-integrated, develop/mobile-performance]
   pull_request:
     paths: ['syto_catalog/**', 'preview/src/regional-catalog.js', 'tests/regional*', 'scripts/build-regional.py']
   workflow_dispatch:
