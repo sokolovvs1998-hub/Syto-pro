@@ -130,6 +130,7 @@ function refreshLiveClock() {
   const e=p.next?liveWorkout.exercises[p.next.i]:null;
   const s=e?e.sets[p.next.j]:null;
   const target=s&&s.reps!=null&&(e.mode==="body"||s.load!=null)? " · "+num(s.reps,1)+(e.unit==="seconds"?" с":" повт.")+(e.mode==="body"?" · вес тела":" · "+num(s.load,1)+" кг"):"";
+  for(const b of document.querySelectorAll("#athlete-rows .family-set-repeat"))b.disabled=liveWorkout.paused!==null;
   const caption = p.next ? "Подход " + (p.next.j + 1) + " · " + e.name+target
     : p.total ? "Все подходы отмечены" : "Добавьте упражнение";
   if (label.textContent !== caption) label.textContent = caption;
@@ -166,6 +167,22 @@ document.addEventListener("click",e=>{
   if(next===null)return;
   input.value=String(next);input.dispatchEvent(new Event("input",{bubbles:true}));
 });
+// Only use a completed set of the same exercise, load mode, unit and set kind.
+function athleteRepeatValues(row,index,history){
+  const target=row?.sets[index];
+  if(!target||target.done)return null;
+  const usable=s=>s?.done===true&&s.kind===target.kind&&Athlete.validSet(s);
+  const current=row.sets.slice(0,index).reverse().find(usable);
+  const prior=current?null:(history?.sets||[]).slice().reverse().find(usable);
+  const source=current||prior;
+  return source?{reps:source.reps,load:row.mode==="body"?0:source.load,origin:current?"current":"history",date:current?null:history.date}:null;
+}
+function athleteRepeatButton(row,index,history){
+  const v=athleteRepeatValues(row,index,history);
+  if(!v)return "";
+  const label=num(v.reps)+(row.unit==="seconds"?" с":" повт.")+(row.mode==="body"?"":" · "+num(v.load,1)+" кг");
+  return '<button type="button" class="btn secondary family-set-repeat" data-action="athlete-repeat-values"><span>Как '+(v.origin==="current"?"предыдущий подход":"в прошлый раз")+'</span><b>'+esc(label)+'</b></button>';
+}
 function drawLive() {
   const root = $("#athlete-rows");
   if (!root || !liveWorkout) return;
@@ -208,7 +225,7 @@ function drawLive() {
         ${liveNumber("reps", e.unit === "seconds" ? "Секунды" : "Повторы", s.reps, 1, 1000)}
         ${e.mode !== "body" ? liveNumber("load", "Кг", s.load, 0, 1000, 0.1) : '<span class="muted">Вес тела</span>'}
         <button class="iconbtn" data-action="athlete-check" aria-pressed="${s.done}" aria-label="Отметить подход ${j + 1}">✓</button>
-      </div>${s.done?"":atelierWorkoutStepper(e,s)}<details data-detail="${i}-${j}" ${openSets.has(i + "-" + j) ? "open" : ""}><summary>${Athlete.setKinds[s.kind]} подход · параметры</summary>
+      </div>${s.done?"":atelierWorkoutStepper(e,s)+athleteRepeatButton(e,j,prior)}<details data-detail="${i}-${j}" ${openSets.has(i + "-" + j) ? "open" : ""}><summary>${Athlete.setKinds[s.kind]} подход · параметры</summary>
       <label>Тип подхода<select data-athlete-value="kind">${athleteOptions(Athlete.setKinds, s.kind)}</select></label>
       <div class="grid">${liveNumber("rest", "Отдых, с", s.rest, 0, 3600)}${liveNumber("rpe", "Усилие, RPE", s.rpe, 1, 10, 0.5)}${liveNumber("rir", "Повторы в запасе", s.rir, 0, 10)}</div>
       <button class="btn plain" data-action="athlete-set-remove" ${e.sets.length === 1 ? "disabled" : ""}>Удалить подход</button></details></div>`,
@@ -457,6 +474,21 @@ document.addEventListener("click", async (ev) => {
         d.exercises[i],
       ];
     });
+  else if (action === "athlete-repeat-values") {
+    if(!liveWorkout||liveWorkout.paused!==null)return;
+    const row=liveWorkout.exercises[i],target=row?.sets[j];
+    if(!target||target.done)return;
+    let prior=null;
+    for(const w of S.sport){
+      if(w.date>liveWorkout.date)continue;
+      for(const e of w.exercises||[]){
+        if((e.exerciseId||"legacy:"+e.name)!==row.exerciseId||(e.mode||"implement")!==row.mode||(e.unit||"reps")!==row.unit)continue;
+        if(!prior||prior.date<=w.date)prior={date:w.date,sets:e.sets};
+      }
+    }
+    const v=athleteRepeatValues(row,j,prior);if(!v)return;
+    patchLive(d=>{const s=d.exercises[i].sets[j];s.reps=v.reps;s.load=v.load;s.rpe=null;s.rir=null;});
+  }
   else if (action === "athlete-set-add")
     patchLive((d) => {
       const sets = d.exercises[i].sets;

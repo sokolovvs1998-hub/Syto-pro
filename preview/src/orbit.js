@@ -168,10 +168,10 @@ function orbitAnatomyArt(){
 function orbitTrainingHero(){
  const a=Athlete.state(S),draft=readLive(),finished=new Set(S.sport.map(w=>w.athlete?.slot).filter(Boolean));
  const pending=scheduledTraining(day).find(s=>!finished.has(s.id)&&a.templates.some(t=>t.id===s.template)),template=a.templates.find(t=>t.id===pending?.template);
- const name=draft?.name||template?.name||"Твоя тренировка",progress=draft?Athlete.progress(draft):null;
+ const name=draft?.name||template?.name||"Ваша тренировка",progress=draft?Athlete.progress(draft):null;
  const action=draft||!pending?"athlete-start":"athlete-slot-start",future=!draft&&day>today();
- const exerciseCount=draft?.exercises?.length??template?.rows?.length??null;
- return `<section class="orbit-training-hero"><img class="orbit-training-cover" src="assets/orbit/training-cover.svg" alt="" aria-hidden="true"><div class="orbit-training-copy"><small class="orbit-training-tag">${draft?"В процессе":template?"По плану":"Свободная тренировка"}</small><h2>${esc(name)}</h2><p>${progress?progress.done+" из "+progress.total+" подходов":template?esc(pending.time||"Запланированное занятие"):"Выберите упражнения и нагрузку"}${Number.isInteger(exerciseCount)?" · "+exerciseCount+" упр.":""}</p></div><button class="btn full" data-action="${action}" ${action==="athlete-slot-start"?'data-id="'+esc(pending.id)+'"':""} ${future?"disabled":""}>${draft?"Продолжить":"▶ Начать"}</button></section>`;
+ const exerciseCount=draft?.exercises?.length??template?.exercises?.length??null;
+ return `<section class="orbit-training-hero"><img class="orbit-training-cover" src="assets/orbit/training-cover.svg" alt="" aria-hidden="true"><div class="orbit-training-copy"><small class="orbit-training-tag">${draft?(draft.paused===null?"В процессе":"На паузе"):template?"По плану":"Свободная тренировка"}</small><h2>${esc(name)}</h2><p>${progress?progress.done+" из "+progress.total+" подходов":template?esc(pending.time||"Запланированное занятие"):"Выберите упражнения и нагрузку"}${Number.isInteger(exerciseCount)?" · "+exerciseCount+" упр.":""}</p></div><button class="btn full" data-action="${action}" ${action==="athlete-slot-start"?'data-id="'+esc(pending.id)+'"':""} ${future?"disabled":""}>${draft?"Продолжить":"▶ Начать"}</button></section>`;
 }
 function orbitAnalyticsOverview(p){
  const sleeps=p.ds.map(d=>orbitReading(d).sleep),known=sleeps.filter(Number.isFinite),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:null;

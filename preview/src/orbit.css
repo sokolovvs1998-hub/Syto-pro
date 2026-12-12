@@ -443,3 +443,10 @@
 .family-meal-actions{display:flex;justify-content:flex-end;min-width:0;border-top:1px solid var(--line);padding:0 7px}
 .family-meal-actions .btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;font-size:12px;margin:0;color:var(--accent);white-space:normal;text-align:center}
 .family-meal-actions .ico{width:15px;height:15px;flex:none}
+
+/* Family Beta: repeat actual set values, never mark a set complete implicitly. */
+#athlete-rows .family-set-repeat{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;min-height:44px;margin:6px 0;padding:8px 10px;font-size:12px;text-align:left;white-space:normal}
+#athlete-rows .family-set-repeat span{min-width:0;overflow-wrap:anywhere}
+#athlete-rows .family-set-repeat b{flex:none;font-variant-numeric:tabular-nums}
+#athlete-rows .family-set-repeat:disabled{opacity:.5}
+@media(max-width:355px){#athlete-rows .family-set-repeat{flex-wrap:wrap}}
