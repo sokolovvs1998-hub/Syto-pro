@@ -1,0 +1,51 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+require("../preview/src/catalog-data.js");
+require("../preview/src/catalog.js");
+require("../preview/src/catalog-search.js");
+const Search=globalThis.SytoSearch;
+const product=(id,name="Молоко "+id)=>({id,name,category23:"dairy"});
+test("incremental immutable packs are indexed only once, preserving first-source priority",()=>{
+ let indexed=0;
+ const cache=Search.catalogCache(p=>{indexed++;return p.category23;});
+ const first=Array.from({length:50000},(_,i)=>product("p"+i));
+ const second=Array.from({length:20000},(_,i)=>product("p"+(45000+i)));
+ const extra=Array.from({length:1000},(_,i)=>product("p"+(64000+i)));
+ const custom=[product("p3","Мой рис")],empty=[];
+ const initial=cache(custom,first,empty,empty);
+ assert.equal(indexed,50001);
+ const expanded=cache(custom,first,second,empty);
+ assert.equal(indexed,70001);
+ const complete=cache(custom,first,second,extra);
+ assert.equal(indexed,71001);
+ assert.equal(complete.byId.get("p3").name,"Мой рис");
+ assert.equal(complete.byId.get("p45000"),first[45000]);
+ assert.equal([...complete.rows].length,65000);
+ assert.equal([...initial.rows].length,50000);
+ assert.equal([...expanded.rows].length,65000);
+ assert.equal(cache(structuredClone(custom),first,second,extra),complete);
+ assert.equal(indexed,71001);
+ const reference=Search.index([...custom,...first,...second,...extra],p=>p.category23);
+ for(const q of ["","рис","молоко","молко","мой рис","молоко 123"]){
+  assert.deepEqual(Search.searchDetailed(complete,q),Search.searchDetailed(reference,q),q);
+ }
+});
+test("reordering, replacement, custom edits and removing packs do not expose stale products",()=>{
+ let indexed=0;
+ const cache=Search.catalogCache(p=>{indexed++;return p.category23;});
+ const a=[product("same","Молоко А"),product("a")],b=[product("same","Молоко Б"),product("b")];
+ const custom=[product("same","Свой продукт")];
+ assert.equal(cache(custom,a,b).byId.get("same").name,"Свой продукт");
+ assert.equal(indexed,5);
+ const reordered=cache([],b,a);
+ assert.equal(reordered.byId.get("same").name,"Молоко Б");
+ assert.deepEqual([...reordered.rows].map(x=>x.product.id),["same","b","a"]);
+ assert.equal(indexed,5);
+ const removed=cache([],a);
+ assert.equal(removed.byId.has("b"),false);
+ const replacement=[product("same","Молоко В")];
+ assert.equal(cache([],replacement).byId.get("same").name,"Молоко В");
+ assert.equal(indexed,6);
+ const repeated=cache([],a,a);
+ assert.deepEqual([...repeated.rows].map(x=>x.product.id),["same","a"]);
+ assert.equal(indexed,6);
+});
