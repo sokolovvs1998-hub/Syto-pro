@@ -956,23 +956,23 @@ const recipeStarters=[
   {"name":"Кефир с грушей","group":"Напитки","items":[["01289",250],["09252",120]]},
   {"name":"Печёная груша с творогом","group":"Десерты","items":[["09252",180],["01015",100],["19296",5]]},
 ];
-function recipeStarterGroups(query="") {
+function recipeStarterGroups(query="",category="",guidedOnly=false) {
   const words=C.normalize(query).split(/\s+/).filter(Boolean);
   const groups=new Map();
   recipeStarters.forEach((starter,index)=>{
     const name=C.normalize(starter.name);
-    if(!words.every(word=>name.includes(word)))return;
+    if(!words.every(word=>name.includes(word))||(category&&starter.group!==category)||(guidedOnly&&!Plan.kitchenGuide(starter.name)))return;
     if(!groups.has(starter.group))groups.set(starter.group,[]);
     groups.get(starter.group).push({starter,index});
   });
   if(!groups.size)return '<p class="notice">Подходящих заготовок нет.</p>';
-  return [...groups].map(([group,entries])=>`<details ${words.length?"open":""}><summary>${esc(group)} · ${entries.length}</summary>${entries.map(({starter,index})=>`<button class="btn secondary full" data-action="recipe-starter" data-index="${index}">${esc(starter.name)}${Plan.kitchenGuide(starter.name)?" · около "+num(Plan.kitchenGuide(starter.name).minutes)+" мин":""}</button>`).join("")}</details>`).join("");
+  return [...groups].map(([group,entries])=>`<details ${words.length||category||guidedOnly?"open":""}><summary>${esc(group)} · ${entries.length}</summary>${entries.map(({starter,index})=>`<button class="btn secondary full" data-action="recipe-starter" data-index="${index}">${esc(starter.name)}${Plan.kitchenGuide(starter.name)?" · около "+num(Plan.kitchenGuide(starter.name).minutes)+" мин":""}</button>`).join("")}</details>`).join("");
 }
 function recipeStarterCards() {
   return `<details class="food-details"><summary>Заготовки рецептов · ${recipeStarters.length}</summary>
     <p class="muted">Редактируемые идеи, не эталонные рецептуры. Проверьте состояние ингредиентов (сырые или готовые), добавьте недостающие продукты, воду и соль по своему рецепту. Укажите фактический готовый вес.</p>
     <label>Найти заготовку<input type="search" id="recipeStarterSearch" placeholder="Например, борщ или драники"></label>
-    <div id="recipeStarterGroups">${recipeStarterGroups()}</div></details>`;
+    <div class="grid"><label>Категория<select id="recipeStarterCategory"><option value="">Все категории</option>${[...new Set(recipeStarters.map(r=>r.group))].map(group=>`<option value="${esc(group)}">${esc(group)}</option>`).join("")}</select></label><label class="row wrap"><input type="checkbox" id="recipeStarterGuided"> Только с инструкциями</label></div><div id="recipeStarterGroups">${recipeStarterGroups()}</div></details>`;
 }
 let recipesFilter={query:"",favorites:false};
 let recipePlanId=null;
@@ -1134,9 +1134,14 @@ function scaleRecipeDraft(form) {
   form.elements.batchServings.value="";
   drawRecipe();
 }
+function refreshRecipeStarterGroups(){
+  const host=$("#recipeStarterGroups");if(!host)return;
+  host.innerHTML=recipeStarterGroups($("#recipeStarterSearch")?.value||"",$("#recipeStarterCategory")?.value||"",!!$("#recipeStarterGuided")?.checked);
+}
+document.addEventListener("change",event=>{if(["recipeStarterCategory","recipeStarterGuided"].includes(event.target.id))refreshRecipeStarterGroups();});
 document.addEventListener("input",event=>{
   if(event.target.id==="recipeStarterSearch"){
-    $("#recipeStarterGroups").innerHTML=recipeStarterGroups(event.target.value);
+    refreshRecipeStarterGroups();
     return;
   }
   if(event.target.id!=="recipeLibrarySearch")return;
