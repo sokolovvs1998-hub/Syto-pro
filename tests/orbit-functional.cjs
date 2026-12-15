@@ -136,10 +136,12 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>change(s=>{s.food=s.food.filter(x=>!x.id.startsWith("habit-fixture-"));})),true);
    await p.evaluate(()=>{clearScanDraft();render();});
  });
- await scenario("daily meal shortcuts: preview, additive entry and repeat without silent writes",async()=>{
-   const preview=p.locator('.orbit-meal[data-meal="Завтрак"] .family-meal-preview');
-   await preview.waitFor({state:"visible"});
-   assert.match(await preview.innerText(),/рис/i);
+ await scenario("daily meal shortcuts: editable food row, additive entry and repeat without silent writes",async()=>{
+   const row=p.locator('.family-meal-card:has(.orbit-meal[data-meal="Завтрак"]) .orbit-meal-entries .atelier-food-face');
+   await row.waitFor({state:"visible"});
+   assert.match(await row.innerText(),/рис/i);
+   await row.click();await p.locator('#portionForm').waitFor({state:"visible"});
+   await action("close");await stable();
    await p.locator('[data-action="orbit-meal-add"][data-meal="Завтрак"]').click();
    assert.equal(await p.locator("#cartRows input[type=number]").count(),0);
    assert.equal((await state()).food.length,1);
