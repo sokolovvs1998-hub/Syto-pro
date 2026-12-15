@@ -60,8 +60,8 @@ test("reference guides are specific, copied, and absent for unknown recipes",()=
  const source=fs.readFileSync(path.join(__dirname,"../preview/src/food-ui.js"),"utf8");
  const starters=source.slice(source.indexOf("const recipeStarters="),source.indexOf("function recipeStarterGroups"));
  const catalog=vm.runInNewContext(starters+";recipeStarters");
- assert.equal(catalog.filter(r=>P.kitchenGuide(r.name)).length,78);
- assert.equal(catalog.length,215);
+ assert.equal(catalog.filter(r=>P.kitchenGuide(r.name)).length,118);
+ assert.equal(catalog.length,255);
  assert.equal(new Set(catalog.map(r=>r.name)).size,catalog.length);
  for(const r of catalog){const guide=P.kitchenGuide(r.name);if(guide){assert.ok(Number.isInteger(guide.minutes)&&guide.minutes>0);assert.ok(guide.steps.length>=3&&guide.steps.every(step=>typeof step==='string'&&step.length>10));}}
 });
@@ -70,4 +70,19 @@ test("time filter excludes unknown durations and combines with nutrition and ing
  assert.deepEqual(names(P.kitchenMatches(guided,"",{maxMinutes:10})),["Омлет","Рис с овощами"]);
  assert.deepEqual(names(P.kitchenMatches(guided,"рис",{maxMinutes:15,maxEnergy:300})),["Рис с овощами"]);
  assert.deepEqual(names(P.kitchenMatches(guided,"рис",{maxMinutes:5})),[]);
+});
+
+test("starter browser combines category, name, and preparation-guide filters",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"../preview/src/food-ui.js"),"utf8");
+ const begin=source.indexOf("const recipeStarters="),end=source.indexOf("function recipeStarterCards(",begin);
+ const isolated=vm.createContext({C:{normalize:v=>String(v).toLowerCase().replace(/ё/g,"е")},Plan:P,esc:v=>String(v),num:String});
+ const api=vm.runInContext(source.slice(begin,end)+";({catalog:recipeStarters,groups:recipeStarterGroups})",isolated);
+ const results=(query,category,guided)=>Array.from(api.groups(query,category,guided).matchAll(/data-index="(\d+)"/g),m=>api.catalog[Number(m[1])]);
+ const soups=results("","Супы",true);
+ assert.ok(soups.length>=8);
+ assert.ok(soups.every(r=>r.group==="Супы"&&P.kitchenGuide(r.name)));
+ const filtered=results("треск","Супы",true);
+ assert.ok(filtered.length>0&&filtered.every(r=>r.name.toLowerCase().includes("треск")));
+ assert.equal(results("несуществующее блюдо","",false).length,0);
+ assert.equal(results("","",false).length,api.catalog.length);
 });
