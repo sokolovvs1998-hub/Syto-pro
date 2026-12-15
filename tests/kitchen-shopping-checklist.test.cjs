@@ -23,3 +23,34 @@ test("export contains only supplied entries and normalizes line breaks in names"
  assert.equal(P.shoppingText([],String),"");
  assert.equal(P.shoppingText([{name:"  Хлеб\n белый ",amount:200,unit:"g"}],(n,u)=>n+" "+u),"Хлеб белый — 200 g");
 });
+
+test("department sorting preserves quantities, identities and purchase marks",()=>{
+ const product=(id,name,category23,unit="g")=>({id,name,category23,unit});
+ const rows=[{items:[
+   {product:product("apple","Яблоко","fruit"),grams:200},
+   {product:product("carrot","Морковь","veg"),grams:100},
+   {product:product("milk","Молоко","dairy","ml"),grams:500},
+   {product:product("rice","Рис","groats"),grams:150},
+   {product:product("beans","Фасоль","beans"),grams:90},
+   {product:product("unknown","Свой продукт","missing"),grams:10}
+ ]}];
+ const before=JSON.stringify(rows),list=P.shoppingChecklist(rows,period,[period+"|milk|ml|500.000"]);
+ assert.equal(list.done,1);
+ const groups=P.shoppingDepartments(list.pending);
+ assert.deepEqual(groups.map(x=>x.id),["produce","groats","other"]);
+ assert.equal(groups[0].entries.length,2);
+ assert.equal(groups[1].entries.length,2);
+ assert.equal(groups[2].entries[0].name,"Свой продукт");
+ assert.equal(P.shoppingDepartments(list.purchased)[0].id,"dairy");
+ assert.equal(P.shoppingDepartmentText(list.pending,(n,u)=>n+" "+u),"Овощи и фрукты\nМорковь — 100 g\nЯблоко — 200 g\n\nКрупы, макароны и бобовые\nРис — 150 g\nФасоль — 90 g\n\nПрочее\nСвой продукт — 10 g");
+ assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(P.shoppingDepartments([]),[]);
+});
+test("conflicting categories fall back without splitting product identity",()=>{
+ const a={...item("same","Продукт",100),product:{id:"same",name:"Продукт",unit:"g",category23:"dairy"}};
+ const b={...a,grams:50,product:{...a.product,category23:"meat"}};
+ const list=P.shoppingList([{items:[a,b,a]}]);
+ assert.equal(list.length,1);
+ assert.equal(list[0].amount,250);
+ assert.equal(P.shoppingDepartments(list)[0].id,"other");
+});
