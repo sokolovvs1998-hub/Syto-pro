@@ -28,6 +28,8 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator(".organic-energy-open").click();
    await page.locator(".family-food-summary").waitFor();
    await check("organic-food");
+   assert.equal(await page.locator('.atelier-section-tabs button[aria-pressed="true"]:visible').first().evaluate(el=>getComputedStyle(el).color),"rgb(255, 255, 255)");
+   assert.equal(await page.locator('button.btn[data-action="addfood"]:visible').first().evaluate(el=>getComputedStyle(el).color),"rgb(255, 255, 255)");
    await page.locator('#nav [data-page="home"]').click();
    await page.locator('.orbit-home [data-home-style]').click();
    await page.locator('#homeStylePreview .organic-energy').waitFor();

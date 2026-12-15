@@ -10,14 +10,14 @@
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .brand-edition::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#a57c50;margin-right:8px;vertical-align:middle}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) main h1{font-size:30px;font-weight:720;letter-spacing:-.045em}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-day-heading h1::after{content:".";color:#a57c50}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .btn{background:var(--primary);color:var(--on-primary);min-height:48px;border-radius:13px;box-shadow:none}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .btn.secondary,:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .btn.plain{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .btn{background:var(--primary);color:var(--on-primary);min-height:48px;border-radius:13px;box-shadow:none}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .btn.secondary,:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .btn.plain{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) #nav button.on{color:var(--ink);background:var(--soft)}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) #nav button{min-height:48px;font-size:11px}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .adaptive-week-days button[aria-pressed="true"]{color:#fff;background:#344b38;border-color:#344b38}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .adaptive-week-days button[aria-pressed="true"] :is(b,small){color:#fff}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .adaptive-week-days button[aria-pressed="true"] i{background:#dce4bd}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) :is(.atelier-section-tabs,.atelier-period-tabs,.orbit-segments) button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) :is(.atelier-section-tabs,.atelier-period-tabs,.orbit-segments) button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .organic-energy{--ink:#f8f7eb;--muted:#e1e9da;--line:#ffffff31;--accent:#dce4bd;--orbit-border:#dce4bd44;color:var(--ink);background:linear-gradient(125deg,#23382b,#435941 70%,#5b6a4d);border-radius:23px;padding:15px 16px 17px;gap:11px;box-shadow:0 8px 20px #263d281c}
 .organic-energy .family-energy-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .organic-energy .family-energy-heading h2{color:#e1e9da;font-size:13px;font-weight:550;margin:0}
