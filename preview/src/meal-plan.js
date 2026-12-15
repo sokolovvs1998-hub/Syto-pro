@@ -148,6 +148,39 @@
       return [{...recipe,found,missing:names.filter(name=>!found.includes(name))}];
     }).sort((a,b)=>a.missing.length-b.missing.length||b.found.length-a.found.length||a.name.localeCompare(b.name,"ru"));
   }
+  // Nutrition constraints are opt-in; missing measurements never pass an active constraint.
+  function kitchenNutrition(items,servings=1){
+    const keys=["k","p","f","c"];
+    if(!Array.isArray(items)||!items.length||!Number.isInteger(servings)||servings<1)return Object.fromEntries(keys.map(k=>[k,null]));
+    return Object.fromEntries(keys.map(k=>{
+      let total=0;
+      for(const item of items){
+        const value=item?.product?.[k],amount=item?.grams;
+        if(!Number.isFinite(value)||value<0||!Number.isFinite(amount)||amount<=0)return [k,null];
+        total+=value*amount/100;
+      }
+      return [k,Number.isFinite(total)?total/servings:null];
+    }));
+  }
+  function kitchenMatches(recipes,text,options={}){
+    const {maxEnergy=null,minProtein=null,sort="match",mode="all"}=options;
+    const terms=ingredientTerms(text);
+    const energy=Number.isFinite(maxEnergy)&&maxEnergy>0?maxEnergy:null;
+    const protein=Number.isFinite(minProtein)&&minProtein>0?minProtein:null;
+    if(!terms.length&&energy===null&&protein===null)return [];
+    const candidates=terms.length?recipeMatches(recipes,text):recipes.filter(r=>r.ingredients?.length).map(r=>({...r,found:[],missing:[]}));
+    const filtered=filterRecipeMatches(candidates,terms.length?mode:"all").filter(r=>
+      (energy===null||(Number.isFinite(r.nutrition?.k)&&r.nutrition.k<=energy))&&
+      (protein===null||(Number.isFinite(r.nutrition?.p)&&r.nutrition.p>=protein)));
+    const compareKnown=(a,b,key,descending=false)=>{
+      const x=a.nutrition?.[key],y=b.nutrition?.[key],knownX=Number.isFinite(x),knownY=Number.isFinite(y);
+      if(knownX!==knownY)return knownX?-1:1;
+      return knownX?(descending?y-x:x-y):0;
+    };
+    return filtered.sort((a,b)=>
+      (sort==="energy"?compareKnown(a,b,"k"):sort==="protein"?compareKnown(a,b,"p",true):0)||
+      a.missing.length-b.missing.length||b.found.length-a.found.length||a.name.localeCompare(b.name,"ru"));
+  }
   // Match the exact slot used to open the editor, including an empty slot.
   function sameSlot(expected,current){
     if(expected==null||current==null)return expected==null&&current==null;
@@ -178,5 +211,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenMatches, sameSlot, transfer, copyDay };
 })(globalThis);
