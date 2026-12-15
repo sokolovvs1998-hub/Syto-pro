@@ -631,17 +631,24 @@ async function recipeSearch(q) {
   if(!current()||!result)return;
   if(result!==local)renderRecipeSearch(q,result);
 }
+function kitchenSwapText(comparison){
+  if(!comparison)return "Количество и единицы нужно проверить вручную.";
+  const d=comparison.delta;
+  const delta=(value,unit)=>value===null?"—":(value>0?"+":"")+fmt(value,1)+unit;
+  return "На "+num(comparison.amount,3)+" "+Food.labels[comparison.unit]+": "+delta(d.k," ккал")+" · Б "+delta(d.p," г")+" · Ж "+delta(d.f," г")+" · У "+delta(d.c," г");
+}
 function renderRecipeSearch(q,result){
   const root=$("#recipeResults");
-  const matches=result.items.filter(x=>x.source!=="Мой рецепт").slice(0,25);
+  if(!root)return;
+  const current=recipeReplaceIndex>=0?recipeDraft[recipeReplaceIndex]:null;
+  const suggested=current&&!q.trim()?Plan.kitchenAlternatives(current,findFood).slice(0,6):[];
+  const ids=new Set(suggested.map(row=>row.product.id));
+  const matches=result.items.filter(x=>x.source!=="Мой рецепт"&&(!current||x.id!==current.product.id)&&!ids.has(x.id)).slice(0,25);
+  const row=(x,comparison)=>`<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span>${current?`<span class="muted">${esc(kitchenSwapText(comparison))}</span>`:""}</button>`;
   updateArchiveButton();
-  updateSearchMarkup(root,
-    matches
-      .map(
-        (x) =>
-          `<button type="button" class="foodchoice" data-action="recipe-add" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${fmt(x.k)} ккал / 100 ${Food.labels[Food.baseUnit(x)]}</span></button>`,
-      )
-      .join("") || '<p class="empty">Ничего не найдено</p>');
+  const alternatives=suggested.length?`<section class="entry kitchen-alternatives"><h3>Варианты замены</h3><p class="muted">Справочные продукты схожего кулинарного назначения. Проверьте состав, аллергены и способ приготовления; это не гарантированная взаимозаменяемость.</p>${suggested.map(x=>row(x.product,x.comparison)).join("")}</section>`:"";
+  const other=matches.map(x=>row(x,current?Plan.kitchenSwapCompare(current,x):null)).join("");
+  updateSearchMarkup(root,alternatives+(other?(alternatives?'<h3>Другие продукты</h3>':"")+other:alternatives?"":'<p class="empty">Ничего не найдено</p>'));
   if(q.trim().length>=3)loadArchiveForForm($("#recipeForm"),false);
 }
 function drawRecipe() {
@@ -1311,7 +1318,7 @@ function recipeReplacement(index=-1){
     recipeSearch("");
     $("#recipeSearch").focus();
     $("#recipeSearch").scrollIntoView({block:"center",behavior:"auto"});
-  }
+  }else if($("#recipeSearch")){recipeSearch($("#recipeSearch").value);}
 }
 function selectRecipeIngredient(product){
   if(!product||product.source==="Мой рецепт")return;
