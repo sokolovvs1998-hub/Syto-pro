@@ -162,6 +162,18 @@
       return [k,Number.isFinite(total)?total/servings:null];
     }));
   }
+  // A remaining allowance is based only on known recorded totals and configured targets.
+  // No diary entries is a separate state, not evidence of zero intake.
+  function kitchenRemaining(target,actual,hasRecords){
+    return Object.fromEntries(["k","p","f","c"].map(key=>{
+      const goal=target?.[key],value=actual?.[key];
+      if(!Number.isFinite(goal)||goal<=0)return [key,{status:"no-target",value:null}];
+      if(!hasRecords)return [key,{status:"no-records",value:null}];
+      if(!Number.isFinite(value)||value<0)return [key,{status:"unknown",value:null}];
+      const remaining=goal-value;
+      return [key,{status:remaining>0?"remaining":remaining===0?"met":"above",value:remaining}];
+    }));
+  }
   function kitchenMatches(recipes,text,options={}){
     const {maxEnergy=null,minProtein=null,sort="match",mode="all"}=options;
     const terms=ingredientTerms(text);
@@ -211,5 +223,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenMatches, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenMatches, sameSlot, transfer, copyDay };
 })(globalThis);
