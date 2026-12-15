@@ -70,7 +70,12 @@
       plan.checked.every(
         (key) => typeof key === "string" && key.length <= 310,
       ) &&
-      new Set(plan.checked).size === plan.checked.length
+      new Set(plan.checked).size === plan.checked.length &&
+      (plan.shoppingHome === undefined ||
+        (Array.isArray(plan.shoppingHome) && plan.shoppingHome.length <= 20000 &&
+          plan.shoppingHome.every(row=>row && typeof row.key==="string" && row.key.length<=310 &&
+            Number.isFinite(row.amount) && row.amount>0 && row.amount<=1e12 && typeof row.purchased==="boolean") &&
+          new Set(plan.shoppingHome.map(row=>row.key)).size===plan.shoppingHome.length))
     );
   }
 
@@ -108,14 +113,41 @@
     );
   }
   // Preserve existing period + product + quantity keys so saved marks survive upgrades.
-  function shoppingChecklist(slots,period,checked=[]){
-    const marked=new Set(checked);
+  function shoppingChecklist(slots,period,checked=[],home=[]){
+    const marked=new Set(checked),available=new Map(home.map(row=>[row.key,row]));
     const entries=shoppingList(slots).map(entry=>{
       const checkKey=period+"|"+entry.key+"|"+entry.amount.toFixed(3);
-      return {...entry,checkKey,checked:marked.has(checkKey)};
+      const record=available.get(checkKey),required=entry.amount;
+      const atHome=record&&Number.isFinite(record.amount)?Math.min(required,Math.max(0,record.amount)):0;
+      const amount=Math.max(0,required-atHome),covered=amount<=1e-9;
+      return {...entry,amount,required,atHome,covered,checkKey,checked:!covered&&(atHome>0?record.purchased===true:marked.has(checkKey))};
     });
-    const pending=entries.filter(entry=>!entry.checked),purchased=entries.filter(entry=>entry.checked);
-    return {entries,pending,purchased,total:entries.length,done:purchased.length};
+    const pending=entries.filter(entry=>!entry.checked&&!entry.covered),purchased=entries.filter(entry=>entry.checked),covered=entries.filter(entry=>entry.covered);
+    return {entries,pending,purchased,covered,total:entries.length,done:purchased.length+covered.length};
+  }
+  // Adjust a specific period/product/required quantity, not a persistent pantry.
+  // Changing the available amount invalidates the old purchase mark.
+  function setShoppingHome(plan,entry,amount){
+    if(!entry||typeof entry.checkKey!=="string"||entry.checkKey.length>310||!Number.isFinite(amount)||amount<0||amount>1e12)return false;
+    const next=Math.min(entry.required,amount);
+    if(Math.abs(next-entry.atHome)<1e-9)return true;
+    const home=(plan.shoppingHome||[]).filter(row=>row.key!==entry.checkKey);
+    if(next>0){if(home.length>=20000)return false;home.push({key:entry.checkKey,amount:next,purchased:false});}
+    plan.shoppingHome=home;
+    plan.checked=plan.checked.filter(key=>key!==entry.checkKey);
+    return true;
+  }
+  function markShopping(plan,entry,checked){
+    if(!entry||entry.covered)return false;
+    if(entry.atHome>0){
+      const row=plan.shoppingHome?.find(row=>row.key===entry.checkKey);
+      if(!row)return false;
+      row.purchased=!!checked;
+    }else{
+      plan.checked=plan.checked.filter(key=>key!==entry.checkKey);
+      if(checked){if(plan.checked.length>=20000)return false;plan.checked.push(entry.checkKey);}
+    }
+    return true;
   }
   function shoppingText(entries,formatAmount){
     return entries.map(entry=>entry.name.replace(/\s+/g," ").trim()+" — "+formatAmount(entry.amount,entry.unit)).join("\n");
@@ -1578,5 +1610,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, setShoppingHome, markShopping, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
 })(globalThis);
