@@ -418,7 +418,16 @@ function menuComparison(row) {
   return Object.entries({k:"Калории",p:"Белки",f:"Жиры",c:"Углеводы",fib:"Клетчатка"})
     .map(([key,label]) => label + " " + num(t[key],1) + " / " + num(row.target[key],1) + (key==="k"?" ккал":" г")).join(" · ");
 }
-function showMenuDraft(dates,variant=0,excludeText="") {
+function menuShoppingPreview(rows,count){
+  const entries=Plan.shoppingList(Plan.menuHouseholdSlots(rows,count));
+  return entries.length?'<p class="muted">Позиций: '+entries.length+' · порций каждого приёма: '+count+'</p>'+Plan.shoppingDepartments(entries).map(group=>'<section class="shopping-department"><h4>'+esc(group.label)+'</h4>'+group.entries.map(entry=>'<div class="row between"><span>'+esc(entry.name)+'</span><b>'+num(entry.amount,2)+' '+esc(Food.labels[entry.unit])+'</b></div>').join("")+'</section>').join(""):'<p class="muted">Нет продуктов для расчёта.</p>';
+}
+function refreshMenuShopping(form){
+  const host=form.querySelector("#menuShoppingPreview");
+  if(host&&menuDraft)host.innerHTML=menuShoppingPreview(menuDraft.rows,Number(form.elements.householdServings.value));
+}
+function showMenuDraft(dates,variant=0,excludeText="",householdCount=1) {
+  if(!Number.isInteger(householdCount)||householdCount<1||householdCount>12)householdCount=1;
   if (!dates.some(date => menuAvailable(date))) { notify("Подбор доступен для пустых текущих и будущих дней."); return; }
   const exclude=excludeText.split(/[,;\n]/).map(text=>text.trim()).filter(Boolean).slice(0,20);
   let priorMeals=[];
@@ -435,6 +444,7 @@ function showMenuDraft(dates,variant=0,excludeText="") {
     <p class="notice">Проверьте состав и переносимость. Справочник не подтверждает отсутствие аллергенов. Исключения ищутся по названию карточки.</p>
     <label>Исключить продукты по названию<textarea name="exclude" maxlength="240" rows="2" placeholder="Например: миндаль, йогурт">${esc(excludeText)}</textarea></label>
     <div class="row wrap"><button type="button" class="btn secondary" data-action="menu-exclude">Применить исключения</button><button type="button" class="btn secondary" data-action="menu-alternative">Другой вариант</button></div>
+    ${valid.length?`<label>Сколько одинаковых порций приготовить<select name="householdServings">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===householdCount?"selected":""}>${i+1}</option>`).join("")}</select></label><p class="muted">Включая вашу порцию. Количество влияет только на покупки, не на ваш личный рацион.</p>`:""}
     ${rows.map((row,index)=> {
       if(row.code==="occupied")return `<p class="muted">${dateLabel(row.date)} · пропущен: день уже заполнен или прошёл.</p>`;
       if(row.code!=="ok")return `<p class="notice">${dateLabel(row.date)} · ${menuReasons[row.code]}</p>`;
@@ -442,7 +452,7 @@ function showMenuDraft(dates,variant=0,excludeText="") {
       <p class="muted" data-menu-summary="${index}">${menuComparison(row)}</p>
       ${row.draft.meals.map((meal,m)=>`<section class="entry"><h3>${esc(meal.meal)}</h3>${meal.items.map((item,i)=>`<label>${esc(item.product.name)}, г<input type="number" min="5" max="500" step="any" required inputmode="decimal" data-menu-portion="${index},${m},${i}" value="${item.grams}"></label>`).join("")}</section>`).join("")}</details>`;
     }).join("")}
-    ${valid.length?`<button type="submit" class="btn full" data-action="menu-confirm">Сохранить в план питания</button>
+    ${valid.length?`<details class="food-details"><summary>Что нужно купить по этому меню</summary><p class="muted">Предварительный список без учёта имеющихся дома продуктов.</p><div id="menuShoppingPreview">${menuShoppingPreview(rows,householdCount)}</div></details><button type="submit" class="btn full" data-action="menu-confirm">Сохранить в план питания</button>
     <p class="muted" id="menuCount">${valid.length} дн. попадёт в план. Дневник и цели сохранятся.</p>`:""}</form>`);
 }
 document.addEventListener("invalid",event=>{
@@ -458,6 +468,10 @@ document.addEventListener("input",event=>{
   if (!input.validity.valid) return;
   row.draft.meals[mealIndex].items[itemIndex].grams=Number(input.value);
   input.form.querySelector('[data-menu-summary="'+dayIndex+'"]').textContent=menuComparison(row);
+  refreshMenuShopping(input.form);
+});
+document.addEventListener("change",event=>{
+  if(event.target.form?.id==="menuReview"&&event.target.name==="householdServings")refreshMenuShopping(event.target.form);
 });
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
@@ -465,7 +479,7 @@ document.addEventListener("click",event=>{
   if(action==="menu-draft")showMenuDraft([button.dataset.date]);
   if(action==="menu-week")showMenuDraft(planDates());
   if((action==="menu-alternative"||action==="menu-exclude")&&menuDraft&&button.form?.id==="menuReview"){
-    showMenuDraft(menuDraft.dates,menuDraft.variant+(action==="menu-alternative"?1:0),button.form.elements.exclude.value);
+    showMenuDraft(menuDraft.dates,menuDraft.variant+(action==="menu-alternative"?1:0),button.form.elements.exclude.value,Number(button.form.elements.householdServings?.value||1));
   }
 });
 document.addEventListener("submit",async event=>{
@@ -473,7 +487,7 @@ document.addEventListener("submit",async event=>{
   if(form.id!=="menuReview"||!menuDraft)return;
   event.preventDefault();
   if (form.elements.exclude.value !== menuDraft.excludeText) {
-    showMenuDraft(menuDraft.dates,menuDraft.variant,form.elements.exclude.value);
+    showMenuDraft(menuDraft.dates,menuDraft.variant,form.elements.exclude.value,Number(form.elements.householdServings?.value||1));
     notify("Проверьте рацион с новыми исключениями.");
     return;
   }
@@ -482,13 +496,13 @@ document.addEventListener("submit",async event=>{
   if(rows.some(row=>!menuAvailable(row.date)||row.stamp!==menuStamp(menuContext(row.date)))){
     menuDraft=null;closeSheet();notify("Данные изменились. Подберите рацион заново.");return;
   }
+  const slots=Plan.menuHouseholdSlots(rows,Number(form.elements.householdServings?.value||1));
+  if(!slots.length)return;
   let saved=false;
   if(await change(state=>{
     if(rows.some(row=>!menuAvailable(row.date,state)))return;
     const plan=writablePlan(state);
-    for(const {date,draft} of rows)for(const meal of draft.meals){
-      plan.slots.push({date,meal:meal.meal,id:Plan.slotId(date,meal.meal),logged:false,items:meal.items.map(storedFoodItem)});
-    }
+    plan.slots.push(...slots);
     saved=true;
   })){
     menuDraft=null;
