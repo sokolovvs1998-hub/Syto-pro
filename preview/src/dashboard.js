@@ -1,6 +1,6 @@
 // Personal appearance is device-local and never part of diary mutations.
 const HOME_STYLE_KEY="syto-home-style-v1";
-const HOME_PRESETS=[["plain","Без изображения"],["forest","Лес"],["mountain","Горы"],["sea","Море"],["graphite","Графит"],["photo","Моё фото"]];
+const HOME_PRESETS=[["plain","Без изображения"],["botanical","Оливковая роща"],["stone","Тёплый камень"],["dusk","Сумерки"],["forest","Лес"],["mountain","Горы"],["sea","Море"],["graphite","Графит"],["photo","Моё фото"]];
 const HOME_ACCENTS=[["sage","Шалфей"],["teal","Бирюза"],["blue","Серо-синий"],["lilac","Лаванда"],["silver","Серебро"]];
 const homeStyleDefaults=()=>({preset:"plain",photo:"",blur:0,dim:65,position:50,accent:"sage"});
 function normalizeHomeStyle(o){
@@ -13,7 +13,7 @@ function normalizeHomeStyle(o){
   return d;
 }
 let homeStyle=homeStyleDefaults();
-try{homeStyle=normalizeHomeStyle(JSON.parse(localStorage.getItem(HOME_STYLE_KEY)||"null"));}catch{}
+try{const stored=localStorage.getItem(HOME_STYLE_KEY);homeStyle=normalizeHomeStyle(JSON.parse(stored||"null"));if(stored===null&&!localStorage.getItem("syto-orbit-layout-v1"))homeStyle={...homeStyle,preset:"botanical"};}catch{}
 function applyAdaptiveAccent(){document.documentElement.dataset.homeAccent=homeStyle.accent;}
 function adaptiveBackdrop(p=homeStyle){
   p=normalizeHomeStyle(p);
@@ -40,7 +40,7 @@ function homeStylePreview(){
 function openHomeStyle(){
   homeStyleDraft={...homeStyle};
   const orbit=typeof orbitEnabled==="function"&&orbitEnabled();
-  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">'+(orbit?"Изображение только внутри карточки питания, не на всём экране.":"Фон только за кругом калорий.")+' Можно убрать изображение совсем. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>'+(orbit?"Фон карточки питания":"Фон круга калорий")+'</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><button type="button" class="btn plain full" data-home-photo-remove '+(homeStyleDraft.photo?"":"hidden")+'>Удалить сохранённое фото</button><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Приглушение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset>'+(orbit?'<p class="muted">Акцент Orbit настраивается в разделе «Оформление».</p>':'<fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset>')+'<button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
+  openSheet("Стиль главного экрана",'<form id="homeStyleForm"><p class="muted">'+(orbit?"Изображение только внутри карточки питания, не на всём экране.":"Фон только за кругом калорий.")+' Можно убрать изображение совсем. Фото остаётся на устройстве.</p><div id="homeStylePreview">'+homeStylePreview()+'</div><fieldset><legend>'+(orbit?"Фон карточки питания":"Фон круга калорий")+'</legend><div class="home-presets">'+HOME_PRESETS.map(([k,label])=>'<button type="button" data-home-preset="'+k+'" aria-pressed="'+(homeStyleDraft.preset===k)+'"><span class="home-swatch" data-preset="'+k+'"></span>'+label+'</button>').join("")+'</div><label>Загрузить своё фото<input id="homeStylePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"></label><button type="button" class="btn plain full" data-home-photo-remove '+(homeStyleDraft.photo?"":"hidden")+'>Удалить сохранённое фото</button><p id="homeStyleStatus" role="status" class="muted"></p></fieldset><fieldset><legend>Настройка изображения</legend>'+[["blur","Размытие",0,12," px"],["dim","Приглушение",60,90,"%"],["position","Положение по горизонтали",0,100,"%"]].map(([k,label,min,max,unit])=>'<label>'+label+' <output id="homeStyle-'+k+'">'+homeStyleDraft[k]+unit+'</output><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" value="'+homeStyleDraft[k]+'"></label>').join("")+'</fieldset>'+(orbit?'<p class="muted">Тема и акценты настраиваются в разделе «Оформление».</p>':'<fieldset><legend>Акцент приложения</legend><div class="home-accents">'+HOME_ACCENTS.map(([k,label])=>'<button type="button" data-home-color="'+k+'" aria-pressed="'+(homeStyleDraft.accent===k)+'" aria-label="'+label+'"><span></span>'+label+'</button>').join("")+'</div></fieldset>')+'<button type="submit" class="btn full">Сохранить стиль</button><button type="button" class="btn plain full" data-home-reset>Сбросить оформление</button><p class="muted">Эти настройки не входят в резервную копию дневника.</p></form>');
 }
 function patchHomeStyle(){
   const f=document.getElementById("homeStyleForm");if(!f||!homeStyleDraft)return;
@@ -263,6 +263,7 @@ document.addEventListener("pointercancel",e=>atelierEndDrag(e,false));
 function everydayWater(date){
   if(!showWidget("water")||date>today())return "";
   const ml=S.water[date]||0;
+  if(typeof orbitOrganic==="function"&&orbitOrganic())return organicWaterMarkup(date,ml);
   return '<div class="adaptive-water"><div><small>Вода</small><strong>'+num(ml)+' мл</strong></div><button class="btn secondary" data-action="water" data-delta="250">+250 мл</button><button class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл" '+(ml>0?"":"disabled")+'>−</button></div>';
 }
 function adaptiveMetrics(date,{omitWater=false}={}) {
