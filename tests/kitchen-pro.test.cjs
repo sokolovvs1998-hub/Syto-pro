@@ -30,3 +30,22 @@ test("ranking retains unknown entries at the end without active constraints",()=
  assert.deepEqual(names(P.kitchenMatches(rows,"рис, курица",{mode:"complete"})),["Рис с курицей"]);
  assert.equal(rows[0].name,"Рис с курицей");
 });
+
+test("remaining targets preserve no-records, unknown, met and above separately",()=>{
+ const goals={k:2300,p:150,f:80,c:250};
+ let r=P.kitchenRemaining(goals,{k:1700,p:null,f:80,c:270},true);
+ assert.equal(r.k.value,600);assert.equal(r.k.status,"remaining");
+ assert.equal(r.p.status,"unknown");assert.equal(r.p.value,null);
+ assert.equal(r.f.status,"met");assert.equal(r.f.value,0);
+ assert.equal(r.c.status,"above");assert.equal(r.c.value,-20);
+ assert.equal(P.kitchenRemaining(goals,{k:0},false).k.status,"no-records");
+ assert.equal(P.kitchenRemaining(goals,{k:0},true).k.value,2300);
+ assert.equal(P.kitchenRemaining({},null,false).k.status,"no-target");
+ assert.equal(P.kitchenRemaining(goals,{k:-10},true).k.status,"unknown");
+});
+test("remaining energy can limit recipe search without writing diary or targets",()=>{
+ const goals={k:2000},actual={k:1600};
+ const r=P.kitchenRemaining(goals,actual,true);
+ assert.deepEqual(names(P.kitchenMatches(rows,"",{maxEnergy:r.k.value})),["Омлет","Рис с овощами"]);
+ assert.equal(goals.k,2000);assert.equal(actual.k,1600);
+});
