@@ -5,17 +5,17 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function home(date, actual=null, goals={}) {
+function home(date, actual=null, goals={},theme="orbit") {
   const now = "2026-12-11";
   const context = vm.createContext({
     day:date, today:()=>now,
     shift:(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);},
     dateLabel:d=>d, esc:String, num:String, adaptiveFocus:"fuel",
-    S:{profile:{}}, recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
+    S:{profile:{},water:{}}, daySport:()=>[],readLive:()=>null,scheduledTraining:()=>[], recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
     recoveryDay:()=>({}), atelierHealthObservation:()=>({value:null,label:""}),
     adaptiveWeek:picker=>'<div id="test-calendar" data-picker="'+picker+'"></div>',
     showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"", familyWeekDigest:()=>"",
-    document:{addEventListener:()=>{}}, localStorage:{getItem:()=>null}
+    document:{addEventListener:()=>{}}, localStorage:{getItem:()=>JSON.stringify({theme})}
   });
   const dashboard=fs.readFileSync(path.join(__dirname,"../preview/src/dashboard.js"),"utf8");
   vm.runInContext(dashboard.slice(dashboard.indexOf("function everydayWater("),dashboard.indexOf("function adaptiveMetrics(")),context);
@@ -63,4 +63,15 @@ test("Family Beta clamps macro tracks while retaining actual values",()=>{
   assert.match(html,/— \/ 70 г/);
   assert.match(html,/0 \/ 250 г/);
   assert.doesNotMatch(html,/NaN/);
+});
+
+test("Organic home uses real nutrition, retains capture and leaves missing energy unknown",()=>{
+ const empty=home("2026-12-11",null,{k:2500,p:180,f:80,c:250},"organic");
+ assert.match(empty,/Нет записей питания/);assert.match(empty,/organic-energy-number">—/);
+ const html=home("2026-12-11",{k:1846,p:128,f:62,c:194},{k:2500,p:180,f:80,c:250},"organic");
+ assert.match(html,/organic-energy-number">654/);assert.match(html,/1846/);assert.match(html,/128 \/ 180 г/);
+ assert.equal((html.match(/--filled:/g)||[]).length,30);
+ assert.match(html,/data-action="scan-direct"/);assert.match(html,/data-action="orbit-favorites"/);
+ assert.doesNotMatch(html,/NaN/);
+ const over=home("2026-12-12",{k:2600},{k:2500},"organic");assert.match(over,/Сверх дневной цели/);assert.match(over,/К сегодня/);
 });
