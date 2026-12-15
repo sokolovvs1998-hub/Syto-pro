@@ -939,8 +939,29 @@ function recipeCards() {
   }).join("");
 }
 const kitchenQuickIngredients=["Яйца","Курица","Картофель","Помидоры","Огурцы","Морковь","Лук","Рис","Гречка","Макароны","Молоко","Творог","Сыр","Шампиньоны"];
+function kitchenDailyRemaining(){
+  const hasRecords=recorded(day);
+  return Plan.kitchenRemaining(goalsAt(day),hasRecords?totals(day):null,hasRecords);
+}
+function kitchenDailySummary(){
+  if(!familyHasModule("nutrition"))return "";
+  const r=kitchenDailyRemaining(),labels={k:"Калории",p:"Белки",f:"Жиры",c:"Углеводы"};
+  const show=(key,row)=>{
+    if(row.status==="no-target")return "Цель не задана";
+    if(row.status==="no-records")return "Нет записей";
+    if(row.status==="unknown")return "Недостаточно данных";
+    const unit=key==="k"?" ккал":" г";
+    if(row.status==="above")return "Сверх цели "+num(Math.abs(row.value),1)+unit;
+    if(row.status==="met")return "Цель достигнута";
+    return "Осталось "+num(row.value,1)+unit;
+  };
+  const usable=r.k.status==="remaining"&&Math.floor(r.k.value)>=1&&day===today();
+  return '<section class="entry"><h3>Ориентиры дня · '+esc(dateLabel(day))+'</h3><div class="grid">'+Object.entries(r).map(([key,row])=>'<div><small class="muted">'+labels[key]+'</small><p>'+show(key,row)+'</p></div>').join("")+'</div>'+
+  (usable?'<button class="btn secondary full" type="button" data-kitchen-remaining>Подобрать в пределах остатка калорий</button>':"")+
+  '<p class="muted">По записанному дневнику. Это ориентир для поиска, не предписание ограничивать питание. '+(day!==today()?"Автоподстановка доступна только на сегодня.":"")+'</p></section>';
+}
 function recipeIngredientFinder(){
-  return '<details class="food-details" data-orbit-remember="kitchen-ingredients"><summary>Что приготовить из того, что есть?</summary><form id="recipeIngredientForm"><p class="muted">Выберите продукты или перечислите через запятую. Это разовый поиск, не учёт запасов.</p><label>Продукты дома<input name="ingredients" maxlength="500" placeholder="Рис, яйца, помидоры"></label><div class="row wrap" aria-label="Быстрый выбор продуктов">'+kitchenQuickIngredients.map(name=>'<button class="btn secondary" type="button" data-kitchen-ingredient="'+esc(name)+'" aria-pressed="false">'+esc(name)+'</button>').join("")+'</div><div class="grid"><label>Калории на порцию, до<input name="maxEnergy" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Любые"></label><label>Белок на порцию, от (г)<input name="minProtein" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="Любой"></label></div><label>Сортировка<select name="sort"><option value="match">По совпадению продуктов</option><option value="energy">Меньше калорий</option><option value="protein">Больше белка</option></select></label><div class="row wrap"><button class="btn secondary" type="submit">Подобрать блюда</button><button class="btn plain" type="button" data-kitchen-clear>Очистить</button></div></form><div id="recipeIngredientResults" aria-live="polite"></div></details>';
+  return '<details class="food-details" data-orbit-remember="kitchen-ingredients"><summary>Что приготовить из того, что есть?</summary><form id="recipeIngredientForm"><p class="muted">Выберите продукты или перечислите через запятую. Это разовый поиск, не учёт запасов.</p>'+kitchenDailySummary()+'<label>Продукты дома<input name="ingredients" maxlength="500" placeholder="Рис, яйца, помидоры"></label><div class="row wrap" aria-label="Быстрый выбор продуктов">'+kitchenQuickIngredients.map(name=>'<button class="btn secondary" type="button" data-kitchen-ingredient="'+esc(name)+'" aria-pressed="false">'+esc(name)+'</button>').join("")+'</div><div class="grid"><label>Калории на порцию, до<input name="maxEnergy" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Любые"></label><label>Белок на порцию, от (г)<input name="minProtein" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="Любой"></label></div><label>Сортировка<select name="sort"><option value="match">По совпадению продуктов</option><option value="energy">Меньше калорий</option><option value="protein">Больше белка</option></select></label><div class="row wrap"><button class="btn secondary" type="submit">Подобрать блюда</button><button class="btn plain" type="button" data-kitchen-clear>Очистить</button></div></form><div id="recipeIngredientResults" aria-live="polite"></div></details>';
 }
 function recipeIngredientResults(recipes,query,limited=false,mode="all",options={}){
   const hasTerms=Plan.ingredientTerms(query).length>0;
@@ -967,10 +988,18 @@ document.addEventListener("input",event=>{
   if(event.target.form?.id==="recipeIngredientForm")resetKitchenResults(event.target.form);
 });
 document.addEventListener("click",event=>{
-  const button=event.target.closest("[data-kitchen-ingredient],[data-kitchen-clear],[data-kitchen-filter]");
+  const button=event.target.closest("[data-kitchen-ingredient],[data-kitchen-clear],[data-kitchen-filter],[data-kitchen-remaining]");
   if(!button)return;
   const form=document.getElementById("recipeIngredientForm");
   if(!form)return;
+  if(button.hasAttribute("data-kitchen-remaining")){
+    const r=kitchenDailyRemaining().k;
+    if(day!==today()||!familyHasModule("nutrition")||r.status!=="remaining"||Math.floor(r.value)<1)return;
+    form.elements.maxEnergy.value=String(Math.min(10000,Math.floor(r.value)));
+    resetKitchenResults(form);
+    form.requestSubmit();
+    return;
+  }
   if(button.hasAttribute("data-kitchen-filter")){
     const host=document.getElementById("recipeIngredientResults"),data=host?.recipeSearchData;
     if(data)host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited,button.dataset.kitchenFilter,data.options);
