@@ -17,6 +17,37 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:60000});
    const check=async(name)=>{await page.evaluate(()=>document.fonts.ready);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
    const circle=async(selector)=>{const box=await page.locator(selector).boundingBox();assert.ok(box&&box.width>0&&Math.abs(box.width-box.height)<=1.5,selector+" is not square at "+width+": "+JSON.stringify(box));};
+   // Organic is the fresh-install default. Test it against the same real diary engine.
+   assert.equal(await page.locator("html").getAttribute("data-orbit"),"organic");
+   await page.locator(".organic-energy").waitFor();
+   assert.equal(await page.locator(".organic-ticks i").count(),30);
+   assert.equal(await page.locator(".organic-energy .family-macro").count(),3);
+   assert.equal(await page.locator(".organic-energy>.home-backdrop[data-preset=botanical]").count(),1);
+   await check("organic-home");
+   await page.locator(".organic-energy-open").click();
+   await page.locator(".family-food-summary").waitFor();
+   await check("organic-food");
+   await page.locator('#nav [data-page="home"]').click();
+   await page.locator('.orbit-home [data-home-style]').click();
+   await page.locator('#homeStylePreview .organic-energy').waitFor();
+   await page.locator('[data-home-preset="stone"]').click();
+   assert.equal(await page.locator('#homeStylePreview .home-backdrop[data-preset="stone"]').count(),1);
+   await page.locator('dialog [data-action="close"]').click();
+   await page.locator('#nav [data-page="settings"]').click();
+   await page.locator('[data-signature-target="settings-view"]').click();
+   await page.locator('[data-orbit-theme="organic-dark"]').click();
+   assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+   await page.locator('#nav [data-page="home"]').click();
+   await check("organic-dark");
+   // Continue legacy Orbit regression tests explicitly in that theme.
+   await page.locator('#nav [data-page="settings"]').click();
+   await page.locator('[data-signature-target="settings-view"]').click();
+   await page.locator('[data-orbit-theme="orbit"]').click();
+   await page.locator('#nav [data-page="home"]').click();
+   await page.locator('.orbit-home [data-home-style]').click();
+   await page.locator('[data-home-preset="plain"]').click();
+   await page.locator('#homeStyleForm button[type="submit"]').click();
+   await page.locator("#sheet").waitFor({state:"hidden"});
    await check("home");await circle(".orbit-hero-ring");await circle(".orbit-hero-ring .orbit-circle");
    assert.equal(await page.evaluate(async()=>{const img=new Image();img.src="./assets/orbit/planet.svg";try{await img.decode();return img.naturalWidth>0;}catch{return false;}}),true,"local planet artwork must decode");
    assert.equal(await page.locator(".family-quick button").count(),4);
