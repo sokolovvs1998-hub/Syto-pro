@@ -1,5 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const root={SytoFoodDetail:{baseUnit:p=>p.unit||"g"},SytoCatalog:{normalize:s=>s.toLowerCase()}};
+const root={SytoFoodDetail:{baseUnit:p=>p.unit||"g"},SytoCatalog:{normalize:s=>s.toLowerCase(),snapshot:p=>structuredClone(p)}};
 new Function("globalThis",fs.readFileSync(path.join(__dirname,"../preview/src/meal-plan.js"),"utf8"))(root);
 const P=root.SytoMealPlan,period="2026-12-07|2026-12-13";
 const item=(id,name,grams,unit="g")=>({product:{id,name,unit},grams});
@@ -53,4 +53,26 @@ test("conflicting categories fall back without splitting product identity",()=>{
  assert.equal(list.length,1);
  assert.equal(list[0].amount,250);
  assert.equal(P.shoppingDepartments(list)[0].id,"other");
+});
+
+test("generated family menu uses identical preview and persisted quantities without multiplying personal food",()=>{
+ const rows=[
+  {date:"2026-12-07",code:"ok",draft:{meals:[{meal:"Завтрак",items:[item("rice","Рис",100),item("milk","Молоко",200,"ml")]},{meal:"Обед",items:[item("rice","Рис",150)]}]}},
+  {date:"2026-12-08",code:"occupied"},
+  {date:"2026-12-09",code:"unavailable"}
+ ];
+ const before=JSON.stringify(rows);
+ const personal=P.menuHouseholdSlots(rows,1),family=P.menuHouseholdSlots(rows,4);
+ assert.equal(family.length,2);assert.equal(family[0].householdServings,4);
+ assert.equal(personal[0].householdServings,undefined);
+ assert.deepEqual(personal.map(x=>x.items),family.map(x=>x.items));
+ const needs=P.shoppingList(family);
+ assert.equal(needs.find(x=>x.key==="rice|g").amount,1000);
+ assert.equal(needs.find(x=>x.key==="milk|ml").amount,800);
+ assert.equal(P.shoppingList(personal).find(x=>x.key==="rice|g").amount,250);
+ assert.deepEqual(P.menuHouseholdSlots(rows,0),[]);
+ assert.deepEqual(P.menuHouseholdSlots(rows,13),[]);
+ assert.deepEqual(P.menuHouseholdSlots(rows,2.5),[]);
+ family[0].items[0].product.name="Изменено";
+ assert.equal(JSON.stringify(rows),before);
 });
