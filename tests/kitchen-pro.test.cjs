@@ -49,3 +49,22 @@ test("remaining energy can limit recipe search without writing diary or targets"
  assert.deepEqual(names(P.kitchenMatches(rows,"",{maxEnergy:r.k.value})),["Омлет","Рис с овощами"]);
  assert.equal(goals.k,2000);assert.equal(actual.k,1600);
 });
+
+test("reference guides are specific, copied, and absent for unknown recipes",()=>{
+ const name="Винегрет без фасоли — домашняя заготовка";
+ const g=P.kitchenGuide(name);
+ assert.equal(g.minutes,15);assert.equal(g.steps.length,3);
+ assert.match(g.steps[0],/свёклу/);
+ g.steps.pop();assert.equal(P.kitchenGuide(name).steps.length,3);
+ assert.equal(P.kitchenGuide("Неизвестное блюдо"),null);
+ const source=fs.readFileSync(path.join(__dirname,"../preview/src/food-ui.js"),"utf8");
+ const starters=source.slice(source.indexOf("const recipeStarters="),source.indexOf("function recipeStarterGroups"));
+ const catalog=vm.runInNewContext(starters+";recipeStarters");
+ assert.equal(catalog.filter(r=>P.kitchenGuide(r.name)).length,28);
+});
+test("time filter excludes unknown durations and combines with nutrition and ingredients",()=>{
+ const guided=rows.map((r,i)=>({...r,guide:i===2?null:{minutes:[20,10,0,5][i]}}));
+ assert.deepEqual(names(P.kitchenMatches(guided,"",{maxMinutes:10})),["Омлет","Рис с овощами"]);
+ assert.deepEqual(names(P.kitchenMatches(guided,"рис",{maxMinutes:15,maxEnergy:300})),["Рис с овощами"]);
+ assert.deepEqual(names(P.kitchenMatches(guided,"рис",{maxMinutes:5})),[]);
+});
