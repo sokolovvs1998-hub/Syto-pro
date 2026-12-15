@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const scope=vm.createContext({SytoFoodDetail:{baseUnit:p=>p.unit==='ml'?'ml':'g'},SytoCatalog:{normalize:v=>String(v).toLowerCase().replace(/ё/g,"е")}});
+const scope=vm.createContext({SytoFoodDetail:{baseUnit:p=>p.unit==='ml'?'ml':'g',validQuantity:()=>true},SytoCatalog:{normalize:v=>String(v).toLowerCase().replace(/ё/g,"е")}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/src/meal-plan.js"),"utf8"),scope);
 const P=scope.SytoMealPlan;
 const rows=[
@@ -119,4 +119,36 @@ test("comparison does not assume nutrition or convert grams to millilitres",()=>
  assert.equal(P.kitchenSwapCompare(source,{...next,unit:"ml"}),null);
  assert.equal(P.kitchenSwapCompare({...source,grams:0},next),null);
  assert.equal(P.kitchenSwapCompare({...source,grams:NaN},next),null);
+});
+
+test("family shopping scales snapshots without changing personal diary amounts",()=>{
+ const rice={id:"rice",name:"Рис",unit:"g"},milk={id:"milk",name:"Молоко",unit:"ml"};
+ const base={date:"2026-12-15",meal:"Обед",id:"2026-12-15|Обед",logged:false,items:[{product:{id:"recipe",name:"Каша",unit:"g"},grams:200,ingredients:[{product:rice,grams:50},{product:milk,grams:100}]}]};
+ const second={...base,date:"2026-12-16",id:"2026-12-16|Обед",items:[{product:rice,grams:80}]};
+ const slots=[base,second],snapshot=JSON.stringify(slots);
+ const result=P.setHouseholdServings(slots,[base],3);
+ assert.equal(result.code,"ok");
+ assert.equal(P.householdServings(result.slots[0]),3);
+ assert.equal(P.householdServings(result.slots[1]),1);
+ assert.equal(result.slots[0].items[0].grams,200);
+ assert.equal(JSON.stringify(slots),snapshot);
+ const shopping=P.shoppingList(result.slots);
+ assert.equal(shopping.find(x=>x.key==="rice|g").amount,230);
+ assert.equal(shopping.find(x=>x.key==="milk|ml").amount,300);
+ const original=P.shoppingChecklist(slots,"period");
+ const oldKey=original.entries.find(x=>x.key==="rice|g").checkKey;
+ assert.equal(P.shoppingChecklist(result.slots,"period",[oldKey]).done,0);
+ const copied=P.transfer(result.slots,result.slots[0],{date:"2026-12-17",meal:"Обед"},"copy");
+ assert.equal(copied.code,"ok");
+ assert.equal(P.householdServings(copied.slots.at(-1)),3);
+ assert.equal(copied.slots.at(-1).items[0].grams,200);
+ const reset=P.setHouseholdServings(result.slots,[result.slots[0]],1);
+ assert.equal(Object.hasOwn(reset.slots[0],"householdServings"),false);
+ assert.equal(P.setHouseholdServings(result.slots,[base],2).code,"stale");
+ assert.equal(P.setHouseholdServings(slots,[base],13).code,"invalid");
+ assert.equal(P.setHouseholdServings(slots,[base],2.5).code,"invalid");
+ const check=plan=>P.validPlan(plan,()=>true,["Обед"],()=>true);
+ assert.equal(check({version:1,slots:result.slots,checked:[]}),true);
+ assert.equal(check({version:1,slots:[{...base,householdServings:0}],checked:[]}),false);
+ assert.equal(check({version:1,slots:[base],checked:[]}),true);
 });
