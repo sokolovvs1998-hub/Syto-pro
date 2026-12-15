@@ -30,6 +30,13 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await check("organic-food");
    assert.equal(await page.locator('.atelier-section-tabs button[aria-pressed="true"]:visible').first().evaluate(el=>getComputedStyle(el).color),"rgb(255, 255, 255)");
    assert.equal(await page.locator('button.btn[data-action="addfood"]:visible').first().evaluate(el=>getComputedStyle(el).color),"rgb(255, 255, 255)");
+   if(width===390){
+     await page.locator('#nav [data-page="sport"]').click();await page.locator('.orbit-training-hero').waitFor();await check("organic-sport");
+     await page.locator('#nav [data-page="progress"]').click();await page.locator('#familyProgressSection').waitFor();await check("organic-progress");
+     await page.locator('#nav [data-page="home"]').click();await page.locator('.organic-home .orbit-recovery-link').click();await page.locator('.orbit-sleep').waitFor();await check("organic-recovery");
+     await page.locator('[data-orbit-back]').click();await page.locator('.organic-home').waitFor();
+     await page.locator('#nav [data-page="settings"]').click();await page.locator('.orbit-settings-index').waitFor();await check("organic-settings");
+   }
    await page.locator('#nav [data-page="home"]').click();
    await page.locator('.orbit-home [data-home-style]').click();
    await page.locator('#homeStylePreview .organic-energy').waitFor();
