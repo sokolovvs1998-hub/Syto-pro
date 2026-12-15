@@ -60,7 +60,10 @@ test("reference guides are specific, copied, and absent for unknown recipes",()=
  const source=fs.readFileSync(path.join(__dirname,"../preview/src/food-ui.js"),"utf8");
  const starters=source.slice(source.indexOf("const recipeStarters="),source.indexOf("function recipeStarterGroups"));
  const catalog=vm.runInNewContext(starters+";recipeStarters");
- assert.equal(catalog.filter(r=>P.kitchenGuide(r.name)).length,28);
+ assert.equal(catalog.filter(r=>P.kitchenGuide(r.name)).length,78);
+ assert.equal(catalog.length,215);
+ assert.equal(new Set(catalog.map(r=>r.name)).size,catalog.length);
+ for(const r of catalog){const guide=P.kitchenGuide(r.name);if(guide){assert.ok(Number.isInteger(guide.minutes)&&guide.minutes>0);assert.ok(guide.steps.length>=3&&guide.steps.every(step=>typeof step==='string'&&step.length>10));}}
 });
 test("time filter excludes unknown durations and combines with nutrition and ingredients",()=>{
  const guided=rows.map((r,i)=>({...r,guide:i===2?null:{minutes:[20,10,0,5][i]}}));
