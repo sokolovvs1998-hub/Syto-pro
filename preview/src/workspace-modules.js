@@ -8,6 +8,12 @@ const familyModules=[
 ];
 const familyModuleIds=familyModules.map(m=>m[0]);
 const familyModuleKey="syto-workspace-modules-v1";
+const familyModuleOrderKey="syto-workspace-order-v1";
+function familyNormalizeOrder(raw){
+ if(!Array.isArray(raw))return [...familyModuleIds];
+ const known=[...new Set(raw.filter(id=>familyModuleIds.includes(id)))];
+ return [...known,...familyModuleIds.filter(id=>!known.includes(id))];
+}
 function familyNormalizeModules(raw){
  if(!Array.isArray(raw)||!raw.length||raw.some(x=>!familyModuleIds.includes(x)))return [...familyModuleIds];
  return familyModuleIds.filter(x=>raw.includes(x));
@@ -32,6 +38,10 @@ function familyApplyPreset(form,id){
 }
 let familyEnabledModules=[...familyModuleIds];
 try{familyEnabledModules=familyNormalizeModules(JSON.parse(localStorage.getItem(familyModuleKey)));}catch{}
+let familyModuleOrder=[...familyModuleIds];
+try{familyModuleOrder=familyNormalizeOrder(JSON.parse(localStorage.getItem(familyModuleOrderKey)));}catch{}
+function familyOrderedModules(enabled=familyEnabledModules,order=familyModuleOrder){return familyNormalizeOrder(order).filter(id=>enabled.includes(id));}
+function familyCustomOrder(){return familyModuleOrder.some((id,i)=>id!==familyModuleIds[i]);}
 function familyHasModule(id){return familyEnabledModules.includes(id);}
 function familyFullWorkspace(){return familyEnabledModules.length===familyModuleIds.length;}
 function familyModulePageAllowed(screen,enabled=familyEnabledModules){
@@ -74,27 +84,26 @@ function familyMetricPair(keys,a,b){
  return [first,keys.includes(b)&&b!==first?b:keys.find(k=>k!==first)??null];
 }
 function familyModuleSettings(){
- return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm"><p class="muted">Быстрый выбор (можно изменить вручную)</p><div class="grid">'+Object.entries(familyWorkspacePresets).map(([id,[label]])=>'<button type="button" class="btn secondary" data-family-preset="'+id+'">'+esc(label)+'</button>').join("")+'</div>'+familyModules.map(([id,label,desc])=>atelierSwitch(id,label,desc,familyHasModule(id))).join("")+'<button type="submit" class="btn full">Сохранить модули</button></form></section>';
+ return '<section class="card signature-section family-module-settings" id="settings-modules" tabindex="-1"><h2>Моё рабочее пространство</h2><p class="muted">Выберите только нужные инструменты. Скрытие раздела не удаляет историю. Вернуть его можно в любой момент.</p><form id="familyModulesForm"><p class="muted">Быстрый выбор (можно изменить вручную)</p><div class="grid">'+Object.entries(familyWorkspacePresets).map(([id,[label]])=>'<button type="button" class="btn secondary" data-family-preset="'+id+'">'+esc(label)+'</button>').join("")+'</div><p class="muted">Порядок на главном экране</p><div class="family-module-order">'+familyOrderedModules(familyModuleIds).map(id=>{const [,,desc]=familyModules.find(m=>m[0]===id);return '<div class="family-module-order-row" data-module-order="'+id+'">'+atelierSwitch(id,familyModules.find(m=>m[0]===id)[1],desc,familyHasModule(id))+'<div class="family-order-actions"><button type="button" data-family-move="up" aria-label="Выше: '+esc(id)+'">↑</button><button type="button" data-family-move="down" aria-label="Ниже: '+esc(id)+'">↓</button></div></div>';}).join("")+'</div><button type="submit" class="btn full">Сохранить модули</button></form></section>';
 }
 function familyModuleHome(){
  const title=day===today()?"Сегодня":dateLabel(day);
- const tiles=[];
+ const tiles=new Map();
  if(familyHasModule("nutrition")){
   const t=recorded(day)?totals(day):null,g=goalsAt(day);
-  tiles.push('<section class="family-module-nutrition">'+(orbitEnabled()?orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null):atelierEnergyRing(t,g))+'<div class="grid"><button class="btn full" data-action="addfood">Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button></div></section>');
+  tiles.set("nutrition",'<section class="family-module-nutrition">'+(orbitEnabled()?orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null):atelierEnergyRing(t,g))+'<div class="grid"><button class="btn full" data-action="addfood">Записать еду</button><button class="btn secondary" data-action="scan-direct">Штрихкод</button></div>'+everydayWater(day)+'</section>');
  }
- if(familyHasModule("nutrition"))tiles.push(everydayWater(day));
- if(familyHasModule("kitchen"))tiles.push(familyModuleTile("kitchen","Мои рецепты",num(S.recipes.length)+" рецептов","food","food-recipes")+'<button class="btn secondary full" data-action="open-planner">План питания</button>');
- if(familyHasModule("athlete"))tiles.push(familyModuleTile("athlete","Тренировки",daySport(day).length?num(daySport(day).length)+" зан.":"Нет записей","sport","sport-today")+'<button class="btn secondary full" data-action="athlete-start">Начать тренировку</button>');
+ if(familyHasModule("kitchen"))tiles.set("kitchen",familyModuleTile("kitchen","Мои рецепты",num(S.recipes.length)+" рецептов","food","food-recipes")+'<button class="btn secondary full" data-action="open-planner">План питания</button>');
+ if(familyHasModule("athlete"))tiles.set("athlete",familyModuleTile("athlete","Тренировки",daySport(day).length?num(daySport(day).length)+" зан.":"Нет записей","sport","sport-today")+'<button class="btn secondary full" data-action="athlete-start">Начать тренировку</button>');
  if(familyHasModule("recovery")){
    const v=orbitReading(day);
-   tiles.push('<button class="family-module-tile" data-action="family-recovery"><span class="family-module-symbol">☾</span><span><b>Сон и восстановление</b><small>'+esc(orbitSleepText(v.sleep))+'</small></span>'+icon("right")+'</button>');
+   tiles.set("recovery",'<button class="family-module-tile" data-action="family-recovery"><span class="family-module-symbol">☾</span><span><b>Сон и восстановление</b><small>'+esc(orbitSleepText(v.sleep))+'</small></span>'+icon("right")+'</button>');
  }
  if(familyHasModule("body")){
    const weight=byDate("weights",day)[0]?.kg;
-   tiles.push(familyModuleTile("body","Вес и состав тела",weight==null?"Нет измерения за день":num(weight,1)+" кг","progress","progress-body")+'<button class="btn secondary full" data-action="weight">Записать вес</button>');
+   tiles.set("body",familyModuleTile("body","Вес и состав тела",weight==null?"Нет измерения за день":num(weight,1)+" кг","progress","progress-body")+'<button class="btn secondary full" data-action="weight">Записать вес</button>');
  }
- return '<div class="orbit-screen family-module-home"><section class="orbit-day-control"><div class="row between"><h1>'+esc(title)+'</h1>'+(day!==today()?'<button class="btn secondary" data-action="today">К сегодня</button>':"")+'</div>'+adaptiveWeek(true)+'</section>'+tiles.join("")+familyWeekDigest()+'<button class="family-module-tile" data-action="nav" data-page="settings" data-section="settings-modules"><span class="family-module-symbol">'+icon("gear")+'</span><span><b>Моё рабочее пространство</b><small>Настроить модули</small></span>'+icon("right")+'</button></div>';
+ return '<div class="orbit-screen family-module-home"><section class="orbit-day-control"><div class="row between"><h1>'+esc(title)+'</h1>'+(day!==today()?'<button class="btn secondary" data-action="today">К сегодня</button>':"")+'</div>'+adaptiveWeek(true)+'</section>'+familyOrderedModules().map(id=>tiles.get(id)).filter(Boolean).join("")+familyWeekDigest()+'<button class="family-module-tile" data-action="nav" data-page="settings" data-section="settings-modules"><span class="family-module-symbol">'+icon("gear")+'</span><span><b>Моё рабочее пространство</b><small>Настроить модули</small></span>'+icon("right")+'</button></div>';
 }
 function familyModuleTile(id,label,detail,screen,section){
  return '<button class="family-module-tile" data-module="'+id+'" data-action="nav" data-page="'+screen+'" data-section="'+section+'"><span class="family-module-symbol">'+icon(familyModules.find(m=>m[0]===id)[3])+'</span><span><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right")+'</button>';
@@ -113,6 +122,8 @@ function familyFilterWorkspace(){
  }
 }
 document.addEventListener("click",event=>{
+ const move=event.target.closest("[data-family-move]");
+ if(move){const row=move.closest("[data-module-order]"),sibling=move.dataset.familyMove==="up"?row?.previousElementSibling:row?.nextElementSibling;if(sibling?.matches("[data-module-order]")){if(move.dataset.familyMove==="up")sibling.before(row);else sibling.after(row);row.querySelector("[data-family-move='"+move.dataset.familyMove+"']")?.focus();}return;}
  const button=event.target.closest("[data-family-preset]");
  const form=button?.closest("#familyModulesForm");
  if(!form)return;
@@ -123,8 +134,9 @@ document.addEventListener("submit",event=>{
  event.preventDefault();
  const selected=familyModuleIds.filter(id=>form.elements[id].checked);
  if(!selected.length){notify("Оставьте хотя бы один модуль.");return;}
- try{localStorage.setItem(familyModuleKey,JSON.stringify(selected));}catch{notify("Не удалось сохранить настройки модулей.");return;}
- familyEnabledModules=selected;adaptiveFocus="fuel";
+ const order=familyNormalizeOrder([...form.querySelectorAll("[data-module-order]")].map(row=>row.dataset.moduleOrder));
+ try{localStorage.setItem(familyModuleKey,JSON.stringify(selected));localStorage.setItem(familyModuleOrderKey,JSON.stringify(order));}catch{notify("Не удалось сохранить настройки модулей.");return;}
+ familyEnabledModules=selected;familyModuleOrder=order;adaptiveFocus="fuel";
  atelierSelected.progress=familyDefaultProgress(selected);
  render();notify("Рабочее пространство обновлено. История сохранена.");
 });

@@ -13,6 +13,14 @@ test("module selection is backward compatible and independent",()=>{
  assert.equal(section("progress-body",["body"]),true);assert.equal(section("progress-comparison",["body"]),true);assert.equal(section("progress-comparison",["kitchen"]),false);assert.equal(section("progress-report",["body"]),false);assert.equal(section("progress-comparison",all),true);
 });
 
+test("module order survives changes in enabled modules and ignores obsolete IDs",()=>{
+ const saved={"syto-workspace-modules-v1":JSON.stringify(["nutrition","recovery"]),"syto-workspace-order-v1":JSON.stringify(["recovery","obsolete","nutrition","recovery"])};
+ const x=new Function("localStorage",s.slice(0,s.indexOf("function familyModuleSettings("))+";return {order:familyModuleOrder,ordered:familyOrderedModules,normalize:familyNormalizeOrder};")({getItem:key=>saved[key]||null});
+ assert.deepEqual(Array.from(x.ordered()),["recovery","nutrition"]);
+ assert.deepEqual(Array.from(x.ordered(["body","nutrition","athlete"])),["nutrition","athlete","body"]);
+ assert.deepEqual(Array.from(x.normalize(null)),["nutrition","kitchen","athlete","recovery","body"]);
+});
+
 test("all 31 workspace combinations expose only relevant metrics",()=>{
  const all=["nutrition","kitchen","athlete","recovery","body"];
  const groups={nutrition:"k",athlete:"minutes",recovery:"sleep",body:"weight"};

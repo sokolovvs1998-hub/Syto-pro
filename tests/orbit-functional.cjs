@@ -555,6 +555,18 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.locator("#food-journal").count(),0);
    await setModules(["nutrition","kitchen","athlete","recovery","body"]);await nav("home");await p.locator(".orbit-home").waitFor();
    assert.deepEqual(await state(),before);
+   await nav("settings");await p.locator('[data-signature-target="settings-modules"]').click();
+   await p.locator('[data-module-order="athlete"] [data-family-move="up"]').click();
+   await p.locator('[data-module-order="athlete"] [data-family-move="up"]').click();
+   await p.locator('#familyModulesForm button[type=submit]').click();await nav("home");
+   assert.equal(await p.locator(".family-module-home > .family-module-tile").first().getAttribute("data-module"),"athlete");
+   await p.reload();await p.locator(".family-module-home").waitFor();
+   assert.equal(await p.locator(".family-module-home > .family-module-tile").first().getAttribute("data-module"),"athlete");
+   await nav("settings");await p.locator('[data-signature-target="settings-modules"]').click();
+   await p.locator('[data-module-order="athlete"] [data-family-move="down"]').click();
+   await p.locator('[data-module-order="athlete"] [data-family-move="down"]').click();
+   await p.locator('#familyModulesForm button[type=submit]').click();await nav("home");await p.locator(".orbit-home").waitFor();
+   assert.deepEqual(await state(),before);
  });
  assert.deepEqual(errors,[]);
  }catch(e){console.error("Orbit acceptance failure",await p.evaluate(()=>({page,day,main:document.querySelector("#main")?.innerText.slice(0,300),sheet:document.querySelector("#sheetbody")?.innerText.slice(0,300)})).catch(()=>null));await fs.mkdir("test-results/orbit",{recursive:true});await p.screenshot({path:"test-results/orbit/"+engine.name()+"-functional-failure.png"}).catch(()=>{});throw e;}

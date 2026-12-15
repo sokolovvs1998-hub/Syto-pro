@@ -9,7 +9,7 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
  const engine=process.env.SYTO_BROWSER==="webkit"?webkit:chromium,browser=await engine.launch();t.after(()=>browser.close());
  await fs.mkdir(screens,{recursive:true});
- for(const width of [320,390,430]){
+ for(const width of [320,360,390,412,430]){
   const context=await browser.newContext({viewport:{width,height:844},hasTouch:true,locale:"ru-RU",timezoneId:"Europe/Moscow"});
   try{
    const page=await context.newPage(),errors=[];page.on("pageerror",e=>{errors.push(String(e));console.error("Orbit pageerror:",e.stack||String(e));});
@@ -48,11 +48,11 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator('[data-home-preset="plain"]').click();
    await page.locator('#homeStyleForm button[type="submit"]').click();
    await page.locator("#sheet").waitFor({state:"hidden"});
-   await check("home");await circle(".orbit-hero-ring");await circle(".orbit-hero-ring .orbit-circle");
+   await check("home");await circle('.orbit-home button.orbit-hero-ring[aria-label="Открыть дневник питания"]');await circle('.orbit-home button.orbit-hero-ring .orbit-circle');
    assert.equal(await page.evaluate(async()=>{const img=new Image();img.src="./assets/orbit/planet.svg";try{await img.decode();return img.naturalWidth>0;}catch{return false;}}),true,"local planet artwork must decode");
    assert.equal(await page.locator(".family-quick button").count(),4);
    assert.equal(await page.locator("html").getAttribute("data-orbit-accent"),"green");
-   await page.locator(".orbit-hero-ring").click();await page.locator(".family-food-summary").waitFor();
+   await page.getByRole("button",{name:"Открыть дневник питания"}).click();await page.locator(".family-food-summary").waitFor();
    await page.locator('#nav [data-page="home"]').click();
    await page.locator('.family-quick [data-section="food-recipes"]').click();await page.locator("#food-recipes").waitFor({state:"visible"});await check("recipes");
    await page.locator('#nav [data-page="home"]').click();
@@ -106,4 +106,6 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    assert.deepEqual(errors,[]);
   }catch(error){const page=context.pages()[0];if(page){console.error("Failed width",width,await page.evaluate(()=>({view:document.documentElement.dataset.orbitPage,active:document.activeElement?.outerHTML.slice(0,300),main:document.querySelector("#main")?.innerText.slice(0,400)})).catch(()=>null));await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-failure.png")}).catch(()=>{});}throw error;}finally{await context.close();}
  }
+ const wide=await browser.newContext({viewport:{width:1024,height:768},locale:"ru-RU"});
+ try{const page=await wide.newPage();await page.goto("http://127.0.0.1:"+server.address().port+"/preview/");await page.locator(".organic-energy").waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"wide home overflows");await page.screenshot({path:path.join(screens,engine.name()+"-1024-organic-home.png"),animations:"disabled"});}finally{await wide.close();}
 });

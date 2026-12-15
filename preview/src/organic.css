@@ -86,6 +86,20 @@
 @media(max-width:355px){.organic-energy{padding:12px!important}.organic-ticks{gap:2px}.organic-energy-percent b{font-size:21px}.organic-rhythm .orbit-recovery-link,.organic-rhythm .organic-sport-link{padding:10px}.organic-water>div:first-child strong{font-size:18px}.organic-water .btn{padding-inline:6px}.organic-energy .family-macro-tracks{gap:6px}.organic-energy .family-macro b{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.organic-energy *,.organic-rhythm *{animation:none!important;transition:none!important}}
 
+/* Keep portions visible in the everyday journal; the existing row opens the real editor. */
+.orbit-meal-entries{padding:0 14px 4px;min-width:0}
+.orbit-meal-entries .atelier-food-row{margin:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+.orbit-meal-entries .atelier-food-face{min-height:48px;padding:8px 2px;background:transparent;min-width:0}
+.orbit-meal-entries .atelier-food-name{min-width:0}
+.orbit-meal-entries .atelier-food-name b{overflow-wrap:anywhere}
+.orbit-meal-entries>small{display:block;padding:8px 0;color:var(--muted)}
+.family-module-order{display:grid;gap:8px}
+.family-module-order-row{display:flex;align-items:center;gap:8px;min-width:0}
+.family-module-order-row>.atelier-switch-row{flex:1;min-width:0}
+.family-order-actions{display:flex;gap:3px;flex:none}
+.family-order-actions button{width:34px;height:42px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--ink);font-size:20px;cursor:pointer}
+.family-order-actions button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .organic-energy .btn.secondary{background:#ffffff15;border-color:#ffffff35;color:#f8f7eb}
 .orbit-themes .orbit-theme-organic{background:#f5f3eb;color:#263027}
 .orbit-themes .orbit-theme-organic-dark{background:#263027;color:#edf0e6}

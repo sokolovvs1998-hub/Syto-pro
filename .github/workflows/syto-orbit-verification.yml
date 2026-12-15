@@ -1,7 +1,7 @@
 name: SYTO Orbit verification
 on:
   push:
-    branches: [develop/atelier-design, develop/core-experience, develop/family-beta-design, develop/family-beta-integrated, develop/mobile-performance, develop/organic-integration]
+    branches: [develop/atelier-design, develop/core-experience, develop/family-beta-design, develop/family-beta-integrated, develop/mobile-performance, develop/organic-integration, develop/unified-experience]
     paths:
       - 'preview/**'
       - 'tests/**'
