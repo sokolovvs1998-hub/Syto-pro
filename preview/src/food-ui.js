@@ -940,15 +940,19 @@ function recipeCards() {
 }
 const kitchenQuickIngredients=["Яйца","Курица","Картофель","Помидоры","Огурцы","Морковь","Лук","Рис","Гречка","Макароны","Молоко","Творог","Сыр","Шампиньоны"];
 function recipeIngredientFinder(){
-  return '<details class="food-details" data-orbit-remember="kitchen-ingredients"><summary>Что приготовить из того, что есть?</summary><form id="recipeIngredientForm"><p class="muted">Выберите продукты или перечислите через запятую. Это разовый поиск, не учёт запасов.</p><label>Продукты дома<input name="ingredients" required maxlength="500" placeholder="Рис, яйца, помидоры"></label><div class="row wrap" aria-label="Быстрый выбор продуктов">'+kitchenQuickIngredients.map(name=>'<button class="btn secondary" type="button" data-kitchen-ingredient="'+esc(name)+'" aria-pressed="false">'+esc(name)+'</button>').join("")+'</div><div class="row wrap"><button class="btn secondary" type="submit">Подобрать блюда</button><button class="btn plain" type="button" data-kitchen-clear>Очистить</button></div></form><div id="recipeIngredientResults" aria-live="polite"></div></details>';
+  return '<details class="food-details" data-orbit-remember="kitchen-ingredients"><summary>Что приготовить из того, что есть?</summary><form id="recipeIngredientForm"><p class="muted">Выберите продукты или перечислите через запятую. Это разовый поиск, не учёт запасов.</p><label>Продукты дома<input name="ingredients" maxlength="500" placeholder="Рис, яйца, помидоры"></label><div class="row wrap" aria-label="Быстрый выбор продуктов">'+kitchenQuickIngredients.map(name=>'<button class="btn secondary" type="button" data-kitchen-ingredient="'+esc(name)+'" aria-pressed="false">'+esc(name)+'</button>').join("")+'</div><div class="grid"><label>Калории на порцию, до<input name="maxEnergy" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Любые"></label><label>Белок на порцию, от (г)<input name="minProtein" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="Любой"></label></div><label>Сортировка<select name="sort"><option value="match">По совпадению продуктов</option><option value="energy">Меньше калорий</option><option value="protein">Больше белка</option></select></label><div class="row wrap"><button class="btn secondary" type="submit">Подобрать блюда</button><button class="btn plain" type="button" data-kitchen-clear>Очистить</button></div></form><div id="recipeIngredientResults" aria-live="polite"></div></details>';
 }
-function recipeIngredientResults(recipes,query,limited=false,mode="all"){
-  const matches=Plan.recipeMatches(recipes,query),filtered=Plan.filterRecipeMatches(matches,mode),rows=filtered.slice(0,20);
+function recipeIngredientResults(recipes,query,limited=false,mode="all",options={}){
+  const hasTerms=Plan.ingredientTerms(query).length>0;
+  const matches=Plan.kitchenMatches(recipes,query,options),filtered=Plan.filterRecipeMatches(matches,hasTerms?mode:"all"),rows=filtered.slice(0,20);
+  const nutrition=r=>r.nutrition?'<p class="muted">'+fmt(r.nutrition.k,1)+' ккал · Б '+fmt(r.nutrition.p,1)+' / Ж '+fmt(r.nutrition.f,1)+' / У '+fmt(r.nutrition.c,1)+' г · '+(r.kind==="starter"?"на заготовку (1 расчётная порция)":"на порцию")+'</p>':"";
+  const coverage=r=>hasTerms?'<small>'+r.found.length+' из '+(r.found.length+r.missing.length)+'</small>':"";
+  const ingredients=r=>hasTerms?'<progress max="'+(r.found.length+r.missing.length)+'" value="'+r.found.length+'" aria-label="Совпадение названий ингредиентов"></progress><p class="muted">Совпало: '+esc(r.found.join(", "))+'</p><p>'+(r.missing.length?'Не указаны: '+esc(r.missing.join(", ")):"Все названия ингредиентов совпали")+'</p>':'<p class="muted">Состав: '+esc(r.ingredients.join(", "))+'</p>';
   return (limited?'<p class="muted">Часть заготовок недоступна в текущем каталоге.</p>':"")+
-    '<div class="row wrap" aria-label="Фильтр блюд">'+[["all","Все",matches.length],["complete","Полные совпадения",Plan.filterRecipeMatches(matches,"complete").length],["near","До 2 недостающих",Plan.filterRecipeMatches(matches,"near").length]].map(([key,label,count])=>'<button type="button" class="btn secondary" data-kitchen-filter="'+key+'" aria-pressed="'+(mode===key)+'">'+label+' · '+count+'</button>').join("")+'</div>'+
+    (hasTerms?'<div class="row wrap" aria-label="Фильтр блюд">'+[["all","Все",matches.length],["complete","Полные совпадения",Plan.filterRecipeMatches(matches,"complete").length],["near","До 2 недостающих",Plan.filterRecipeMatches(matches,"near").length]].map(([key,label,count])=>'<button type="button" class="btn secondary" data-kitchen-filter="'+key+'" aria-pressed="'+(mode===key)+'">'+label+' · '+count+'</button>').join("")+'</div>':"")+
     (filtered.length>20?'<p class="muted">Показано 20 из '+filtered.length+' вариантов.</p>':"")+
-    (rows.length?rows.map(r=>'<article class="entry"><div class="row between wrap"><b>'+esc(r.name)+'</b><small>'+r.found.length+' из '+(r.found.length+r.missing.length)+'</small></div><progress max="'+(r.found.length+r.missing.length)+'" value="'+r.found.length+'" aria-label="Совпадение названий ингредиентов"></progress><p class="muted">Совпало: '+esc(r.found.join(", "))+'</p><p>'+ (r.missing.length?'Не указаны: '+esc(r.missing.join(", ")):"Все названия ингредиентов совпали")+'</p><button type="button" class="btn secondary full" '+(r.kind==="starter"?'data-action="recipe-starter" data-index="'+r.index+'"':'data-action="recipe-edit" data-id="'+esc(r.id)+'"')+'>Открыть состав</button></article>').join(""):'<p class="notice">Нет блюд по этому фильтру. Попробуйте другие продукты или покажите все варианты.</p>')+
-    '<p class="muted">Проверяются названия, а не количество, срок годности или состояние продуктов. Состав и ограничения питания проверьте перед приготовлением.</p>';
+    (rows.length?rows.map(r=>'<article class="entry"><div class="row between wrap"><b>'+esc(r.name)+'</b>'+coverage(r)+'</div>'+nutrition(r)+ingredients(r)+'<button type="button" class="btn secondary full" '+(r.kind==="starter"?'data-action="recipe-starter" data-index="'+r.index+'"':'data-action="recipe-edit" data-id="'+esc(r.id)+'"')+'>Открыть состав</button></article>').join(""):'<p class="notice">Нет блюд по этим условиям. Попробуйте изменить продукты или ограничения.</p>')+
+    '<p class="muted">Пищевая ценность расчётная; блюда с неизвестным показателем исключаются из соответствующего фильтра. Проверяются названия, а не количество, срок годности или состояние продуктов. Состав и ограничения питания проверьте перед приготовлением.</p>';
 }
 function syncKitchenIngredients(form){
   const terms=Plan.ingredientTerms(form.elements.ingredients.value);
@@ -969,10 +973,10 @@ document.addEventListener("click",event=>{
   if(!form)return;
   if(button.hasAttribute("data-kitchen-filter")){
     const host=document.getElementById("recipeIngredientResults"),data=host?.recipeSearchData;
-    if(data)host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited,button.dataset.kitchenFilter);
+    if(data)host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited,button.dataset.kitchenFilter,data.options);
     return;
   }
-  form.elements.ingredients.value=button.hasAttribute("data-kitchen-clear")?"":Plan.toggleIngredient(form.elements.ingredients.value,button.dataset.kitchenIngredient);
+  if(button.hasAttribute("data-kitchen-clear"))form.reset();else form.elements.ingredients.value=Plan.toggleIngredient(form.elements.ingredients.value,button.dataset.kitchenIngredient);
   resetKitchenResults(form);
 });
 document.addEventListener("submit",async event=>{
@@ -982,18 +986,19 @@ document.addEventListener("submit",async event=>{
   const host=document.getElementById("recipeIngredientResults"),query=form.elements.ingredients.value;
   if(!host)return;
   const token=Symbol();host.recipeSearchToken=token;host.recipeSearchData=null;
-  if(!Plan.ingredientTerms(query).length){host.textContent="Укажите хотя бы один продукт.";return;}
+  const options={maxEnergy:form.elements.maxEnergy.valueAsNumber,minProtein:form.elements.minProtein.valueAsNumber,sort:form.elements.sort.value};
+  if(!Plan.ingredientTerms(query).length&&!Number.isFinite(options.maxEnergy)&&!Number.isFinite(options.minProtein)){host.textContent="Укажите продукт или ограничение по пищевой ценности.";return;}
   host.textContent="Подбираем блюда…";
   const catalog=new Map(C.products.map(p=>[p.sourceId,p]));
   if(recipeStarters.some(r=>r.items.some(([id])=>!catalog.has(id)))){
     try{for(const p of await SytoArchive.load())catalog.set(p.sourceId,p);}catch{}
   }
   if(!host.isConnected||host.recipeSearchToken!==token)return;
-  const saved=(S.recipes||[]).map(r=>({kind:"saved",id:r.id,name:r.name,ingredients:r.items.map(i=>i.product.name)}));
-  const starters=recipeStarters.flatMap((r,index)=>r.items.every(([id])=>catalog.has(id))?[{kind:"starter",index,name:r.name,ingredients:r.items.map(([id])=>catalog.get(id).name)}]:[]);
-  const data={recipes:[...saved,...starters],query,limited:starters.length!==recipeStarters.length};
+  const saved=(S.recipes||[]).map(r=>({kind:"saved",id:r.id,name:r.name,ingredients:r.items.map(i=>i.product.name),nutrition:Plan.kitchenNutrition(r.items,r.servings)}));
+  const starters=recipeStarters.flatMap((r,index)=>r.items.every(([id])=>catalog.has(id))?[{kind:"starter",index,name:r.name,ingredients:r.items.map(([id])=>catalog.get(id).name),nutrition:Plan.kitchenNutrition(r.items.map(([id,grams])=>({product:catalog.get(id),grams})),1)}]:[]);
+  const data={recipes:[...saved,...starters],query,options,limited:starters.length!==recipeStarters.length};
   host.recipeSearchData=data;
-  host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited);
+  host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited,"all",options);
 });
 function recipesPanel() {
   const organic=typeof orbitOrganic==="function"&&orbitOrganic();
