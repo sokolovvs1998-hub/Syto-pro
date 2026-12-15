@@ -1,10 +1,11 @@
 "use strict";
 // Orbit visual layer — approved artwork, no synthetic health measurements.
 const ORBIT_KEY="syto-orbit-layout-v1";
-let orbitTheme="orbit",orbitAccent="green",orbitEffects=true;
-try{const p=JSON.parse(localStorage.getItem(ORBIT_KEY)||"null");if(p){if(["orbit","light","amber","atelier","sport"].includes(p.theme))orbitTheme=p.theme;if(["violet","blue","cyan","green","amber","pink"].includes(p.accent))orbitAccent=p.accent;orbitEffects=p.effects!==false;}}catch{}
-function orbitEnabled(){return ["orbit","light","amber"].includes(orbitTheme);}
-function orbitApply(){const el=document.documentElement;el.dataset.orbit=orbitEnabled()?orbitTheme:"off";el.dataset.orbitAccent=orbitAccent;el.dataset.orbitEffects=String(orbitEffects);if(orbitEnabled())el.dataset.theme=orbitTheme==="light"?"light":"dark";else swissLayout=orbitTheme==="sport";}
+let orbitTheme="organic",orbitAccent="green",orbitEffects=true;
+try{const p=JSON.parse(localStorage.getItem(ORBIT_KEY)||"null");if(p){if(["organic","organic-dark","orbit","light","amber","atelier","sport"].includes(p.theme))orbitTheme=p.theme;if(["violet","blue","cyan","green","amber","pink"].includes(p.accent))orbitAccent=p.accent;orbitEffects=p.effects!==false;}}catch{}
+function orbitOrganic(){return ["organic","organic-dark"].includes(orbitTheme);}
+function orbitEnabled(){return orbitOrganic()||["orbit","light","amber"].includes(orbitTheme);}
+function orbitApply(){const el=document.documentElement;el.dataset.orbit=orbitEnabled()?orbitTheme:"off";el.dataset.orbitAccent=orbitAccent;el.dataset.orbitEffects=String(orbitEffects);if(orbitEnabled())el.dataset.theme=["light","organic"].includes(orbitTheme)?"light":"dark";else swissLayout=orbitTheme==="sport";}
 function orbitSave(){try{localStorage.setItem(ORBIT_KEY,JSON.stringify({theme:orbitTheme,accent:orbitAccent,effects:orbitEffects}));}catch{}}
 let orbitSleepTab="sleep";
 function orbitVal(v,d=0){return Number.isFinite(v)?num(v,d):"—";}
@@ -45,6 +46,7 @@ function orbitQuickIcon(kind){
 }
 // The editor and home share exactly the same card markup and real readings.
 function orbitEnergyCard(t,g,style,preview=false){
+ if(orbitOrganic())return organicEnergyCard(t,g,style,preview);
  const hasGoal=Number.isFinite(g.k)&&g.k>0,calories=Number.isFinite(t?.k)?num(t.k):"—";
  const backdrop=style&&style.preset!=="plain"?adaptiveBackdrop(style):"";
  const ring=orbitCircle(preview?"style-preview":"home",orbitRatio(t?.k,g.k))+'<span class="orbit-ring-center"><strong>'+calories+'</strong><small>ккал</small><small>'+(hasGoal?"из "+num(g.k):"Цель не задана")+'</small></span>';
@@ -52,6 +54,7 @@ function orbitEnergyCard(t,g,style,preview=false){
 }
 function orbitHome(){
  if(adaptiveFocus==="recover")return orbitSleepPage();
+ if(orbitOrganic())return organicHome();
  const t=recorded(day)?totals(day):null,g=goalsAt(day),v=orbitReading(day);
  const title=day===today()?"Сегодня":day===shift(today(),-1)?"Вчера":day===shift(today(),1)?"Завтра":dateLabel(day);
  const calories=Number.isFinite(t?.k)?num(t.k):"—";
@@ -181,10 +184,10 @@ function orbitMealList(){
  }).join("")}<details class="orbit-extra" data-orbit-remember="meal-details"><summary>Подробные записи и фото блюд</summary>${meals()}</details></section>`;
 }
 function orbitAppearance(){
- return `<section class="orbit-appearance"><h2>Оформление</h2><div class="orbit-themes">${[["orbit","Orbit","Графит и изумруд"],["light","Light","Светлая тема"],["amber","Amber","Тёплая тема"]].map(([k,l,d])=>`<button type="button" data-action="orbit-theme" data-orbit-theme="${k}" aria-pressed="${orbitTheme===k}" class="orbit-theme-${k}"><i></i><b>${l}</b><small>${d}</small></button>`).join("")}</div><h3>Акцентный цвет</h3><div class="orbit-colors">${["violet","blue","cyan","green","amber","pink"].map(k=>`<button type="button" data-action="orbit-accent" data-orbit-accent="${k}" aria-label="${{violet:"Фиолетовый",blue:"Синий",cyan:"Голубой",green:"Зелёный",amber:"Янтарный",pink:"Розовый"}[k]}" aria-pressed="${orbitAccent===k}"></button>`).join("")}</div><div class="orbit-pref-list"><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Эффекты и анимации</b></span><input class="atelier-switch" type="checkbox" role="switch" id="orbitEffects" ${orbitEffects?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label><button class="atelier-settings-link" data-home-style><span><b>Фоновое изображение</b><small>Своё фото или заводской фон</small></span>${icon("right")}</button></div><details class="orbit-extra" data-orbit-remember="other-themes"><summary>Другие стили</summary><div class="row wrap"><button class="btn secondary" type="button" data-action="orbit-theme" data-orbit-theme="atelier">Atelier</button><button class="btn secondary" type="button" data-action="orbit-theme" data-orbit-theme="sport">Sport</button></div></details></section>`;
+ return `<section class="orbit-appearance"><h2>Оформление</h2><div class="orbit-themes">${[["organic","Organic","Жемчуг и олива"],["organic-dark","Organic Night","Тёмный природный стиль"],["orbit","Orbit","Графит и изумруд"],["light","Light","Светлая тема"],["amber","Amber","Тёплая тема"]].map(([k,l,d])=>`<button type="button" data-action="orbit-theme" data-orbit-theme="${k}" aria-pressed="${orbitTheme===k}" class="orbit-theme-${k}"><i></i><b>${l}</b><small>${d}</small></button>`).join("")}</div><h3>Акцентный цвет</h3><p class="muted">${orbitOrganic()?"Organic использует фирменную природную палитру. Эти акценты применяются в других стилях.":""}</p><div class="orbit-colors">${["violet","blue","cyan","green","amber","pink"].map(k=>`<button type="button" data-action="orbit-accent" data-orbit-accent="${k}" aria-label="${{violet:"Фиолетовый",blue:"Синий",cyan:"Голубой",green:"Зелёный",amber:"Янтарный",pink:"Розовый"}[k]}" aria-pressed="${orbitAccent===k}"></button>`).join("")}</div><div class="orbit-pref-list"><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Эффекты и анимации</b></span><input class="atelier-switch" type="checkbox" role="switch" id="orbitEffects" ${orbitEffects?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label><button class="atelier-settings-link" data-home-style><span><b>Фоновое изображение</b><small>Своё фото или заводской фон</small></span>${icon("right")}</button></div><details class="orbit-extra" data-orbit-remember="other-themes"><summary>Другие стили</summary><div class="row wrap"><button class="btn secondary" type="button" data-action="orbit-theme" data-orbit-theme="atelier">Atelier</button><button class="btn secondary" type="button" data-action="orbit-theme" data-orbit-theme="sport">Sport</button></div></details></section>`;
 }
 function orbitSelectTheme(value){
- if(!["orbit","light","amber","atelier","sport"].includes(value))return false;
+ if(!["organic","organic-dark","orbit","light","amber","atelier","sport"].includes(value))return false;
  orbitTheme=value;orbitSave();render();return true;
 }
 function orbitSelectAccent(value){
@@ -199,7 +202,7 @@ document.addEventListener("change",e=>{if(e.target.id==="orbitEffects"){orbitEff
 
 /* Orbit program, analytics and body presentation. All readings preserve their actual provenance. */
 function orbitAnatomyArt(){
- const gender=S.person?.sex==="f"?"female":"male",image=window.SytoAtelierAnatomy?.[gender]?.images?.[orbitTheme==="light"?"front-light":"front-dark"];
+ const gender=S.person?.sex==="f"?"female":"male",image=window.SytoAtelierAnatomy?.[gender]?.images?.[["light","organic"].includes(orbitTheme)?"front-light":"front-dark"];
  return image?`<svg class="orbit-body-art" viewBox="0 0 361.16 541.87" role="img" aria-label="Справочная анатомическая модель"><image width="361.16" height="541.87" href="${esc(image)}"/></svg>`:"";
 }
 function orbitTrainingHero(){
@@ -238,3 +241,40 @@ function orbitNavigateSleep(){if(!familyHasModule("recovery"))return;adaptiveFoc
 function orbitNavigateHome(){adaptiveFocus="fuel";page="home";render();window.scrollTo(0,0);}
 
 function orbitOpenAnalyticsDay(date){if(!validDate(date)||date>today())return;day=date;orbitNavigateSleep();}
+
+/* Organic: presentation only, uses existing diary and health state. */
+function organicEnergyReading(t,g){
+ const k=Number.isFinite(t?.k)&&t.k>=0?t.k:null;
+ const goal=Number.isFinite(g?.k)&&g.k>0?g.k:null;
+ const ratio=k!==null&&goal!==null?k/goal:null;
+ return {k,goal,ratio,value:ratio!==null?Math.abs(goal-k):k,note:ratio!==null?(k>goal?"Сверх дневной цели":"Осталось до цели"):k!==null?"Записано за день":t?"Калорийность не уточнена":"Нет записей питания"};
+}
+function organicEnergyCard(t,g,style,preview=false){
+ const e=organicEnergyReading(t,g);
+ const title=e.value===null?"—":num(e.value);
+ const main='<div class="organic-energy-main"><div><strong class="organic-energy-number">'+title+(e.value===null?"":'<small>ккал</small>')+'</strong><span class="organic-energy-copy">'+esc(e.note)+'</span></div><div class="organic-energy-percent"><b>'+(e.ratio===null?"—":num(Math.round(e.ratio*100))+"%")+'</b><span>от цели</span></div></div>';
+ const ticks='<div class="organic-ticks" role="img" aria-label="'+esc(e.ratio===null?"Нет данных для расчёта доли цели":num(Math.round(e.ratio*100))+" процентов цели")+'">'+Array.from({length:30},(_,i)=>'<i style="--filled:'+Math.max(0,Math.min(1,(e.ratio??0)*30-i))*100+'%"></i>').join("")+'</div>';
+ const backdrop=style&&style.preset!=="plain"?adaptiveBackdrop(style):"";
+ return '<div class="family-energy-card organic-energy'+(preview?' family-energy-preview':'')+'">'+backdrop+'<div class="family-energy-heading"><h2>Энергия дня</h2>'+(preview?"":'<button type="button" class="iconbtn" data-home-style aria-label="Настроить фон карточки">'+icon("gear")+'</button>')+'</div>'+(preview?main:'<button type="button" class="organic-energy-open" data-action="nav" data-page="food" data-section="food-journal" aria-label="Открыть дневник питания">'+main+'</button>')+ticks+'<div class="organic-energy-captions"><span><b>'+orbitVal(e.k)+'</b> записано</span><span>цель <b>'+orbitVal(e.goal)+'</b></span></div>'+orbitMacroTracks(t,g||{})+(e.goal===null&&!preview?'<button class="btn secondary full" data-action="nav" data-page="settings" data-section="settings-profile">Настроить цель</button>':'')+'</div>';
+}
+function organicWaterMarkup(date,ml){
+ const goal=goalsAt(date).water;
+ const known=Number.isFinite(goal)&&goal>0;
+ const ratio=known?ml/goal:null;
+ return '<div class="adaptive-water organic-water"><div><small>Вода'+(ratio===null?"":" · "+num(Math.round(ratio*100))+"%")+'</small><strong>'+num(ml)+' <small>'+(known?"/ "+num(goal)+" мл":"мл")+'</small></strong></div><button type="button" class="btn secondary" data-action="water" data-delta="250" aria-label="Добавить 250 мл">+250 мл</button><button type="button" class="iconbtn" data-action="water" data-delta="-250" aria-label="Убрать 250 мл" '+(ml>0?"":"disabled")+'>−</button>'+(known?'<div class="organic-water-track" role="img" aria-label="'+esc(num(ml)+" из "+num(goal)+" мл")+'">'+Array.from({length:10},(_,i)=>'<i style="--filled:'+Math.max(0,Math.min(1,ratio*10-i))*100+'%"></i>').join("")+'</div>':'')+'</div>';
+}
+function organicHome(){
+ const t=recorded(day)?totals(day):null,g=goalsAt(day),v=orbitReading(day);
+ const title=day===today()?"Сегодня":day===shift(today(),-1)?"Вчера":day===shift(today(),1)?"Завтра":dateLabel(day);
+ const work=daySport(day),live=day===today()?readLive():null,planned=scheduledTraining(day);
+ const sportName=live?.name||(work.length?num(work.length)+" зан.":planned.length?"По плану":"Тренировка");
+ const sportNote=live?"В процессе":work.length?"Записано за день":planned.length?"Запланировано":"Нет записей";
+ const recovery=showWidget("recovery")?'<button type="button" class="orbit-recovery-link" data-action="orbit-sleep"><span class="orbit-orb-icon">☾</span><span><small>Восстановление</small><b>'+orbitSleepText(v.sleep)+'</b><small class="family-readiness">Готовность: <strong>'+(Number.isFinite(v.r.readiness)?num(v.r.readiness)+"/5":"—")+'</strong> · самооценка</small></span>'+icon("right")+'</button>':'';
+ const sport=showWidget("sport")?'<button type="button" class="organic-sport-link" data-action="nav" data-page="sport" data-section="sport-today">'+icon("sport")+'<small>Активность</small><b>'+esc(sportName)+'</b><small>'+esc(sportNote)+(Number.isFinite(v.steps)?" · "+num(v.steps)+" шаг.":"")+'</small></button>':'';
+ return '<div class="orbit-screen orbit-home organic-home"><section class="orbit-day-control" aria-label="Дата дневника"><div class="row between orbit-day-heading"><h1><strong>'+esc(title)+'</strong></h1>'+(day!==today()?'<button type="button" class="btn secondary" data-action="today">К сегодня</button>':'')+'</div>'+adaptiveWeek(true)+'</section>'+
+ '<section class="orbit-hero">'+orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null)+'</section>'+
+ '<div class="family-quick" aria-label="Быстрые действия"><button type="button" data-action="addfood">'+icon("plus")+'<span>Записать еду</span></button><button type="button" data-action="scan-direct">'+orbitQuickIcon("scan")+'<span>Штрихкод</span></button><button type="button" data-action="nav" data-page="food" data-section="food-recipes">'+orbitQuickIcon("recipe")+'<span>Рецепты</span></button><button type="button" data-action="orbit-favorites">'+orbitQuickIcon("star")+'<span>Избранное</span></button></div>'+
+ everydayWater(day)+((recovery||sport)?'<h2 class="organic-rhythm-heading">Ваш ритм</h2><div class="organic-rhythm">'+recovery+sport+'</div>':'')+
+ (showWidget("sport")?'<button type="button" class="btn secondary full" data-action="athlete-start">'+icon("sport")+' '+(live?"Продолжить тренировку":"Начать тренировку")+'</button>':'')+
+ familyWeekDigest()+(showWidget("coach")?orbitCoachPanel():"")+'<details class="orbit-extra" data-orbit-remember="day-metrics"><summary>Показатели и планирование</summary>'+adaptiveMetrics(day,{omitWater:true})+dayWorkspace(day)+'</details></div>';
+}
