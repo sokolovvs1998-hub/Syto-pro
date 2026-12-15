@@ -1605,6 +1605,8 @@ function validRecipe(r) {
     r &&
     str(r.id) &&
     str(r.name) &&
+    (r.instructions === undefined || (typeof r.instructions === "string" && r.instructions.length <= 4000)) &&
+    (r.prepMinutes === undefined || (Number.isInteger(r.prepMinutes) && finite(r.prepMinutes, 1, 1440))) &&
     finite(r.cooked, 1, 50000) &&
     Number.isInteger(r.servings) &&
     finite(r.servings, 1, 1000) &&
