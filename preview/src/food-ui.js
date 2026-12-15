@@ -927,11 +927,13 @@ function recipeCards() {
     const favorite=favorites.has(recipe.id),stats=usage.get(recipe.id);
     const product=recipeCalc(recipe).product;
     const serving=product.portion,energy=product.k===null?null:product.k*serving/100;
-    return `<article class="entry family-recipe-card"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
+    const organic=typeof orbitOrganic==="function"&&orbitOrganic();
+    const nutrients=organic?`<div class="organic-recipe-nutrients">${[["Б",product.p],["Ж",product.f],["У",product.c]].map(([label,value])=>`<span>${label} <b>${fmt(Number.isFinite(value)&&Number.isFinite(serving)?value*serving/100:null,1)}</b> г</span>`).join("")}</div>`:"";
+    return `<article class="entry family-recipe-card${organic?" organic-recipe-card":""}"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
       <p class="muted">Порция ${num(serving,1)} г · ${fmt(energy,1)} ккал</p>
       ${stats?.last?`<p class="muted">В дневнике: ${stats.dates.size} дн. · ${dateLabel(stats.last)}</p>`:""}</div>
       <button class="iconbtn" data-action="recipe-star" data-id="${esc(recipe.id)}" aria-label="В избранном: ${esc(recipe.name)}" aria-pressed="${favorite}">${favorite?"★":"☆"}</button></div>
-      <div class="row wrap family-recipe-actions">${diary?`<button class="btn" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button>`:""}${kitchen?`<button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button>`:""}</div>
+      ${nutrients}<div class="row wrap family-recipe-actions">${diary?`<button class="btn" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button>`:""}${kitchen?`<button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button>`:""}</div>
       <details class="food-details family-recipe-more"><summary>Состав и действия</summary><p class="muted">${fmt(product.k,1)} ккал/100 г · ${recipe.items.length} ингредиентов</p><p>${esc(recipe.items.slice(0,5).map(item=>item.product.name).join(", "))}${recipe.items.length>5?" и ещё "+(recipe.items.length-5):""}</p>
       <div class="row wrap"><button class="btn plain" data-action="recipe-edit" data-id="${esc(recipe.id)}" aria-label="Редактировать">Изменить</button><button class="btn plain" data-action="recipe-duplicate" data-id="${esc(recipe.id)}" aria-label="Копировать рецепт">Копия</button></div></details></article>`;
   }).join("");
@@ -994,7 +996,9 @@ document.addEventListener("submit",async event=>{
   host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited);
 });
 function recipesPanel() {
-  return `<section class="card evo-section" id="food-recipes" tabindex="-1"><div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
+  const organic=typeof orbitOrganic==="function"&&orbitOrganic();
+  const intro=organic?`<div class="organic-kitchen-hero"><div class="organic-kitchen-copy"><small>КУХНЯ · МОЯ КОЛЛЕКЦИЯ</small><h3>Готовьте по-своему.</h3><p>Состав блюда, порции и план питания — в одном месте.</p><div class="organic-kitchen-count"><b>${num(S.recipes?.length||0)}</b><span>сохранено</span><b>${num(recipeStarters.length)}</b><span>заготовок</span></div></div><svg aria-hidden="true" viewBox="0 0 180 180" class="organic-kitchen-art"><circle cx="100" cy="92" r="70" fill="#f3e9d6" stroke="#d3b897" stroke-width="2"/><circle cx="100" cy="92" r="56" fill="none" stroke="#b39779"/><g transform="rotate(-24 100 92)"><path d="M66 126Q89 75 132 45" fill="none" stroke="#637c50" stroke-width="2.5" stroke-linecap="round"/><g fill="#82956b" stroke="#637c50"><path d="M86 94Q53 63 48 85Q58 110 86 94Z"/><path d="M86 94Q130 92 127 67Q98 66 86 94Z"/><path d="M103 75Q72 43 70 61Q73 83 103 75Z"/><path d="M103 75Q145 77 141 54Q114 51 103 75Z"/><path d="M118 59Q113 31 129 36Q142 49 118 59Z"/></g><circle cx="119" cy="113" r="16" fill="#c28562"/><circle cx="119" cy="113" r="11" fill="#ddb292"/><path d="M119 102v22m-11-11h22" stroke="#c28562" stroke-width="1.5"/></g></svg></div>`:"";
+  return `<section class="card evo-section${organic?" organic-kitchen":""}" id="food-recipes" tabindex="-1">${intro}<div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
     ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}${recipeIngredientFinder()}${recipeStarterCards()}</section>`;
 }
 function scaleRecipeDraft(form) {
