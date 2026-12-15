@@ -495,6 +495,10 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
  await scenario("recipe: live nutrition preview, portion logging and immutable historical nutrition",async()=>{
    await nav("food");await p.locator('[data-signature-target="food-recipes"]').click();await action("recipe-new");
    await p.locator('#recipeForm [name="title"]').fill("Домашний рис — тест");
+   const preparation=p.locator("#recipeForm .kitchen-guide");
+   if(!(await preparation.evaluate(el=>el.open)))await preparation.locator("summary").click();
+   await p.locator('#recipeForm [name="prepMinutes"]').fill("15");
+   await p.locator('#recipeForm [name="instructions"]').fill("Промыть рис.\nПриготовить до мягкости.");
    await p.locator("#recipeSearch").fill("рис длиннозёрный отварной");
    await p.locator('[data-action="recipe-add"][data-id="sr28-20445"]').click();
    await p.locator("#recipeRows input[type=number]").first().fill("200");
@@ -507,6 +511,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator('#recipeForm button[type="submit"]').click();await stable();
    const recipe=await p.evaluate(()=>S.recipes.find(x=>x.name==="Домашний рис — тест"));
    assert.ok(recipe);assert.equal(recipe.cooked,250);
+   assert.equal(recipe.prepMinutes,15);assert.equal(recipe.instructions,"Промыть рис.\nПриготовить до мягкости.");
    await p.locator('[data-action="addcustom"][data-id="'+recipe.id+'"]:visible').first().click();
    assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"125");
    await p.locator('#batchForm button[type="submit"]').click();await stable();
@@ -516,6 +521,8 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const edit=p.locator('[data-action="recipe-edit"][data-id="'+recipe.id+'"]');
    await edit.locator("xpath=ancestor::details[1]/summary").click();
    await edit.click();
+   assert.equal(await p.locator('#recipeForm [name="prepMinutes"]').inputValue(),"15");
+   assert.equal(await p.locator('#recipeForm [name="instructions"]').inputValue(),"Промыть рис.\nПриготовить до мягкости.");
    await p.locator('#recipeForm [name="cooked"]').fill("300");
    await p.locator('#recipeForm button[type="submit"]').click();await stable();
    const after=await p.evaluate(id=>({saved:S.food.find(x=>x.product.id===id),current:S.custom.find(x=>x.id===id)}),recipe.id);
