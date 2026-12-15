@@ -26,6 +26,7 @@ function plannerPage() {
   const values = stored.slots.filter((slot) => dates.includes(slot.date));
   return `<div class="row between wrap"><div><h1>План питания</h1><p class="muted">Запишите в дневник только то, что съели.</p></div>
     <button class="btn secondary" data-action="show-shopping">Список покупок</button>
+    ${values.some(slot=>slot.items.length)?'<button class="btn secondary" data-action="plan-household-period">Семейные порции</button>':""}
     ${planView==="week" && dates.some(date=>menuAvailable(date)) ? '<button class="btn secondary" data-action="menu-week">Подобрать меню на неделю</button>' : ""}</div>
     <section class="card plan-toolbar"><div class="row between wrap" aria-label="Период планирования">
       ${["day", "week"].map((value) => `<button class="btn ${planView === value ? "" : "secondary"}" data-action="plan-view" data-value="${value}" aria-pressed="${planView === value}">${value === "day" ? "День" : "Неделя"}</button>`).join("")}
@@ -69,9 +70,10 @@ function planDay(date, slots) {
       const slot = slots.find((value) => value.meal === meal);
       const hasItems = Boolean(slot?.items.length);
       return `<div class="entry plan-meal"><div><b>${meal}</b>
-      ${hasItems ? `<p class="muted">${slot.items.map((item) => esc(item.product.name)).join(", ")}</p><p class="muted">${fmt(E.sum(slot.items).k)} ккал · позиций: ${slot.items.length}</p>` : ""}</div>
+      ${hasItems ? `<p class="muted">${slot.items.map((item) => esc(item.product.name)).join(", ")}</p><p class="muted">${fmt(E.sum(slot.items).k)} ккал · позиций: ${slot.items.length}</p>${Plan.householdServings(slot)>1?`<p class="muted">Для покупок: ${Plan.householdServings(slot)} одинаковых порций</p>`:""}` : ""}</div>
       <div class="row wrap"><button class="btn secondary" data-action="plan-meal" data-date="${date}" data-meal="${meal}"
         aria-label="${hasItems ? "Изменить" : "Запланировать"} — ${meal}, ${dateLabel(date)}">${hasItems ? "Изменить" : "Добавить"}</button>
+      ${hasItems ? `<button class="btn plain" data-action="plan-household" data-date="${date}" data-meal="${meal}" aria-label="Количество семейных порций — ${meal}, ${dateLabel(date)}">Порций: ${Plan.householdServings(slot)}</button>`:""}
       ${hasItems ? `<button class="btn plain" data-action="plan-transfer" data-date="${date}" data-meal="${meal}" aria-label="Копировать или перенести — ${meal}, ${dateLabel(date)}">${slot.logged?"Копировать":"Перенос / копия"}</button>`:""}
       ${
         slot
@@ -85,6 +87,29 @@ function planDay(date, slots) {
       }</div></div>`;
     }).join("")}</section>`;
 }
+let householdDraft=null;
+function householdForm(slots,scope){
+  if(!slots.length)return;
+  householdDraft=structuredClone(slots);
+  const count=Plan.householdServings(slots[0]);
+  const same=slots.every(s=>Plan.householdServings(s)===count);
+  openSheet("Семейные порции",`<form id="householdForm"><p class="muted">${esc(scope)} · приёмов пищи: ${slots.length}</p><label>Сколько одинаковых порций приготовить, включая вашу<select name="servings" required>${same?"":'<option value="" selected disabled>Разное количество — выберите новое</option>'}${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${same&&count===i+1?"selected":""}>${i+1}</option>`).join("")}</select></label><p class="notice">Список покупок будет рассчитан на выбранное число порций. Ваш личный план, калории и дневник не умножаются. Выбор действует только для указанных существующих приёмов пищи; порции других членов семьи считаются равными вашей.</p><button class="btn full" type="submit">Сохранить количество</button></form>`);
+}
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(form.id!=="householdForm")return;
+  event.preventDefault();
+  const expected=householdDraft,count=Number(form.elements.servings.value);
+  if(!expected||Plan.setHouseholdServings(planState().slots,expected,count).code!=="ok"){notify("План изменился. Откройте семейные порции заново.");return;}
+  let applied=false;
+  if(await change(state=>{
+    const plan=writablePlan(state),result=Plan.setHouseholdServings(plan.slots,expected,count);
+    if(result.code==="ok"){plan.slots=result.slots;applied=true;}
+  })){
+    if(!applied){notify("План изменился. Откройте семейные порции заново.");return;}
+    householdDraft=null;done("Семейные порции сохранены");
+  }
+});
 let shoppingPendingOnly=false;
 function shoppingChecklistState(){
   const dates=planDates(),saved=planState();
@@ -100,7 +125,7 @@ function shoppingContent(){
       (pending.length?'<h3>Купить</h3>'+pending.map(row).join(""):'<p class="muted">Все позиции отмечены как купленные.</p>')+
       (!shoppingPendingOnly&&purchased.length?'<h3>Куплено</h3>'+purchased.map(row).join(""):"")+
       (done?'<button type="button" class="btn plain full" data-action="shopping-reset">Снять отметки этого списка</button>':"")+
-      '<p class="muted">Количество рассчитано по блюдам выбранного периода. При изменении количества прежняя отметка не применяется.</p>'
+      '<p class="muted">Количество рассчитано по блюдам и семейным порциям выбранного периода. При изменении количества прежняя отметка не применяется.</p>'
       :'<p class="empty">Добавьте блюда в план выбранного периода.</p>');
 }
 function shoppingPanel() {
@@ -154,6 +179,7 @@ async function savePlannedMeal(context, meal, items) {
           id: next,
           items: snapshots,
           logged: existing?.logged || false,
+          ...(Plan.householdServings(existing)>1?{householdServings:Plan.householdServings(existing)}:{}),
         });
     })
   )
@@ -252,6 +278,14 @@ document.addEventListener("click", async (event) => {
       })
     )
       render();
+  }
+  if(action==="plan-household"){
+    const slot=planState().slots.find(s=>s.id===Plan.slotId(date,meal));
+    if(slot?.items.length)householdForm([slot],dateLabel(date)+" · "+meal);
+  }
+  if(action==="plan-household-period"){
+    const dates=planDates();
+    householdForm(planState().slots.filter(s=>dates.includes(s.date)&&s.items.length),dateLabel(dates[0])+(dates.length>1?" — "+dateLabel(dates.at(-1)):""));
   }
   if (action === "show-shopping") shoppingPanel();
   if(action==="shopping-filter"){shoppingPendingOnly=!shoppingPendingOnly;refreshShopping();}
