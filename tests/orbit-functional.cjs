@@ -521,6 +521,25 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const after=await p.evaluate(id=>({saved:S.food.find(x=>x.product.id===id),current:S.custom.find(x=>x.id===id)}),recipe.id);
    assert.deepEqual(after.saved,saved);assert.notEqual(after.current.k,saved.product.k);
  });
+ await scenario("kitchen: nutrition filters and remaining targets are read-only",async()=>{
+   await nav("food");await p.locator('[data-signature-target="food-recipes"]').click();
+   const details=p.locator('details[data-orbit-remember="kitchen-ingredients"]');
+   if(!(await details.evaluate(el=>el.open)))await details.locator("summary").click();
+   const form=p.locator("#recipeIngredientForm"),results=p.locator("#recipeIngredientResults");
+   await form.getByText(/Ориентиры дня/).waitFor();
+   const before=await state();
+   await form.locator('[name="ingredients"]').fill("рис");
+   await form.locator('[name="maxEnergy"]').fill("10000");
+   await form.locator('button[type="submit"]').click();
+   await results.locator("article").first().waitFor();
+   assert.match(await results.innerText(),/ккал/);
+   assert.deepEqual(await state(),before);
+   await form.locator("[data-kitchen-clear]").click();
+   assert.equal(await form.locator('[name="ingredients"]').inputValue(),"");
+   assert.equal(await form.locator('[name="maxEnergy"]').inputValue(),"");
+   assert.equal(await results.innerText(),"");
+   assert.deepEqual(await state(),before);
+ });
  await scenario("workspace: nutrition-only, athlete-only and restore all modules without changing diary",async()=>{
    const before=await state();
    const setModules=async ids=>{
