@@ -7,6 +7,20 @@
     return date + "|" + meal;
   }
 
+  function validHouseholdServings(value){return Number.isInteger(value)&&value>=1&&value<=12;}
+  function householdServings(slot){return validHouseholdServings(slot?.householdServings)?slot.householdServings:1;}
+  // Apply only to existing nonempty slots in the explicitly selected scope.
+  // Individual meal quantities remain unchanged for diary and nutrition calculations.
+  function setHouseholdServings(slots,expected,count){
+    if(!validHouseholdServings(count)||!Array.isArray(expected)||!expected.length)return {code:"invalid"};
+    const ids=new Set(expected.map(s=>s.id));
+    if(ids.size!==expected.length||expected.some(s=>!s.items?.length||!sameSlot(s,slots.find(x=>x.id===s.id))))return {code:"stale"};
+    return {code:"ok",slots:slots.map(slot=>{
+      if(!ids.has(slot.id))return slot;
+      const {householdServings:old,...rest}=slot;
+      return count===1?rest:{...rest,householdServings:count};
+    })};
+  }
   function validPlan(plan, validDate, mealNames, validProduct) {
     if (plan === undefined) return true;
     if (
@@ -32,6 +46,7 @@
           mealNames.includes(slot.meal) &&
           slot.id === slotId(slot.date, slot.meal) &&
           typeof slot.logged === "boolean" &&
+          (slot.householdServings === undefined || validHouseholdServings(slot.householdServings)) &&
           Array.isArray(slot.items) &&
           (slot.items.length > 0 || slot.logged) &&
           slot.items.length <= 100 &&
@@ -77,13 +92,14 @@
           const key =
             (line.product.id || C.normalize(line.product.name)) + "|" + unit;
           const previous = products.get(key);
-          if (previous) previous.amount += line.grams;
+          const amount=line.grams*householdServings(slot);
+          if (previous) previous.amount += amount;
           else
             products.set(key, {
               key,
               name: line.product.name,
               unit,
-              amount: line.grams,
+              amount,
             });
         }
       }
@@ -1547,7 +1563,7 @@
   if(mode==="move"&&current.logged)return {code:"logged"};
   if(slots.some(s=>s.id===key)||hasFact)return {code:"occupied"};
   if(mode==="copy"&&slots.length>=5000)return {code:"limit"};
-  const copy={date:destination.date,meal:destination.meal,id:key,items:JSON.parse(JSON.stringify(current.items)),logged:false};
+  const copy={date:destination.date,meal:destination.meal,id:key,items:JSON.parse(JSON.stringify(current.items)),logged:false,...(householdServings(current)>1?{householdServings:householdServings(current)}:{})};
   return {code:"ok",slots:[...slots.filter(s=>mode!=="move"||s.id!==source.id),copy]};
 }
   function copyDay(slots, source, date, occupied=false) {
@@ -1562,5 +1578,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
 })(globalThis);
