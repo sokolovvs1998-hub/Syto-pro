@@ -21,6 +21,16 @@
       return count===1?rest:{...rest,householdServings:count};
     })};
   }
+  // Build the same independent personal portions for preview and persistence.
+  // Only procurement uses the household multiplier.
+  function menuHouseholdSlots(rows,count){
+    if(!validHouseholdServings(count)||!Array.isArray(rows))return [];
+    return rows.filter(row=>row.code==="ok").flatMap(row=>row.draft.meals.map(meal=>({
+      date:row.date,meal:meal.meal,id:slotId(row.date,meal.meal),logged:false,
+      items:meal.items.map(({product,grams,quantity})=>({product:C.snapshot(product),grams,...(quantity?{quantity:JSON.parse(JSON.stringify(quantity))}:{})})),
+      ...(count>1?{householdServings:count}:{})
+    })));
+  }
   function validPlan(plan, validDate, mealNames, validProduct) {
     if (plan === undefined) return true;
     if (
@@ -1635,5 +1645,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, setShoppingHome, markShopping, shoppingText, shoppingDepartments, shoppingDepartmentText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, menuHouseholdSlots, ingredientSnapshot, shoppingList, shoppingChecklist, setShoppingHome, markShopping, shoppingText, shoppingDepartments, shoppingDepartmentText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
 })(globalThis);
