@@ -13,7 +13,7 @@ function normalizeHomeStyle(o){
   return d;
 }
 let homeStyle=homeStyleDefaults();
-try{const stored=localStorage.getItem(HOME_STYLE_KEY);homeStyle=normalizeHomeStyle(JSON.parse(stored||"null"));if(stored===null&&!localStorage.getItem("syto-orbit-layout-v1"))homeStyle={...homeStyle,preset:"botanical"};}catch{}
+try{const stored=localStorage.getItem(HOME_STYLE_KEY);homeStyle=normalizeHomeStyle(JSON.parse(stored||"null"));if(stored===null&&!localStorage.getItem("syto-orbit-layout-v1")){homeStyle={...homeStyle,preset:"botanical"};localStorage.setItem(HOME_STYLE_KEY,JSON.stringify(homeStyle));}}catch{}
 function applyAdaptiveAccent(){document.documentElement.dataset.homeAccent=homeStyle.accent;}
 function adaptiveBackdrop(p=homeStyle){
   p=normalizeHomeStyle(p);
