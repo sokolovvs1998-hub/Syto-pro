@@ -15,7 +15,7 @@ test("quantity or period changes do not incorrectly mark purchases",()=>{
  const revised=JSON.parse(JSON.stringify(slots));revised[0].items[0].grams=101;
  assert.equal(P.shoppingChecklist(revised,period,checked).done,0);
  assert.equal(P.shoppingChecklist(slots,"2026-12-12",checked).done,0);
- assert.deepEqual(P.shoppingChecklist([],period,checked),{entries:[],pending:[],purchased:[],total:0,done:0});
+ assert.deepEqual(P.shoppingChecklist([],period,checked),{entries:[],pending:[],purchased:[],covered:[],total:0,done:0});
 });
 test("export contains only supplied entries and normalizes line breaks in names",()=>{
  const c=P.shoppingChecklist(slots,period,[period+"|rice|g|250.000"]);
