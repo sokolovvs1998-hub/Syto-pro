@@ -89,3 +89,44 @@
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .organic-energy .btn.secondary{background:#ffffff15;border-color:#ffffff35;color:#f8f7eb}
 .orbit-themes .orbit-theme-organic{background:#f5f3eb;color:#263027}
 .orbit-themes .orbit-theme-organic-dark{background:#263027;color:#edf0e6}
+
+/* Organic kitchen and diary — existing actions and data remain authoritative. */
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]){--organic-meal-0:#78976b;--organic-meal-1:#bd9167;--organic-meal-2:#799e99;--organic-meal-3:#9a8498;--organic-meal-4:#a9a175}
+.organic-food-summary{padding:16px;gap:12px}
+.organic-food-balance{font-size:12px;color:var(--muted);margin:0}
+.organic-food-summary .family-macro.protein{--macro-color:var(--organic-meal-0)}
+.organic-food-summary .family-macro.fat{--macro-color:var(--organic-meal-1)}
+.organic-food-summary .family-macro.carb{--macro-color:var(--organic-meal-2)}
+.organic-meal-breakdown{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:9px;min-width:0}
+.organic-meal-track{display:flex;gap:3px;height:8px;overflow:hidden;border-radius:5px}
+.organic-meal-track i{min-width:0;flex-basis:0;background:var(--meal-tone);border-radius:3px}
+.organic-meal-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted)}
+.organic-meal-legend span{display:inline-flex;gap:4px;align-items:center;max-width:100%;flex-wrap:wrap}
+.organic-meal-legend i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.organic-meal-legend b{color:var(--ink)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .family-meal-card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:5px 0}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-meal{border:0;background:transparent;min-height:72px;border-radius:12px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-meal-thumb{background:var(--soft);border:0;color:var(--accent)}
+.organic-kitchen-hero{position:relative;isolation:isolate;overflow:hidden;min-height:185px;background:linear-gradient(135deg,#eadcc8,#dfc8a9);color:#473c2e;border-radius:20px;padding:17px 16px;margin:0 0 16px;display:flex;align-items:center}
+.organic-kitchen-copy{position:relative;z-index:1;max-width:69%}
+.organic-kitchen-copy>small{font-size:9px;font-weight:700;letter-spacing:.1em;color:#71553b}
+.organic-kitchen-copy h3{font-size:26px;line-height:1.12;letter-spacing:-.04em;margin:9px 0;color:#473c2e}
+.organic-kitchen-copy p{font-size:12px;color:#624c36;line-height:1.45;margin:0 0 12px}
+.organic-kitchen-count{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 6px;color:#624c36;font-size:10px}
+.organic-kitchen-count b{font-size:19px;color:#473c2e}
+.organic-kitchen-art{position:absolute;width:55%;height:100%;right:-8%;top:0;transform:rotate(-12deg);opacity:.9;z-index:0;pointer-events:none;filter:drop-shadow(0 6px 7px #553e3326)}
+.organic-kitchen #recipeLibrarySearch{font-size:16px;min-height:48px}
+.organic-recipe-card{padding:15px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+.organic-recipe-card .grow>b{font-size:17px;line-height:1.25}
+.organic-recipe-nutrients{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;font-size:12px;color:var(--muted)}
+.organic-recipe-nutrients span{background:var(--soft);padding:5px 8px;border-radius:8px}
+.organic-recipe-nutrients b{color:var(--ink)}
+.organic-recipe-card .family-recipe-actions .btn{flex:1;min-width:0;min-height:46px}
+.organic-recipe-card .family-recipe-more{border:0;padding-inline:0}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .plan-day{border-radius:18px;padding:15px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .plan-meal{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .shopping-check{min-height:56px;border:0;border-bottom:1px solid var(--line);background:transparent;border-radius:0;gap:10px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .shopping-check input{accent-color:var(--accent);width:22px;height:22px;flex:none}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) #shoppingContent progress{width:100%;height:9px;accent-color:var(--accent)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .atelier-result-add{min-height:52px}
+@media(max-width:355px){.organic-kitchen-copy h3{font-size:22px}.organic-kitchen-hero{padding:12px;min-height:170px}.organic-kitchen-copy{max-width:72%}.organic-food-summary{padding:12px}.organic-recipe-card .grow>b{font-size:15px}}
