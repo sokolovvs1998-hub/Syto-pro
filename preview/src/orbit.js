@@ -167,7 +167,10 @@ function orbitMacroArc(fraction){
 }
 function orbitFoodSummary(){
  const t=recorded(day)?totals(day):null,g=goalsAt(day),q=orbitRatio(t?.k,g.k);
- return '<section class="orbit-food-summary family-food-summary"><div class="family-food-energy"><div><small>Записано за день</small><strong>'+orbitVal(t?.k)+' <small>ккал</small></strong><span>'+(Number.isFinite(g.k)&&g.k>0?"из "+num(g.k)+" ккал":"Цель не задана")+'</span></div><b>'+(q===null?"—":Math.round(t.k/g.k*100)+"%")+'</b></div><div class="family-track family-energy-track" aria-hidden="true"><i style="width:'+((q??0)*100)+'%"></i></div>'+orbitMacroTracks(t,g)+'</section>';
+ const balance=organicEnergyReading(t,g);
+ const mealEnergy=orbitOrganic()?organicMealEnergy(day):null;
+ const breakdown=mealEnergy?`<div class="organic-meal-breakdown"><div class="organic-meal-track" role="img" aria-label="Распределение записанных калорий по приёмам пищи">${mealEnergy.map((m,i)=>m.k>0?`<i style="flex-grow:${m.k};--meal-tone:var(--organic-meal-${i%5})"></i>`:"").join("")}</div><div class="organic-meal-legend">${mealEnergy.map((m,i)=>`<span><i style="background:var(--organic-meal-${i%5})"></i>${esc(m.name)} <b>${num(m.k)}</b></span>`).join("")}</div></div>`:"";
+ return '<section class="orbit-food-summary family-food-summary'+(orbitOrganic()?' organic-food-summary':'')+'"><div class="family-food-energy"><div><small>Записано за день</small><strong>'+orbitVal(t?.k)+' <small>ккал</small></strong><span>'+(Number.isFinite(g.k)&&g.k>0?"из "+num(g.k)+" ккал":"Цель не задана")+'</span></div><b>'+(q===null?"—":Math.round(t.k/g.k*100)+"%")+'</b></div><div class="family-track family-energy-track" aria-hidden="true"><i style="width:'+((q??0)*100)+'%"></i></div>'+(orbitOrganic()?'<p class="organic-food-balance">'+esc(balance.note)+(balance.ratio!==null?' · '+num(balance.value)+' ккал':'')+'</p>':'')+orbitMacroTracks(t,g)+breakdown+'</section>';
 }
 function orbitMealPreview(items){
  const names=items.slice(0,2).map(x=>x.product.name);
@@ -277,4 +280,14 @@ function organicHome(){
  everydayWater(day)+((recovery||sport)?'<h2 class="organic-rhythm-heading">Ваш ритм</h2><div class="organic-rhythm">'+recovery+sport+'</div>':'')+
  (showWidget("sport")?'<button type="button" class="btn secondary full" data-action="athlete-start">'+icon("sport")+' '+(live?"Продолжить тренировку":"Начать тренировку")+'</button>':'')+
  familyWeekDigest()+(showWidget("coach")?orbitCoachPanel():"")+'<details class="orbit-extra" data-orbit-remember="day-metrics"><summary>Показатели и планирование</summary>'+adaptiveMetrics(day,{omitWater:true})+dayWorkspace(day)+'</details></div>';
+}
+
+// A meal share is only available for complete, positive recorded energy.
+function organicMealEnergy(date){
+ const items=dayFood(date);
+ if(!items.length||items.some(x=>!MEALS.includes(x.meal)))return null;
+ const groups=MEALS.map(name=>({name,items:items.filter(x=>x.meal===name)})).filter(m=>m.items.length);
+ const values=groups.map(m=>({name:m.name,k:E.sum(m.items).k}));
+ if(values.some(m=>!Number.isFinite(m.k)||m.k<0)||values.reduce((n,m)=>n+m.k,0)<=0)return null;
+ return values;
 }
