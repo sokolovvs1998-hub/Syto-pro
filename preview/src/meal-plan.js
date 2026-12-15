@@ -1484,6 +1484,33 @@
     const entry=kitchenGuides.get(name);
     return entry?{minutes:entry[0],steps:[...entry[1]]}:null;
   }
+  // Explicit culinary groups of reference identities. Never infer equivalence from nutrient similarity alone.
+  const kitchenSwapGroups=[["20010","20445","20006","20013","20029","20137","20041"],["20009","20444","20005","20012","20028","20050"],["20120","20124"],["20121","20125"],["16057","16070","16050","16015","16028"],["16056","16069","16049","16014","16027","16144"],["05064","05065","05094","13364","05664"],["15016","15209","15237"],["15015","15076","15236"],["15121","15126"],["01015","01016"],["01256","01287","01116"],["01077","01079","01082"],["11091","11136","11053","11478"],["11090","11135","11052","11477"],["11109","11112"],["11110","11113"],["11205","11206"],["11260","11239"],["09003","09004","09252"],["09316","09050","09302","09083","09084","09042"],["12061","12155","12120","12087","12142","12151"]];
+  function kitchenSwapCompare(item,product){
+    const original=item?.product,amount=item?.grams;
+    if(!original||!product||Food.baseUnit(original)!==Food.baseUnit(product)||!Number.isFinite(amount)||amount<1||amount>5000)return null;
+    const result={amount,unit:Food.baseUnit(original),before:{},after:{},delta:{}};
+    for(const key of ["k","p","f","c"]){
+      const measure=p=>Number.isFinite(p[key])&&p[key]>=0?p[key]*amount/100:null;
+      const a=measure(original),b=measure(product);
+      result.before[key]=a;result.after[key]=b;result.delta[key]=a===null||b===null?null:b-a;
+    }
+    return result;
+  }
+  function kitchenAlternatives(item,lookup){
+    const product=item?.product;
+    if(!product||product.source!=="USDA SR28"||product.id!=="sr28-"+product.sourceId)return [];
+    const group=kitchenSwapGroups.find(g=>g.includes(product.sourceId));
+    if(!group)return [];
+    return group.filter(id=>id!==product.sourceId).flatMap(id=>{
+      const p=lookup("sr28-"+id);
+      if(!p||p.source!=="USDA SR28"||p.id!=="sr28-"+id||p.sourceId!==id||Food.baseUnit(p)!==Food.baseUnit(product))return [];
+      return [{product:p,comparison:kitchenSwapCompare(item,p)}];
+    }).sort((a,b)=>{
+      const score=x=>{const d=x.comparison?.delta;if(!d||d.k===null||d.p===null||d.f===null||d.c===null)return Infinity;return Math.abs(d.k)/100+Math.abs(d.p)/10+Math.abs(d.f)/10+Math.abs(d.c)/20;};
+      return score(a)-score(b)||a.product.name.localeCompare(b.product.name,"ru");
+    });
+  }
   function kitchenMatches(recipes,text,options={}){
     const {maxEnergy=null,minProtein=null,maxMinutes=null,sort="match",mode="all"}=options;
     const terms=ingredientTerms(text);
@@ -1535,5 +1562,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, ingredientSnapshot, shoppingList, shoppingChecklist, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
 })(globalThis);
