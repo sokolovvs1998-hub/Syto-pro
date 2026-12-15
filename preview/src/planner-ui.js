@@ -111,21 +111,24 @@ document.addEventListener("submit",async event=>{
   }
 });
 let shoppingPendingOnly=false;
-function shoppingChecklistState(){
-  const dates=planDates(),saved=planState();
+function shoppingChecklistState(state=S){
+  const dates=planDates(),saved=planState(state);
   const period=dates.length===1?dates[0]:dates[0]+"|"+dates.at(-1);
-  return {dates,...Plan.shoppingChecklist(saved.slots.filter(slot=>dates.includes(slot.date)),period,saved.checked)};
+  return {dates,...Plan.shoppingChecklist(saved.slots.filter(slot=>dates.includes(slot.date)),period,saved.checked,saved.shoppingHome||[])};
 }
 function shoppingContent(){
-  const {dates,pending,purchased,total,done}=shoppingChecklistState();
-  const row=entry=>'<label class="entry row shopping-check"><input type="checkbox" data-shopping="'+esc(entry.checkKey)+'" '+(entry.checked?"checked":"")+'><span class="grow">'+esc(entry.name)+'</span><b>'+num(entry.amount,2)+' '+esc(Food.labels[entry.unit])+'</b></label>';
+  const {dates,pending,purchased,covered,total,done,entries}=shoppingChecklistState();
+  const row=entry=>'<div class="entry"><label class="row shopping-check">'+(entry.covered?'<span aria-hidden="true">✓</span>':'<input type="checkbox" data-shopping="'+esc(entry.checkKey)+'" '+(entry.checked?"checked":"")+'>')+'<span class="grow">'+esc(entry.name)+'</span><b>'+num(entry.amount,2)+' '+esc(Food.labels[entry.unit])+'</b></label>'+
+    '<details class="food-details" '+(entry.atHome>0?'open':'')+'><summary>Есть дома'+(entry.atHome>0?" · "+num(entry.atHome,2)+" "+esc(Food.labels[entry.unit]):"")+'</summary><p class="muted">Нужно всего: '+num(entry.required,2)+' '+esc(Food.labels[entry.unit])+'</p><label>Есть дома, '+esc(Food.labels[entry.unit])+'<input type="number" min="0" max="'+Math.ceil(entry.required*1000)/1000+'" step="any" inputmode="decimal" data-shopping-home="'+esc(entry.checkKey)+'" value="'+entry.atHome+'"></label></details></div>';
   return '<p class="muted">'+dateLabel(dates[0])+(dates.length>1?" — "+dateLabel(dates.at(-1)):"")+'</p>'+
-    (total?'<div class="row between"><b>Куплено '+done+' из '+total+'</b><span class="muted">Осталось '+pending.length+'</span></div><progress max="'+total+'" value="'+done+'" aria-label="Готовность списка покупок"></progress>'+
+    (total?'<div class="row between"><b>Готово '+done+' из '+total+'</b><span class="muted">Купить '+pending.length+' · дома '+covered.length+'</span></div><progress max="'+total+'" value="'+done+'" aria-label="Готовность списка покупок"></progress>'+
       '<div class="row wrap"><button type="button" class="btn secondary" data-action="shopping-filter" aria-pressed="'+shoppingPendingOnly+'">'+(shoppingPendingOnly?"Показать все":"Только некупленное")+'</button><button type="button" class="btn secondary" data-action="shopping-copy" '+(pending.length?"":"disabled")+'>Скопировать оставшееся</button></div>'+
-      (pending.length?'<h3>Купить</h3>'+pending.map(row).join(""):'<p class="muted">Все позиции отмечены как купленные.</p>')+
+      (pending.length?'<h3>Купить</h3>'+pending.map(row).join(""):'<p class="muted">Не осталось позиций для покупки.</p>')+
       (!shoppingPendingOnly&&purchased.length?'<h3>Куплено</h3>'+purchased.map(row).join(""):"")+
-      (done?'<button type="button" class="btn plain full" data-action="shopping-reset">Снять отметки этого списка</button>':"")+
-      '<p class="muted">Количество рассчитано по блюдам и семейным порциям выбранного периода. При изменении количества прежняя отметка не применяется.</p>'
+      (!shoppingPendingOnly&&covered.length?'<h3>Уже есть дома</h3>'+covered.map(row).join(""):"")+
+      (purchased.length?'<button type="button" class="btn plain full" data-action="shopping-reset">Снять отметки о покупках</button>':"")+
+      (entries.some(e=>e.atHome>0)?'<button type="button" class="btn plain full" data-action="shopping-home-reset">Очистить количество «Есть дома»</button>':"")+
+      '<p class="muted">Укажите, сколько уже есть дома, только для этого списка. Остаток автоматически вычитается из потребности. Это не учёт запасов; личный дневник и план не меняются. При изменении потребности прежние отметки не применяются.</p>'
       :'<p class="empty">Добавьте блюда в план выбранного периода.</p>');
 }
 function shoppingPanel() {
@@ -227,15 +230,21 @@ document.addEventListener("submit", async (event) => {
 
 document.addEventListener("change", async (event) => {
   const box = event.target;
-  const key = box.dataset.shopping;
-  if (!key) return;
-  const checked = box.checked;
-  if (!(await change((state)=>{
+  const homeKey=box.dataset.shoppingHome;
+  const key=box.dataset.shopping||homeKey;
+  if(!key)return;
+  const amount=homeKey?(box.value.trim()===""?0:box.valueAsNumber):null;
+  if(homeKey&&(!Number.isFinite(amount)||amount<0)){notify("Укажите неотрицательное количество.");refreshShopping();return;}
+  let applied=false;
+  if(await change(state=>{
+    const entry=shoppingChecklistState(state).entries.find(e=>e.checkKey===key);
+    if(!entry)return;
     const plan=writablePlan(state);
-    plan.checked=plan.checked.filter(entry=>entry!==key);
-    if(checked)plan.checked.push(key);
-  })))box.checked=!checked;
-  else refreshShopping();
+    applied=homeKey?Plan.setShoppingHome(plan,entry,amount):Plan.markShopping(plan,entry,box.checked);
+  })){
+    if(!applied)notify("Список изменился. Проверьте количество ещё раз.");
+  }
+  refreshShopping();
 });
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
@@ -304,8 +313,17 @@ document.addEventListener("click", async (event) => {
   if(action==="shopping-reset"){
     const {purchased}=shoppingChecklistState();
     if(!purchased.length||!confirm("Снять отметки о покупках в этом периоде?"))return;
-    const keys=new Set(purchased.map(x=>x.checkKey));
-    if(await change(state=>{const plan=writablePlan(state);plan.checked=plan.checked.filter(k=>!keys.has(k));}))refreshShopping();
+    if(await change(state=>{
+      const plan=writablePlan(state);
+      for(const entry of shoppingChecklistState(state).purchased)Plan.markShopping(plan,entry,false);
+    }))refreshShopping();
+  }
+  if(action==="shopping-home-reset"){
+    if(!confirm("Очистить количество продуктов дома для этого списка?"))return;
+    if(await change(state=>{
+      const plan=writablePlan(state);
+      for(const entry of shoppingChecklistState(state).entries.filter(e=>e.atHome>0))Plan.setShoppingHome(plan,entry,0);
+    }))refreshShopping();
   }
   if (
     action === "delete-plan-meal" &&
