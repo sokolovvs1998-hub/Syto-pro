@@ -603,9 +603,9 @@ let recipeDraft = [],
   recipeId = null,
   recipeOriginal = null,
   recipeReplaceIndex = -1;
-function kitchenGuideMarkup(guide){
-  if(!guide)return "";
-  return '<details class="food-details kitchen-guide" open><summary>Как приготовить · около '+num(guide.minutes)+' мин</summary><p class="muted">Время ориентировочное, без предварительного приготовления уже готовых ингредиентов. Это подсказка к исходной заготовке; после замены продуктов способ приготовления может измениться.</p><ol>'+guide.steps.map(step=>'<li>'+esc(step)+'</li>').join("")+'</ol></details>';
+function kitchenPreparationFields(r,guide){
+  const instructions=r?.instructions??guide?.steps.join("\n")??"",minutes=r?.prepMinutes??guide?.minutes??"";
+  return '<details class="food-details kitchen-guide" '+(instructions||minutes?'open':'')+'><summary>Приготовление и время</summary><label>Ориентировочное время, мин<input type="number" name="prepMinutes" min="1" max="1440" step="1" inputmode="numeric" value="'+esc(String(minutes))+'"></label><label>Инструкции приготовления<textarea name="instructions" maxlength="4000" rows="5" placeholder="Опишите порядок приготовления">'+esc(instructions)+'</textarea></label><p class="muted">Время приблизительное. Для заготовок оно может не включать предварительное приготовление продуктов. После замены ингредиентов проверьте инструкции и время.</p></details>';
 }
 function recipeForm(r, copying = false, guide = null) {
   recipeId = copying ? null : r?.id || null;
@@ -614,7 +614,7 @@ function recipeForm(r, copying = false, guide = null) {
   recipeDraft = clone21(r?.items || []);
   openSheet(
     copying ? "Копировать рецепт" : r ? "Изменить рецепт" : "Создать рецепт",
-    `<form id="recipeForm">${kitchenGuideMarkup(guide)}<label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><details class="food-details"><summary>Пересчитать на другое число порций</summary><label>Новое число порций<input name="batchServings" type="number" min="1" max="1000" step="1" inputmode="numeric"></label><button type="button" class="btn secondary" data-action="recipe-scale">Пересчитать ингредиенты</button></details><p class="notice" id="recipeYieldNote">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><div class="advice recipe-preview" id="recipeTotal" aria-live="polite"></div><button class="btn full" type="submit">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
+    `<form id="recipeForm">${kitchenPreparationFields(r,guide)}<label>Название блюда<input name="title" required maxlength="120" value="${esc(copying ? (r.name + " — копия").slice(0, 120) : r?.name || "")}"></label><label>Найти ингредиент<input id="recipeSearch" type="search" autocomplete="off" placeholder="Курица, рис, масло…"></label><div id="recipeReplaceHint" class="notice" hidden><span></span><button type="button" class="btn plain" data-action="recipe-replace-cancel">Отмена замены</button></div><div class="composer-results" id="recipeResults"></div><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button><h3>Ингредиенты</h3><div id="recipeRows"></div><div class="grid"><label>Вес готового блюда, г<input name="cooked" type="number" min="1" max="50000" step="0.1" required value="${r?.cooked ?? ""}"></label><label>Количество порций<input name="servings" type="number" min="1" max="1000" required value="${r?.servings || 1}"></label></div><details class="food-details"><summary>Пересчитать на другое число порций</summary><label>Новое число порций<input name="batchServings" type="number" min="1" max="1000" step="1" inputmode="numeric"></label><button type="button" class="btn secondary" data-action="recipe-scale">Пересчитать ингредиенты</button></details><p class="notice" id="recipeYieldNote">Введите фактический вес готового блюда. Расчёт учитывает изменение веса при приготовлении, но не потери нутриентов.</p><div class="advice recipe-preview" id="recipeTotal" aria-live="polite"></div><button class="btn full" type="submit">Сохранить рецепт</button>${r && !copying ? '<button class="btn danger full" type="button" data-action="recipe-delete" style="margin-top:8px">Удалить рецепт</button>' : ""}</form>`,
   );
   recipeSearch("");
   drawRecipe();
@@ -664,6 +664,8 @@ function recipeData() {
     cooked: Number(d.cooked),
     servings: Number(d.servings),
     items: clone21(recipeDraft),
+    ...(d.instructions?.trim()?{instructions:d.instructions.trim()}:{}),
+    ...(d.prepMinutes?{prepMinutes:Number(d.prepMinutes)}:{}),
   };
 }
 function recipePreviewStats(r){
@@ -935,10 +937,12 @@ function recipeCards() {
     const nutrients=organic?`<div class="organic-recipe-nutrients">${[["Б",product.p],["Ж",product.f],["У",product.c]].map(([label,value])=>`<span>${label} <b>${fmt(Number.isFinite(value)&&Number.isFinite(serving)?value*serving/100:null,1)}</b> г</span>`).join("")}</div>`:"";
     return `<article class="entry family-recipe-card${organic?" organic-recipe-card":""}"><div class="row between wrap"><div class="grow"><b>${esc(recipe.name)}</b>
       <p class="muted">Порция ${num(serving,1)} г · ${fmt(energy,1)} ккал</p>
+      ${Number.isInteger(recipe.prepMinutes)?`<p class="muted">Около ${num(recipe.prepMinutes)} мин</p>`:""}
       ${stats?.last?`<p class="muted">В дневнике: ${stats.dates.size} дн. · ${dateLabel(stats.last)}</p>`:""}</div>
       <button class="iconbtn" data-action="recipe-star" data-id="${esc(recipe.id)}" aria-label="В избранном: ${esc(recipe.name)}" aria-pressed="${favorite}">${favorite?"★":"☆"}</button></div>
       ${nutrients}<div class="row wrap family-recipe-actions">${diary?`<button class="btn" data-action="addcustom" data-id="${esc(recipe.id)}" aria-label="Добавить в дневник">В дневник</button>`:""}${kitchen?`<button class="btn secondary" data-action="recipe-plan" data-id="${esc(recipe.id)}">В план</button>`:""}</div>
       <details class="food-details family-recipe-more"><summary>Состав и действия</summary><p class="muted">${fmt(product.k,1)} ккал/100 г · ${recipe.items.length} ингредиентов</p><p>${esc(recipe.items.slice(0,5).map(item=>item.product.name).join(", "))}${recipe.items.length>5?" и ещё "+(recipe.items.length-5):""}</p>
+      ${recipe.instructions?`<h3>Приготовление</h3><ol>${recipe.instructions.split(/\n+/).filter(Boolean).map(step=>`<li>${esc(step)}</li>`).join("")}</ol>`:""}
       <div class="row wrap"><button class="btn plain" data-action="recipe-edit" data-id="${esc(recipe.id)}" aria-label="Редактировать">Изменить</button><button class="btn plain" data-action="recipe-duplicate" data-id="${esc(recipe.id)}" aria-label="Копировать рецепт">Копия</button></div></details></article>`;
   }).join("");
 }
@@ -971,7 +975,7 @@ function recipeIngredientResults(recipes,query,limited=false,mode="all",options=
   const hasTerms=Plan.ingredientTerms(query).length>0;
   const matches=Plan.kitchenMatches(recipes,query,options),filtered=Plan.filterRecipeMatches(matches,hasTerms?mode:"all"),rows=filtered.slice(0,20);
   const nutrition=r=>r.nutrition?'<p class="muted">'+fmt(r.nutrition.k,1)+' ккал · Б '+fmt(r.nutrition.p,1)+' / Ж '+fmt(r.nutrition.f,1)+' / У '+fmt(r.nutrition.c,1)+' г · '+(r.kind==="starter"?"на заготовку (1 расчётная порция)":"на порцию")+'</p>':"";
-  const guide=r=>r.guide?'<p class="muted">Около '+num(r.guide.minutes)+' мин · с подготовленными ингредиентами</p>':"";
+  const guide=r=>r.guide?'<p class="muted">Около '+num(r.guide.minutes)+' мин · ориентировочно</p>':"";
   const coverage=r=>hasTerms?'<small>'+r.found.length+' из '+(r.found.length+r.missing.length)+'</small>':"";
   const ingredients=r=>hasTerms?'<progress max="'+(r.found.length+r.missing.length)+'" value="'+r.found.length+'" aria-label="Совпадение названий ингредиентов"></progress><p class="muted">Совпало: '+esc(r.found.join(", "))+'</p><p>'+(r.missing.length?'Не указаны: '+esc(r.missing.join(", ")):"Все названия ингредиентов совпали")+'</p>':'<p class="muted">Состав: '+esc(r.ingredients.join(", "))+'</p>';
   return (limited?'<p class="muted">Часть заготовок недоступна в текущем каталоге.</p>':"")+
@@ -1028,7 +1032,7 @@ document.addEventListener("submit",async event=>{
     try{for(const p of await SytoArchive.load())catalog.set(p.sourceId,p);}catch{}
   }
   if(!host.isConnected||host.recipeSearchToken!==token)return;
-  const saved=(S.recipes||[]).map(r=>({kind:"saved",id:r.id,name:r.name,ingredients:r.items.map(i=>i.product.name),nutrition:Plan.kitchenNutrition(r.items,r.servings)}));
+  const saved=(S.recipes||[]).map(r=>({kind:"saved",id:r.id,name:r.name,ingredients:r.items.map(i=>i.product.name),nutrition:Plan.kitchenNutrition(r.items,r.servings),guide:Number.isInteger(r.prepMinutes)?{minutes:r.prepMinutes}:null}));
   const starters=recipeStarters.flatMap((r,index)=>r.items.every(([id])=>catalog.has(id))?[{kind:"starter",index,name:r.name,ingredients:r.items.map(([id])=>catalog.get(id).name),nutrition:Plan.kitchenNutrition(r.items.map(([id,grams])=>({product:catalog.get(id),grams})),1),guide:Plan.kitchenGuide(r.name)}]:[]);
   const data={recipes:[...saved,...starters],query,options,limited:starters.length!==recipeStarters.length};
   host.recipeSearchData=data;
