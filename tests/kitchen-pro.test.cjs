@@ -1,7 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const scope=vm.createContext({SytoFoodDetail:{},SytoCatalog:{normalize:v=>String(v).toLowerCase().replace(/ё/g,"е")}});
+const scope=vm.createContext({SytoFoodDetail:{baseUnit:p=>p.unit==='ml'?'ml':'g'},SytoCatalog:{normalize:v=>String(v).toLowerCase().replace(/ё/g,"е")}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/src/meal-plan.js"),"utf8"),scope);
 const P=scope.SytoMealPlan;
 const rows=[
@@ -85,4 +85,38 @@ test("starter browser combines category, name, and preparation-guide filters",()
  assert.ok(filtered.length>0&&filtered.every(r=>r.name.toLowerCase().includes("треск")));
  assert.equal(results("несуществующее блюдо","",false).length,0);
  assert.equal(results("","",false).length,api.catalog.length);
+});
+
+test("ingredient alternatives preserve reference identity, preparation state and amount",()=>{
+ const data=vm.createContext({});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/src/catalog-data.js"),"utf8"),data);
+ const catalog=new Map(data.SytoCatalogRows.map(([sourceId,name,category23,diet,portion,k,p,f,c])=>["sr28-"+sourceId,{id:"sr28-"+sourceId,source:"USDA SR28",sourceId,name,category23,diet,portion,k,p,f,c,unit:"g"}]));
+ const get=id=>catalog.get(id);
+ const source={product:get("sr28-20010"),grams:150};
+ const alternatives=P.kitchenAlternatives(source,get);
+ assert.ok(alternatives.length>=5);
+ assert.ok(alternatives.every(x=>x.product.id!==source.product.id&&/отвар|готов/.test(x.product.name)));
+ const rice=alternatives.find(x=>x.product.id==="sr28-20445");
+ assert.ok(rice);
+ assert.equal(rice.comparison.amount,150);
+ assert.equal(rice.comparison.delta.k,57);
+ assert.equal(rice.comparison.before.k,138);
+ assert.equal(rice.comparison.after.k,195);
+ assert.equal(P.kitchenAlternatives({product:{...source.product,source:"Мой продукт"},grams:150},get).length,0);
+ assert.equal(P.kitchenAlternatives(source,()=>null).length,0);
+ assert.equal(P.kitchenAlternatives(source,id=>({...get(id),source:"Мой продукт"})).length,0);
+ assert.equal(P.kitchenAlternatives(source,id=>({...get(id),unit:"ml"})).length,0);
+ assert.equal(source.grams,150);
+});
+test("comparison does not assume nutrition or convert grams to millilitres",()=>{
+ const source={product:{unit:"g",k:100,p:null,f:0,c:10},grams:200};
+ const next={unit:"g",k:80,p:8,f:1,c:5};
+ const r=P.kitchenSwapCompare(source,next);
+ assert.equal(r.delta.k,-40);
+ assert.equal(r.delta.p,null);
+ assert.equal(r.delta.f,2);
+ assert.equal(r.delta.c,-10);
+ assert.equal(P.kitchenSwapCompare(source,{...next,unit:"ml"}),null);
+ assert.equal(P.kitchenSwapCompare({...source,grams:0},next),null);
+ assert.equal(P.kitchenSwapCompare({...source,grams:NaN},next),null);
 });
