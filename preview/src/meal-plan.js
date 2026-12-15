@@ -88,6 +88,29 @@
     }));
   }
 
+  // Store departments are presentation metadata, never part of product identity.
+  const shoppingDepartmentGroups=[
+    ["produce","Овощи и фрукты",["veg","fruit"]],
+    ["meat","Мясо и птица",["meat"]],
+    ["fish","Рыба и морепродукты",["fish"]],
+    ["dairy","Молочные продукты и яйца",["dairy"]],
+    ["groats","Крупы, макароны и бобовые",["groats","beans"]],
+    ["bread","Хлеб и выпечка",["bread"]],
+    ["nuts","Орехи и семена",["nuts"]],
+    ["drinks","Напитки",["drinks"]],
+    ["dishes","Готовые блюда",["dishes"]],
+    ["sport","Спортивное питание",["sport"]],
+    ["other","Прочее",[]]
+  ];
+  function shoppingDepartment(product){
+    return shoppingDepartmentGroups.find(group=>group[2].includes(product?.category23))?.[0]||"other";
+  }
+  function shoppingDepartments(entries){
+    return shoppingDepartmentGroups.map(([id,label])=>({id,label,entries:entries.filter(entry=>(shoppingDepartmentGroups.some(group=>group[0]===entry.department)?entry.department:"other")===id)})).filter(group=>group.entries.length);
+  }
+  function shoppingDepartmentText(entries,formatAmount){
+    return shoppingDepartments(entries).map(group=>group.label+"\n"+shoppingText(group.entries,formatAmount)).join("\n\n");
+  }
   function shoppingList(slots) {
     const products = new Map();
     for (const slot of slots)
@@ -98,13 +121,15 @@
             (line.product.id || C.normalize(line.product.name)) + "|" + unit;
           const previous = products.get(key);
           const amount=line.grams*householdServings(slot);
-          if (previous) previous.amount += amount;
+          const department=shoppingDepartment(line.product);
+          if(previous){previous.amount+=amount;if((previous.department||"other")!==department)delete previous.department;}
           else
             products.set(key, {
               key,
               name: line.product.name,
               unit,
               amount,
+              ...(department!=="other"?{department}:{}),
             });
         }
       }
@@ -1610,5 +1635,5 @@
     }
     return {code:"ok",slots:copied};
   }
-  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, setShoppingHome, markShopping, shoppingText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
+  root.SytoMealPlan = { slotId, validPlan, householdServings, setHouseholdServings, ingredientSnapshot, shoppingList, shoppingChecklist, setShoppingHome, markShopping, shoppingText, shoppingDepartments, shoppingDepartmentText, ingredientTerms, toggleIngredient, filterRecipeMatches, recipeMatches, kitchenNutrition, kitchenRemaining, kitchenGuide, kitchenMatches, kitchenSwapCompare, kitchenAlternatives, sameSlot, transfer, copyDay };
 })(globalThis);
