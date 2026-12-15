@@ -24,3 +24,16 @@ test("Organic is the new default and all prior Orbit themes remain recognized",(
   assert.equal(scope.orbitEnabled(),true);
  }
 });
+
+test("Meal distribution never represents missing energy as zero",()=>{
+ scope.MEALS=["Завтрак","Обед","Ужин"];
+ scope.E={sum:items=>({k:items.some(i=>i.k===null)?null:items.reduce((s,i)=>s+i.k,0)})};
+ let entries=[];
+ scope.dayFood=()=>entries;
+ assert.equal(scope.organicMealEnergy("2026-12-15"),null);
+ entries=[{meal:"Завтрак",k:0}];assert.equal(scope.organicMealEnergy("2026-12-15"),null);
+ entries=[{meal:"Завтрак",k:250},{meal:"Завтрак",k:100},{meal:"Обед",k:500}];
+ assert.deepEqual(JSON.parse(JSON.stringify(scope.organicMealEnergy("2026-12-15"))),[{name:"Завтрак",k:350},{name:"Обед",k:500}]);
+ entries.push({meal:"Ужин",k:null});assert.equal(scope.organicMealEnergy("2026-12-15"),null);
+ entries=[{meal:"Другое",k:200}];assert.equal(scope.organicMealEnergy("2026-12-15"),null);
+});
