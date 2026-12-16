@@ -24,6 +24,21 @@ function recoveryDay(date) {
     feeling: old ? old.mood : (r?.feeling ?? null),
   };
 }
+// Analytics may use an explicitly selected device source. The manual editor
+// continues to use recoveryDay, so imported observations never become manual records.
+function recoveryObservedDay(date){
+  if(date>today())return {date,sleep:null,pulse:null,sleepKind:"missing",pulseKind:"missing"};
+  const r=recoveryDay(date),sleepDevice=atelierHealthObservation("sleep",date),pulseDevice=atelierHealthObservation("resting",date);
+  const sleep=orbitSleepObservation(r.sleep,sleepDevice);
+  const manualPulse=Number.isFinite(r.pulse)&&r.pulse>=25&&r.pulse<=220;
+  const devicePulse=!pulseDevice.conflict&&Number.isFinite(pulseDevice.value)&&pulseDevice.value>=25&&pulseDevice.value<=220;
+  return {...r,sleep:sleep.value,sleepKind:sleep.kind,sleepConflict:sleep.conflict,
+    sleepSourceKey:sleep.kind==="device"?sleepDevice.sourceKey:null,
+    pulse:manualPulse?r.pulse:devicePulse?pulseDevice.value:null,
+    pulseKind:manualPulse?"manual":devicePulse?"device":"missing",
+    pulseSourceKey:!manualPulse&&devicePulse?pulseDevice.sourceKey:null,
+    pulseConflict:!manualPulse&&pulseDevice.conflict===true};
+}
 let recoveryPeriod=7;
 function recoveryReport(end,days=7){
   const last=end>today()?today():end;
@@ -34,7 +49,7 @@ function recoveryReport(end,days=7){
   const load=new Map([...previous.timeline,...a.timeline].map(r=>[r.date,r]));
   const rows=Array.from({length:days*2},(_,i)=>{
     const date=shift(last,i-days*2+1),sport=daySport(date),training=load.get(date);
-    return {...recoveryDay(date),sessions:sport.length,minutes:sport.reduce((n,w)=>n+(Number.isFinite(w.minutes)?w.minutes:0),0),
+    return {...recoveryObservedDay(date),sessions:sport.length,minutes:sport.reduce((n,w)=>n+(Number.isFinite(w.minutes)?w.minutes:0),0),
       sets:training?.sets??null,timedSets:training?.timedSets??null,closed:completeDay(date),
       nutrition:Food.coverage(dayFood(date),daySupp(date)),goals:goalsAt(date)};
   });
@@ -48,14 +63,14 @@ function athleteRecoveryPanel(){
   const title={caution:"Есть факторы, требующие внимания",insufficient:"Пока мало данных о восстановлении",observed:"Самочувствие записано"}[r.status];
   const measures=Object.entries(r.metrics).map(([key,m])=>{
     const unit=units[key]||"/5";
-    return `<div class="entry"><div class="row between"><b>${labels[key]}</b><span>${m.mean===null?"—":num(m.mean,1)+unit}</span></div><small class="muted">Записей: ${m.count}/${r.days} · предыдущий период: ${m.previous.mean===null?"мало данных":num(m.previous.mean,1)+unit}${m.delta===null?"":" · изменение "+(m.delta>0?"+":"")+num(m.delta,1)}</small></div>`;
+    return `<div class="entry"><div class="row between"><b>${labels[key]}</b><span>${m.mean===null?"—":num(m.mean,1)+unit}</span></div><small class="muted">Записей: ${m.count}/${r.days} · предыдущий период: ${m.previous.mean===null?"мало данных":num(m.previous.mean,1)+unit}${m.delta===null?"":" · изменение "+(m.delta>0?"+":"")+num(m.delta,1)}</small>${m.sources?`<p class="muted">Вручную: ${m.sources.manual} · с устройств: ${m.sources.device}${m.sources.mixed?" · смешанные источники":""}${m.sourceChanged?" · изменение не рассчитано: источники несопоставимы":""}</p>`:""}</div>`;
   }).join("");
   const nutrition=Object.entries(r.nutrition).map(([k,n])=>`<div class="entry"><div class="row between"><span>${({k:"Энергия",p:"Белок",c:"Углеводы"})[k]}</span><b>${n.mean===null?"—":num(n.mean,0)+(k==="k"?" ккал":" г")}</b></div><small class="muted">Подтверждено ${n.count}/${r.days} дней${n.paired?" · ниже записанной цели "+n.belowGoal+"/"+n.paired+" дней":""}</small></div>`).join("");
-  const timeline=r.timeline.slice().reverse().map(t=>`<div class="entry"><b>${dateLabel(t.date)}</b><p>${t.sessions??"—"} записанных занятий · ${t.sets??"—"} подх.${t.timedSets?" · "+t.timedSets+" на время":""}</p><p class="muted">Сон: ${t.sleep===null?"—":num(t.sleep,1)+" ч"} · готовность: ${t.readiness===null?"—":t.readiness+"/5"} · усталость: ${t.fatigue===null?"—":t.fatigue+"/5"}</p><p class="muted">Питание: ${t.nutrition.k.actual===null?"—":num(t.nutrition.k.actual,0)+" ккал"} · белок: ${t.nutrition.p.actual===null?"—":num(t.nutrition.p.actual,0)+" г"}</p></div>`).join("");
+  const timeline=r.timeline.slice().reverse().map(t=>`<div class="entry"><b>${dateLabel(t.date)}</b><p>${t.sessions??"—"} записанных занятий · ${t.sets??"—"} подх.${t.timedSets?" · "+t.timedSets+" на время":""}</p><p class="muted">Сон: ${t.sleep===null?"—":num(t.sleep,1)+" ч"+(t.sleepKind==="device"?" (устройство)":" (вручную)")} · готовность: ${t.readiness===null?"—":t.readiness+"/5"} · усталость: ${t.fatigue===null?"—":t.fatigue+"/5"}</p><p class="muted">Питание: ${t.nutrition.k.actual===null?"—":num(t.nutrition.k.actual,0)+" ккал"} · белок: ${t.nutrition.p.actual===null?"—":num(t.nutrition.p.actual,0)+" г"}</p></div>`).join("");
   return `<section class="card" id="recovery-intelligence"><h2>Восстановление и нагрузка</h2>
     <label>Период<select id="athlete-recovery-period">${athleteOptions({"7":"7 дней","14":"14 дней","28":"28 дней"},String(recoveryPeriod))}</select></label>
     <p class="muted">${dateLabel(r.start)} — ${dateLabel(r.end)}</p>
-    <div class="entry"><h3>${title}</h3><p class="muted">Оценка за ${dateLabel(selected.date)} · заполнено ${r.selfCount}/5 основных показателей.</p>${r.signals.length?`<ul>${r.signals.map(s=>"<li>"+esc(s.text)+"</li>").join("")}</ul><p>Учитывайте самочувствие при выборе нагрузки. Подсказки не заменяют медицинскую оценку.</p>`:"<p>Отсутствие отмеченных факторов не подтверждает готовность к нагрузке.</p>"}</div>
+    <div class="entry"><h3>${title}</h3><p class="muted">Оценка за ${dateLabel(selected.date)} · известно ${r.selfCount}/5 основных показателей.</p>${r.signals.length?`<ul>${r.signals.map(s=>"<li>"+esc(s.text)+"</li>").join("")}</ul><p>Учитывайте самочувствие при выборе нагрузки. Подсказки не заменяют медицинскую оценку.</p>`:"<p>Отсутствие отмеченных факторов не подтверждает готовность к нагрузке.</p>"}</div>
     <div class="grid"><div class="entry"><small>Записано занятий</small><h3>${r.training.sessions.total??"—"}</h3></div><div class="entry"><small>Подходы с повторениями</small><h3>${r.training.sets.total??"—"}</h3></div></div>
     <details><summary>Сон и самочувствие · сравнение периодов</summary>${measures}</details>
     <details><summary>Питание · подтверждённые дни</summary>${nutrition}<p class="muted">Сравнение с сохранённой целью не означает дефицит энергии или белка. Среднее появляется от трёх полных записей.</p></details>
