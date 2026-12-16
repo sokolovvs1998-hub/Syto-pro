@@ -8,12 +8,12 @@ public class MainActivity extends BridgeActivity {
     private SytoPrivacyGate privacyGate;
     SytoPrivacyGate privacyGate() { return privacyGate; }
 
-    @Override protected void onPause() {
+    @Override public void onPause() {
         if (privacyGate != null) privacyGate.pause();
         super.onPause();
     }
 
-    @Override protected void onResume() {
+    @Override public void onResume() {
         super.onResume();
         if (privacyGate != null) privacyGate.resume();
     }
