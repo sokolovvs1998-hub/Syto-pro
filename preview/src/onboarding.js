@@ -22,7 +22,7 @@ function profileStep(step) {
     <label>Активность в обычной жизни (без тренировок)<select name="pal" required>${options(Object.fromEntries(Object.entries(E.PAL).map(([k, v]) => [k, v[0]])), p.pal)}</select></label>
     <label>Тренировок в неделю<input type="number" min="0" max="14" name="trainFreq" value="${p.trainFreq ?? ""}"></label>
     <label class="check"><input type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Есть медицинские ограничения, беременность, грудное вскармливание или период восстановления</label>
-    <p class="muted">В этом случае автоматические расчёты ограничены: вести дневник и задавать цели вручную можно в профиле.</p>`
+    <p class="muted">В этом случае автоматические расчёты ограничены. Вы можете вести дневник как обычно и задавать цели вручную в настройках профиля.</p>`
         : `<label>Имя (необязательно)<input name="name" maxlength="80" value="${esc(p.name)}"></label>
     <label>Пол (для расчёта обмена веществ)<select name="sex" required>${options({ m: "Мужской", f: "Женский" }, p.sex)}</select></label>
     <div class="grid"><label>Возраст, лет<input name="age" type="number" required min="13" max="100" value="${p.age ?? ""}"></label>
