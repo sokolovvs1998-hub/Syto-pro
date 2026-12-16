@@ -47,12 +47,12 @@ function openFoodPhoto(date, meal, inCart = false) {
     `<form id="foodPhotoForm" data-date="${date}" data-meal="${meal}">
     <p class="muted">${dateLabel(date)} · ${meal}. Состав и количество укажите в конструкторе.</p>
     <div class="row wrap scan-actions">
-    <label class="btn secondary scan-file">Снять блюдо<input name="camera" type="file" accept="image/*" capture="environment"></label>
+    <label class="btn secondary scan-file">Сфотографировать блюдо<input name="camera" type="file" accept="image/*" capture="environment"></label>
     <label class="btn secondary scan-file">Из галереи<input name="gallery" type="file" accept="image/*"></label>
     </div>
     <img id="foodPhotoPreview" alt="Фото блюда" ${previous ? `src="${previous.image}"` : "hidden"}>
     <p id="foodPhotoStatus" class="muted" role="status">Фото сохраняется только по вашему выбору и входит в резервную копию.</p>
-    <button class="btn secondary full" type="submit" disabled>Сохранить фото локально</button>
+    <button class="btn secondary full" type="submit" disabled>Сохранить фото на устройстве</button>
     ${previous ? '<button class="btn plain full" type="button" data-action="delete-food-photo">Удалить фото</button>' : ""}
     <button class="btn full" type="button" data-action="food-photo-compose">${returnToMeal ? "Вернуться к приёму пищи" : "Открыть конструктор"}</button>
     </form>`,
