@@ -44,12 +44,12 @@ function openScanner(code = "") {
     `<form id="scanForm">
     <div class="row wrap scan-actions">
     <button class="btn secondary" type="button" data-action="scan-live">Включить камеру</button>
-    <label class="btn secondary scan-file">Снять штрихкод<input id="scanCapture" type="file" accept="image/*" capture="environment"></label>
+    <label class="btn secondary scan-file">Сфотографировать штрихкод<input id="scanCapture" type="file" accept="image/*" capture="environment"></label>
     <label class="btn secondary scan-file">Из галереи<input id="scanPhoto" type="file" accept="image/*"></label>
     </div>
     <div class="family-scan-frame"><video id="scanVideo" playsinline muted hidden aria-label="Камера для штрихкода"></video><div class="family-scan-guide" aria-hidden="true"><i></i></div></div>
     <label>Штрихкод<input name="code" inputmode="numeric" pattern="[0-9]{8,14}" minlength="8" maxlength="14" required autocomplete="off" value="${esc(code)}"></label>
-    <p class="muted">Сначала ищем в локальной библиотеке. При поиске по сети в Open Food Facts передаётся только штрихкод, фото остаётся на устройстве.</p>
+    <p class="muted">Сначала проверим встроенный каталог. Если вы запустите поиск в Open Food Facts через интернет, будет передан только штрихкод. Фото останется на устройстве.</p>
     <button class="btn full" type="submit">Найти продукт</button>
     <button class="btn plain full" type="button" data-action="scan-manual">Ввести данные с этикетки</button>
     <button class="btn plain full" type="button" data-action="ocr-open">Распознать этикетку</button>
