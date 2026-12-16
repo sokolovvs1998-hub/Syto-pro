@@ -22,3 +22,22 @@ test("reminders are opt-in; unsupported web builds do not advertise scheduling",
  assert.equal((enabled.match(/data-action="reminders-cancel"/g)||[]).length,1);
  assert.doesNotMatch(enabled,/reminders-permission/);
 });
+
+test("native reminder adapters share the platform contract and the four independent categories",()=>{
+ const android=fs.readFileSync(path.join(__dirname,"../android/app/src/main/java/app/sytopro/mobile/SytoNotificationsPlugin.java"),"utf8");
+ const receiver=fs.readFileSync(path.join(__dirname,"../android/app/src/main/java/app/sytopro/mobile/SytoReminderReceiver.java"),"utf8");
+ const ios=fs.readFileSync(path.join(__dirname,"../ios/App/App/AppDelegate.swift"),"utf8");
+ const adapter=ios.slice(ios.indexOf("@objc(SytoNotificationsPlugin)"));
+ for(const method of ["status","requestPermission","schedule","cancel"]){
+   assert.ok(android.includes("void "+method+"("),method+" Android");
+   assert.ok(adapter.includes("#selector("+method+"(_:))"),method+" iOS");
+   assert.ok(adapter.includes("func "+method+"("),method+" implementation");
+ }
+ const extract=x=>Array.from(x.matchAll(/"([^"]+)"/g),m=>m[1]);
+ const kinds=["nutrition","water","training","recovery"];
+ assert.deepEqual(extract(receiver.match(/String\[\] KINDS = \{([^}]+)\}/)[1]),kinds);
+ assert.deepEqual(extract(adapter.match(/private let kinds = \[([^\]]+)\]/)[1]),kinds);
+ assert.match(ios,/registerPluginInstance\(SytoNotificationsPlugin\(\)\)/);
+ assert.match(adapter,/UNCalendarNotificationTrigger\(dateMatching: time, repeats: true\)/);
+ assert.match(adapter,/removePendingNotificationRequests\(withIdentifiers: ids\)/);
+});
