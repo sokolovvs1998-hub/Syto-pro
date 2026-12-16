@@ -103,7 +103,7 @@ function familyModuleHome(){
    const weight=byDate("weights",day)[0]?.kg;
    tiles.set("body",familyModuleTile("body","Вес и состав тела",weight==null?"Нет измерения за день":num(weight,1)+" кг","progress","progress-body")+'<button class="btn secondary full" data-action="weight">Записать вес</button>');
  }
- return '<div class="orbit-screen family-module-home"><section class="orbit-day-control"><div class="row between"><h1>'+esc(title)+'</h1>'+(day!==today()?'<button class="btn secondary" data-action="today">К сегодня</button>':"")+'</div>'+adaptiveWeek(true)+'</section>'+familyOrderedModules().map(id=>tiles.get(id)).filter(Boolean).join("")+familyTrainingContext()+familyWeekDigest()+(showWidget("coach")&&familyEnabledModules.some(id=>id!=="kitchen")?'<details class="card coach-panel" data-orbit-remember="coach"><summary>Персональный помощник</summary>'+coach22()+'</details>':"")+'<button class="family-module-tile" data-action="nav" data-page="settings" data-section="settings-modules"><span class="family-module-symbol">'+icon("gear")+'</span><span><b>Моё рабочее пространство</b><small>Настроить модули</small></span>'+icon("right")+'</button></div>';
+ return '<div class="orbit-screen family-module-home"><section class="orbit-day-control"><div class="row between"><h1>'+esc(title)+'</h1>'+(day!==today()?'<button class="btn secondary" data-action="today">К сегодняшнему дню</button>':"")+'</div>'+adaptiveWeek(true)+'</section>'+familyOrderedModules().map(id=>tiles.get(id)).filter(Boolean).join("")+familyTrainingContext()+familyWeekDigest()+(showWidget("coach")&&familyEnabledModules.some(id=>id!=="kitchen")?'<details class="card coach-panel" data-orbit-remember="coach"><summary>Персональный помощник</summary>'+coach22()+'</details>':"")+'<button class="family-module-tile" data-action="nav" data-page="settings" data-section="settings-modules"><span class="family-module-symbol">'+icon("gear")+'</span><span><b>Моё рабочее пространство</b><small>Настроить модули</small></span>'+icon("right")+'</button></div>';
 }
 function familyModuleTile(id,label,detail,screen,section){
  return '<button class="family-module-tile" data-module="'+id+'" data-action="nav" data-page="'+screen+'" data-section="'+section+'"><span class="family-module-symbol">'+icon(familyModules.find(m=>m[0]===id)[3])+'</span><span><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right")+'</button>';
@@ -138,5 +138,5 @@ document.addEventListener("submit",event=>{
  try{localStorage.setItem(familyModuleKey,JSON.stringify(selected));localStorage.setItem(familyModuleOrderKey,JSON.stringify(order));}catch{notify("Не удалось сохранить настройки модулей.");return;}
  familyEnabledModules=selected;familyModuleOrder=order;adaptiveFocus="fuel";
  atelierSelected.progress=familyDefaultProgress(selected);
- render();notify("Рабочее пространство обновлено. История сохранена.");
+ render();notify("Настройки разделов сохранены. Ваши записи остались на месте.");
 });
