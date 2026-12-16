@@ -9,6 +9,15 @@
     const t=days.map(d=>Date.parse(d.date+"T00:00:00Z"));
     return t.every((v,i)=>Number.isFinite(v)&&new Date(v).toISOString().slice(0,10)===days[i].date&&(i===0||v-t[i-1]===86400000));
   }
+  // One observation per date. Manual and device measurements may describe
+  // different things; a trend requires a consistent source across both periods.
+  function sleepEvidence(days,minimum=3){
+    const known=days.filter(d=>finite(d.sleep,0,24)&&d.sleepConflict!==true);
+    const manual=known.filter(d=>d.sleepKind!=="device").length;
+    const device=known.length-manual;
+    const sources=new Set(known.map(d=>d.sleepKind==="device"?(d.sleepSourceKey||"device:unknown"):"manual"));
+    return {count:known.length,mean:known.length>=minimum?mean(known.map(d=>d.sleep)):null,manual,device,mixed:sources.size>1,comparable:sources.size===1&&!sources.has("device:unknown"),source:sources.size===1?[...sources][0]:null};
+  }
   function review(days, length){
     if (![7,30].includes(length) || !validDates(days,length)) return null;
     const minimum = length === 7 ? 3 : 12;
@@ -19,8 +28,8 @@
       return [k,{count:known.length,mean:mean(known.map(d=>d.actual[k])),paired:paired.length,actual:mean(paired.map(d=>d.actual[k])),target:mean(paired.map(d=>d.target[k]))}];
     }));
     const weight=days.filter(d=>finite(d.kg,25,400)).map(d=>d.kg);
-    const sleep=days.filter(d=>finite(d.sleep,0,24)).map(d=>d.sleep);
-    return {minimum,logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=minimum?mean(weight):null},sleep:{count:sleep.length,mean:sleep.length>=minimum?mean(sleep):null},sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
+    const sleep=sleepEvidence(days,minimum);
+    return {minimum,logged:days.filter(d=>d.actual!=null).length,complete:days.filter(d=>d.complete&&d.actual!=null).length,nutrients,weight:{count:weight.length,mean:weight.length>=minimum?mean(weight):null},sleep,sessions:days.reduce((a,d)=>a+(d.sessions?.length||0),0),minutes:days.reduce((a,d)=>a+(d.sessions||[]).reduce((s,w)=>s+(finite(w.minutes,0,1440)?w.minutes:0),0),0),scheduled:days.reduce((a,d)=>a+(d.planned||0),0),unmatched:days.reduce((a,d)=>a+(d.unmatched||0),0)};
   }
 
   function foodHabits(days, length, mealNames) {
@@ -100,9 +109,10 @@
       if(sessions.length)add("athlete","sessions",sessions.length,days.filter(d=>d.sessions?.length).length);
     }
     if(enabled.includes("recovery")){
-      const sleep=days.filter(d=>finite(d.sleep,0,24));
-      if(sleep.length>=3)add("recovery","sleep",mean(sleep.map(d=>d.sleep)),sleep.length);
-      else if(sleep.length)add("recovery","sleepCount",sleep.length,7);
+      const sleep=sleepEvidence(days);
+      if(sleep.mean!==null)add("recovery","sleep",sleep.mean,sleep.count);
+      else if(sleep.count)add("recovery","sleepCount",sleep.count,7);
+      if(sleep.count)result.sleep={manual:sleep.manual,device:sleep.device,mixed:sleep.mixed};
     }
     if(enabled.includes("body")){
       const weights=days.filter(d=>finite(d.kg,15,500));
@@ -124,8 +134,9 @@
       return Math.abs(delta)>=threshold?{before,after,delta,previousCount:a.length,currentCount:b.length}:null;
     };
     if(enabled.includes("recovery")){
-      const sleep=compare("sleep",0,24,.75);
-      if(sleep)return {module:"recovery",key:"sleepChange",...sleep};
+      const a=sleepEvidence(previous,4),b=sleepEvidence(current,4);
+      if(a.comparable&&b.comparable&&a.source===b.source&&a.mean!==null&&b.mean!==null&&Math.abs(a.count-b.count)<=1&&Math.abs(b.mean-a.mean)>=.75)
+        return {module:"recovery",key:"sleepChange",before:a.mean,after:b.mean,delta:b.mean-a.mean,previousCount:a.count,currentCount:b.count};
     }
     if(enabled.includes("body")){
       const weight=compare("kg",15,500,.5);
@@ -265,5 +276,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,trainingContext,assistantFocus,foodHabits,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,trainingContext,assistantFocus,sleepEvidence,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);
