@@ -696,3 +696,49 @@ test("Orbit large diary: real annual analytics, historical goals and reload",{ti
  assert.equal(await p.evaluate(()=>S.food.length),10000);assert.equal(await p.evaluate(()=>completeDay(today())),true);
  assert.deepEqual(errors,[]);
 });
+
+
+test("Family Beta clean install: optional onboarding, first meal and persisted profile",{timeout:120000},async t=>{
+ const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
+ const engine=process.env.SYTO_BROWSER==="webkit"?webkit:chromium,browser=await engine.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:412,height:915},locale:"ru-RU",timezoneId:"Europe/Moscow"});t.after(()=>context.close());
+ const p=await context.newPage(),errors=[];p.on("pageerror",e=>errors.push(String(e)));
+ await p.goto("http://127.0.0.1:"+server.address().port+"/preview/");
+ await p.locator(".orbit-home").waitFor({timeout:60000});
+ assert.equal(await p.evaluate(()=>S.food.length),0);
+ const setup=p.locator('.organic-home [data-action="profile-start"]');
+ await setup.click();
+ await p.locator('#onboardingForm [data-action="profile-skip"]').click();
+ await p.locator("#sheet").waitFor({state:"hidden"});
+ await setup.click();
+ const form=p.locator("#onboardingForm");
+ await form.locator('[name="name"]').fill("Тест");
+ await form.locator('[name="sex"]').selectOption("f");
+ await form.locator('[name="age"]').fill("50");
+ await form.locator('[name="height"]').fill("165");
+ await form.locator('[name="weight"]').fill("70");
+ await form.getByRole("button",{name:"Продолжить",exact:true}).click();
+ await p.locator('#onboardingForm[data-step="2"]').waitFor();
+ for(const name of ["goal","pal"]){
+   const field=form.locator('[name="'+name+'"]');
+   const value=await field.locator('option').evaluateAll(options=>options.find(o=>o.value)?.value);
+   assert.ok(value);await field.selectOption(value);
+ }
+ await form.getByRole("button",{name:"Сохранить профиль",exact:true}).click();
+ await p.locator("#sheet").waitFor({state:"hidden"});
+ assert.equal(await p.evaluate(()=>S.profile.name),"Тест");
+ await p.locator('#nav [data-page="home"]').click();
+ assert.equal(await setup.count(),0);
+ await p.locator('#nav [data-page="food"]').click();
+ await p.locator('.orbit-meal[data-meal="Завтрак"]').click();
+ await p.locator("#foodSearch").fill("рис длиннозёрный отварной");
+ await p.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+ await p.locator("#cartRows input[type=number]").first().fill("150");
+ await p.locator("#cartQuickSave").click();
+ await p.locator("#sheet").waitFor({state:"hidden"});
+ await p.reload();await p.locator(".orbit-home").waitFor();
+ const saved=await p.evaluate(()=>({name:S.profile.name,age:S.person.age,food:S.food.map(x=>({grams:x.grams,meal:x.meal}))}));
+ assert.deepEqual(saved,{name:"Тест",age:50,food:[{grams:150,meal:"Завтрак"}]});
+ assert.equal(await setup.count(),0);assert.deepEqual(errors,[]);
+});
