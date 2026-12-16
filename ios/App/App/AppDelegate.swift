@@ -220,7 +220,7 @@ final class SytoNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 // All access state is native and main-thread confined. No biometric data is stored.
 // This protects the visible application, not the database or exported backups.
-final class SytoPrivacyGate {
+final class SytoPrivacyGate: NSObject {
     static let shared = SytoPrivacyGate()
     private let key = "syto_privacy_gate_v1"
     private weak var controller: UIViewController?
@@ -250,7 +250,9 @@ final class SytoPrivacyGate {
         guard enabled else { return }
         locked = true
         guard let controller = controller else { return }
-        let host: UIView = controller.view.window ?? controller.view
+        let host: UIView
+        if let window = controller.view.window { host = window }
+        else { host = controller.view }
         if let current = cover, current.superview === host {
             host.bringSubviewToFront(current)
             return
