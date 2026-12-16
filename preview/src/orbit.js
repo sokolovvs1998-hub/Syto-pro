@@ -282,7 +282,7 @@ function organicHome(){
  '<div class="family-quick" aria-label="Быстрые действия"><button type="button" data-action="addfood">'+icon("plus")+'<span>Записать еду</span></button><button type="button" data-action="scan-direct">'+orbitQuickIcon("scan")+'<span>Штрихкод</span></button><button type="button" data-action="nav" data-page="food" data-section="food-recipes">'+orbitQuickIcon("recipe")+'<span>Рецепты</span></button><button type="button" data-action="orbit-favorites">'+orbitQuickIcon("star")+'<span>Избранное</span></button></div>'+
  everydayWater(day)+((recovery||sport)?'<h2 class="organic-rhythm-heading">Ваш ритм</h2><div class="organic-rhythm">'+recovery+sport+'</div>':'')+
  (showWidget("sport")?'<button type="button" class="btn secondary full" data-action="athlete-start">'+icon("sport")+' '+(live?"Продолжить тренировку":"Начать тренировку")+'</button>':'')+
- familyTrainingContext()+familyWeekDigest()+(showWidget("coach")?orbitCoachPanel():"")+'<details class="orbit-extra" data-orbit-remember="day-metrics"><summary>Показатели и планирование</summary>'+adaptiveMetrics(day,{omitWater:true})+dayWorkspace(day)+'</details></div>';
+ familyTrainingContext()+familyWeekDigest()+(showWidget("coach")?orbitCoachPanel():"")+'<details class="orbit-extra" data-orbit-remember="day-metrics"><summary>Показатели и планирование</summary>'+adaptiveMetrics(day,{omitWater:true})+dayWorkspace(day,{profilePrompt:false})+'</details></div>';
 }
 
 // A meal share is only available for complete, positive recorded energy.
