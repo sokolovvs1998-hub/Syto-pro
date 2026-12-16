@@ -2585,8 +2585,6 @@ document.addEventListener("click", (event) => {
     showExerciseHistory(button.dataset.exercise);
 });
 function intelligenceRows(n, end) {
-  const sleepSeries=importedHealthSeries("sleep");
-  const source=sleepSeries.sources.find(s=>s.key===sleepSeries.selected);
   const weights = new Map(S.weights.map(w => [w.date, w.kg]));
   return dates22(n, end).map(date => {
     const actual = observed(date), target = goalsAt(date), base = baseGoalsAt(date);
@@ -2595,7 +2593,7 @@ function intelligenceRows(n, end) {
     const scheduled = scheduledTraining(date);
     const completedSlots = new Set(workouts.map(w => w.athlete?.slot).filter(Boolean));
     const sessions = workouts.map(w => ({ type: w.energy?.type ?? null, minutes: w.minutes, net:w.energy?.net ?? null }));
-    const sleep=orbitSleepObservation(recoveryDay(date).sleep,{value:sleepSeries.observations.get(date),label:source?.origin,conflict:sleepSeries.sources.length>0&&!source});
+    const sleep=recoveryObservedDay(date);
     return { date, complete: completeDay(date), actual, target, k: actual?.k ?? null,
       baseGoal: base.k,
       planValid: dayPlan ? dayPlan.workouts===workoutStamp23(date)&&targetKeys.every(k=>dayPlan.base[k]===base[k]) : undefined,
@@ -2603,7 +2601,7 @@ function intelligenceRows(n, end) {
       sessions, planned: scheduled.length, unmatched: scheduled.filter(slot=>!completedSlots.has(slot.id)).length,
       trainingMarked:Boolean(planState().training?.includes(date)),
       creatine:daySupp(date).some(e=>e.category==="creatine"),
-      sleep: sleep.value,sleepKind:sleep.kind,sleepSourceKey:sleep.kind==="device"?source?.key:null,sleepConflict:sleep.conflict };
+      sleep: sleep.sleep,sleepKind:sleep.sleepKind,sleepSourceKey:sleep.sleepSourceKey,sleepConflict:sleep.sleepConflict };
   });
 }
 
