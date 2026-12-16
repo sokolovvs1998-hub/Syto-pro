@@ -41,7 +41,7 @@ function programCycleCard(program){
  if(!r)return "";
  const total=r.total,progress=total.planned?Math.round(total.completed/total.planned*100):0;
  const next=r.next&&a.templates.find(t=>t.id===r.next.template);
- return '<section class="entry family-cycle-card"><div class="row between"><b>'+esc(program.name)+'</b><small>'+program.weeks+' нед.</small></div><div class="row between"><span class="muted">'+(r.currentWeek?"Неделя "+r.currentWeek+" из "+program.weeks:today()<program.start?"Цикл ещё не начался":"Календарный цикл завершён")+'</span><strong>'+progress+'%</strong></div><progress max="'+Math.max(1,total.planned)+'" value="'+total.completed+'" aria-label="Выполнено занятий цикла"></progress><p class="muted">Выполнено '+total.completed+'/'+total.planned+' · в процессе '+total.active+' · прошлые без выполнения '+total.overdue+(total.unavailable?' · без шаблона '+total.unavailable:'')+'</p><details><summary>Прогресс по неделям</summary>'+r.weeks.map(w=>'<div class="family-cycle-week"><span>Нед. '+w.week+(w.light?' · облегч.':'')+'</span><progress max="'+Math.max(1,w.planned)+'" value="'+w.completed+'" aria-label="Неделя '+w.week+'"></progress><b>'+w.completed+'/'+w.planned+'</b></div>').join("")+(r.outside.planned?'<p class="muted">Вне текущих недель: '+r.outside.completed+'/'+r.outside.planned+' занятий.</p>':"")+'</details>'+(next?'<button class="btn secondary full" data-action="athlete-slot-preview" data-id="'+esc(r.next.id)+'">'+(r.next.status==="overdue"?"Невыполненное занятие":"Ближайшее занятие")+' · '+esc(dateLabel(r.next.date))+'</button>':"")+'<button class="btn plain full" data-action="athlete-program-edit" data-id="'+esc(program.id)+'">Изменить программу</button></section>';
+ return '<section class="entry family-cycle-card"><div class="row between"><b>'+esc(program.name)+'</b><small>'+program.weeks+' нед.</small></div><div class="row between"><span class="muted">'+(r.currentWeek?"Неделя "+r.currentWeek+" из "+program.weeks:today()<program.start?"Цикл ещё не начался":"Календарный цикл завершён")+'</span><strong>'+progress+'%</strong></div><progress max="'+Math.max(1,total.planned)+'" value="'+total.completed+'" aria-label="Выполнено занятий цикла"></progress><p class="muted">Выполнено '+total.completed+'/'+total.planned+' · в процессе '+total.active+' · пропущено '+total.overdue+(total.unavailable?' · шаблон недоступен '+total.unavailable:'')+'</p><details><summary>Прогресс по неделям</summary>'+r.weeks.map(w=>'<div class="family-cycle-week"><span>Нед. '+w.week+(w.light?' · облегч.':'')+'</span><progress max="'+Math.max(1,w.planned)+'" value="'+w.completed+'" aria-label="Неделя '+w.week+'"></progress><b>'+w.completed+'/'+w.planned+'</b></div>').join("")+(r.outside.planned?'<p class="muted">Вне текущих недель: '+r.outside.completed+'/'+r.outside.planned+' занятий.</p>':"")+'</details>'+(next?'<button class="btn secondary full" data-action="athlete-slot-preview" data-id="'+esc(r.next.id)+'">'+(r.next.status==="overdue"?"Невыполненное занятие":"Ближайшее занятие")+' · '+esc(dateLabel(r.next.date))+'</button>':"")+'<button class="btn plain full" data-action="athlete-program-edit" data-id="'+esc(program.id)+'">Изменить программу</button></section>';
 }
 function athleteCalendar() {
   const a=Athlete.state(S),week=monday(athleteWeek||day),dates=Array.from({length:7},(_,i)=>shift(week,i));
@@ -78,7 +78,7 @@ document.addEventListener("input",event=>{
   }
 });
 function cycleFields(cycle){
-  return `<details ${cycle?.lightWeeks?.length?"open":""}><summary>Облегчённые недели</summary><label>Номера недель через запятую<input name="lightWeeks" placeholder="Например, 4, 8" value="${esc((cycle?.lightWeeks||[]).join(", "))}"></label><label>Доля рабочих подходов<select name="cycleVolume">${athleteOptions({"50":"50%","60":"60%","70":"70%","80":"80%"},String(cycle?.volume||60))}</select></label><p class="muted">По желанию. В эти недели уменьшается число рабочих подходов, исключаются интенсивные типы подходов; вес автоматически не меняется. Минимум один подход.</p></details>`;
+  return `<details ${cycle?.lightWeeks?.length?"open":""}><summary>Облегчённые недели</summary><label>Номера недель через запятую<input name="lightWeeks" placeholder="Например, 4, 8" value="${esc((cycle?.lightWeeks||[]).join(", "))}"></label><label>Рабочие подходы от обычного объёма<select name="cycleVolume">${athleteOptions({"50":"50%","60":"60%","70":"70%","80":"80%"},String(cycle?.volume||60))}</select></label><p class="muted">По желанию. В эти недели уменьшается число рабочих подходов, исключаются интенсивные типы подходов; вес автоматически не меняется. Минимум один подход.</p></details>`;
 }
 function parseCycle(d,weeks){
   const raw=String(d.lightWeeks||"").trim();
@@ -99,7 +99,7 @@ function presetForm(key){
     ${p.sessions.map(t=>`<section class="entry"><h3>${esc(t.name)}</h3>${t.rows.map(([key,count,reps,rest])=>{const e=catalog.get(key);return `<p>${esc(e.name)} · ${count} × ${reps} ${e.unit==="seconds"?"с":"повт."} · отдых ${rest} с</p>`}).join("")}</section>`).join("")}
     <div class="grid"><label>Начало недели<input name="start" type="date" required min="${nextStart}" value="${nextStart}"></label><label>Недель<input name="weeks" type="number" min="1" max="52" required value="${p.weeks}"></label></div>
     ${cycleFields()}
-    <p class="notice">Будут созданы отдельные шаблоны и расписание. Начальный вес снаряда не назначается: укажите подходящую нагрузку самостоятельно. После добавления можно изменить упражнения и дни.</p>
+    <p class="notice">Будут созданы отдельные шаблоны и расписание. Выберите подходящий рабочий вес самостоятельно. После добавления можно изменить упражнения и дни.</p>
     <button class="btn full" type="submit">Добавить в календарь</button><button class="btn plain" type="button" data-action="athlete-preset-library">К программам</button></form>`);
 }
 function programForm(p) {
@@ -177,10 +177,10 @@ function templateSearch() {
 }
 function familyProgressionEvidence(rows,unit,mode){
  if(!rows.length)return '<p class="muted">Нет подтверждённых обычных рабочих подходов для сравнения.</p>';
- return '<div class="family-progression-evidence"><h4>Основание подсказки</h4>'+rows.map(r=>'<div class="family-progression-day"><b>'+esc(dateLabel(r.date))+'</b><span>'+r.count+' подх. · '+num(r.total)+(unit==="seconds"?" с":" повт.")+(mode==="body"?" · вес тела":" · "+num(r.loadMin,1)+(r.loadMin===r.loadMax?"":"–"+num(r.loadMax,1))+" кг")+'</span><small>Усилие записано: '+r.effort+'/'+r.count+(r.hard?" · близко к отказу: "+r.hard:"")+(r.atTarget===null?"":" · верхняя граница: "+r.atTarget+"/"+r.count)+'</small></div>').join("")+'</div>';
+ return '<div class="family-progression-evidence"><h4>На чём основана подсказка</h4>'+rows.map(r=>'<div class="family-progression-day"><b>'+esc(dateLabel(r.date))+'</b><span>'+r.count+' подх. · '+num(r.total)+(unit==="seconds"?" с":" повт.")+(mode==="body"?" · вес тела":" · "+num(r.loadMin,1)+(r.loadMin===r.loadMax?"":"–"+num(r.loadMax,1))+" кг")+'</span><small>Усилие записано: '+r.effort+'/'+r.count+(r.hard?" · близко к отказу: "+r.hard:"")+(r.atTarget===null?"":" · верхняя граница: "+r.atTarget+"/"+r.count)+'</small></div>').join("")+'</div>';
 }
 function progressionCard(result,unit){
-  return `<section class="entry"><h3>Следующая нагрузка</h3><b>${esc(result.title)}</b><p>${esc(result.reason)}</p><p class="muted">${result.lastDate?"Последняя запись: "+dateLabel(result.lastDate)+" · ":""}${result.dates||0} дат с рабочими подходами${unit==="reps"?" · ориентир "+result.min+"–"+result.max+" повт.":""}. Это подсказка, не назначение веса.</p></section>`;
+  return `<section class="entry"><h3>Ориентир для следующей тренировки</h3><b>${esc(result.title)}</b><p>${esc(result.reason)}</p><p class="muted">${result.lastDate?"Последняя запись: "+dateLabel(result.lastDate)+" · ":""}${result.dates||0} дн. с рабочими подходами${unit==="reps"?" · ориентир "+result.min+"–"+result.max+" повт.":""}. Это подсказка, не назначение веса.</p></section>`;
 }
 function strengthRecordCards(records,mode,unit){
   const weightLabel=mode==="added"?"Максимальный доп. вес":"Максимальный рабочий вес";
@@ -224,7 +224,7 @@ function openStrengthHistory(exercise, mode = exercise.loadMode) {
   const advice=Athlete.progression(rows,{mode,unit:exercise.unit,asOf,recovery:familyHasModule("recovery")?Athlete.state(S).recovery:[]});
   openSheet(
     "История упражнения",
-    `<h3>${esc(exercise.name)}</h3><label>Вариант веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
+    `<h3>${esc(exercise.name)}</h3><label>Способ учёта веса<select id="athlete-strength-mode" data-id="${esc(exercise.id)}">${athleteOptions(Athlete.loadModes, mode)}</select></label>
     <p class="muted">Результаты по ${esc(dateLabel(asOf))} · только подтверждённые подходы без разминки в рекордах.</p>
     ${strengthRecordCards(records,mode,exercise.unit)}
     ${familyExerciseGoalForm(exercise,mode,asOf)}
@@ -265,12 +265,12 @@ function athleteStrengthPanel() {
   return `<section class="card" id="muscle-analytics"><h2>Нагрузка по мышцам</h2>
     <label>Период<select id="athlete-muscle-period">${athleteOptions({"7":"7 дней","14":"14 дней","28":"28 дней"},String(musclePeriod))}</select></label>
     <p class="muted">${dateLabel(a.start)} — ${dateLabel(a.end)} · сравнение с ${dateLabel(a.priorStart)} — ${dateLabel(a.priorEnd)}</p>
-    <div class="grid"><div class="entry"><small>Подходы с повторениями</small><h3>${t.sets}</h3><small class="muted">Изменение: ${delta(t.sets,a.previous.sets)}</small></div><div class="entry"><small>Тренировочных дней</small><h3>${t.frequency}</h3><small class="muted">Занятий: ${a.sessions}</small></div><div class="entry"><small>Подходы на время</small><h3>${t.timedSets}</h3><small class="muted">${num(t.seconds/60,1)} мин</small></div><div class="entry"><small>Внешний объём</small><h3>${t.weightedSets?num(t.tonnage,1):"—"}</h3><small class="muted">кг·повт. · ${t.weightedSets} подх.</small></div></div>
-    ${t.effortSets?`<p>Усилие записано: ${t.effortSets} рабочих подх. · близко к отказу: ${t.hardSets} (RIR 0–1 или RPE 9–10).</p>`:"<p class=\"muted\">Нет записанных RIR/RPE для обычных рабочих подходов.</p>"}
-    ${weeks.length>1?`<details><summary>Динамика по семидневным отрезкам</summary>${weeks.map(w=>`<div class="entry"><div class="row between"><span>${dateLabel(w.start)} — ${dateLabel(w.end)}</span><b>${w.sets}</b></div><meter min="0" max="${weekMax}" value="${w.sets}" aria-label="Подходы за неделю"></meter><small class="muted">На время: ${w.timedSets} подх.</small></div>`).join("")}</details>`:""}
+    <div class="grid"><div class="entry"><small>Подходы с повторениями</small><h3>${t.sets}</h3><small class="muted">Изменение: ${delta(t.sets,a.previous.sets)}</small></div><div class="entry"><small>Тренировочных дней</small><h3>${t.frequency}</h3><small class="muted">Занятий: ${a.sessions}</small></div><div class="entry"><small>Подходы на время</small><h3>${t.timedSets}</h3><small class="muted">${num(t.seconds/60,1)} мин</small></div><div class="entry"><small>Объём работы с весом</small><h3>${t.weightedSets?num(t.tonnage,1):"—"}</h3><small class="muted">кг·повт. · ${t.weightedSets} подх.</small></div></div>
+    ${t.effortSets?`<p>Усилие записано: ${t.effortSets} рабочих подх. · близко к отказу: ${t.hardSets} (RIR 0–1 или RPE 9–10).</p>`:"<p class=\"muted\">Для рабочих подходов пока не указана субъективная тяжесть (RIR или RPE).</p>"}
+    ${weeks.length>1?`<details><summary>Динамика по неделям</summary>${weeks.map(w=>`<div class="entry"><div class="row between"><span>${dateLabel(w.start)} — ${dateLabel(w.end)}</span><b>${w.sets}</b></div><meter min="0" max="${weekMax}" value="${w.sets}" aria-label="Подходы за неделю"></meter><small class="muted">На время: ${w.timedSets} подх.</small></div>`).join("")}</details>`:""}
     ${groupRows||'<p class="empty">В выбранном и предыдущем периодах нет подтверждённых подходов.</p>'}
     <details><summary>Нагрузка и восстановление по дням</summary>${rows}</details>
-    <p class="notice">Учитываются отмеченные выполненные подходы без разминки. Основная группа берётся из сохранённой записи, вторичные мышцы — из справочника и не суммируются с прямыми подходами. Внешний объём не учитывает вес тела и противовес. Это описательная статистика, не оценка эффективности, безопасности или восстановления мышц.${a.skipped?" Пропущено неподтверждённых или несовместимых подходов: "+a.skipped+".":""}</p>
+    <p class="notice">Учитываются отмеченные выполненные подходы без разминки. Основная группа берётся из сохранённой записи, вторичные мышцы — из справочника и не суммируются с прямыми подходами. Объём работы с весом не учитывает вес тела и противовес. Это описательная статистика, не оценка эффективности, безопасности или восстановления мышц.${a.skipped?" Пропущено неподтверждённых или несовместимых подходов: "+a.skipped+".":""}</p>
     <button class="btn secondary" data-action="athlete-library">Рекорды и история упражнений</button></section>`;
 }
 document.addEventListener("change",ev=>{
