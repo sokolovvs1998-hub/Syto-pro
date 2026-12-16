@@ -63,7 +63,7 @@ function chartsPanel(dates) {
   <figure class="trend atelier-trend"><svg id="atelierChartPlot" viewBox="0 0 360 180" role="img" aria-label="${esc(label+", "+unit)}">${axes}<path class="atelier-chart-line" d="${line}"/>${marks}<line id="chartCursor" class="atelier-chart-cursor" x1="${X(latest)}" x2="${X(latest)}" y1="12" y2="152"/><circle id="chartMarker" cx="${X(latest)}" cy="${Y(points[latest].value)}" r="6"/><text x="48" y="174">${esc(dateLabel(dates[0]))}</text><text x="348" y="174" text-anchor="end">${esc(dateLabel(dates.at(-1)))}</text></svg>
   <label class="atelier-chart-slider">Выбрать день<input id="chartDay" type="range" min="0" max="${points.length-1}" value="${latest}" ${points.length===1?"disabled":""} aria-valuetext="${esc(description[latest])}"></label>
   <figcaption id="chartReading" role="status">${esc(description[latest])}</figcaption>
-  ${points.some(x=>Number.isFinite(x.goal))?'<p class="muted">Светлые точки — исторические ориентиры.</p>':""}<p class="muted">Пропуски в записях не соединяются линией.</p></figure></section><template id="chartData">${esc(JSON.stringify(payload))}</template>`;
+  ${points.some(x=>Number.isFinite(x.goal))?'<p class="muted">Светлые точки — цели, которые действовали в эти дни.</p>':""}<p class="muted">Линия прерывается в дни без данных.</p></figure></section><template id="chartData">${esc(JSON.stringify(payload))}</template>`;
 }
 function atelierSelectChartDay(i){
   const template=$("#chartData"),range=$("#chartDay");
