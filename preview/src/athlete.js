@@ -679,7 +679,11 @@
     const scalar=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max?x:null;
     const series=Array.from({length:days*2},(_,i)=>{
       const date=offset(i-days*2+1),r=input.get(date)||{};
-      const o={date,sleep:scalar(r.sleep,0,24),pulse:scalar(r.pulse,25,220)};
+      const o={date,sleep:r.sleepConflict?null:scalar(r.sleep,0,24),pulse:r.pulseConflict?null:scalar(r.pulse,25,220)};
+      for(const key of ["sleep","pulse"]){
+        o[key+"Kind"]=o[key]===null?"missing":r[key+"Kind"]==="device"?"device":"manual";
+        o[key+"SourceKey"]=o[key+"Kind"]==="device"?r[key+"SourceKey"]??null:null;
+      }
       for(const k of ["quality","feeling","fatigue","soreness","stress","readiness"])o[k]=scalar(r[k],1,5);
       o.sessions=Number.isInteger(r.sessions)&&r.sessions>=0?r.sessions:null;
       o.minutes=scalar(r.minutes,0,1440);
@@ -701,7 +705,17 @@
     const metrics={};
     for(const key of ["sleep","pulse","quality","feeling","fatigue","soreness","stress","readiness"]){
       const now=measure(current,key),prior=measure(previous,key);
-      metrics[key]={...now,previous:prior,delta:now.mean!==null&&prior.mean!==null?now.mean-prior.mean:null};
+      const sourceInfo=list=>{
+        const known=list.filter(r=>Number.isFinite(r[key]));
+        const manual=known.filter(r=>r[key+"Kind"]==="manual").length;
+        const ids=new Set(known.map(r=>r[key+"Kind"]==="device"?r[key+"SourceKey"]?"device:"+r[key+"SourceKey"]:"device:unknown":"manual"));
+        return {manual,device:known.length-manual,mixed:ids.size>1,identity:ids.size===1&&!ids.has("device:unknown")?[...ids][0]:null};
+      };
+      const measured=key==="sleep"||key==="pulse";
+      const sources=measured?sourceInfo(current):null,priorSources=measured?sourceInfo(previous):null;
+      const comparable=!measured||sources.identity!==null&&sources.identity===priorSources.identity;
+      metrics[key]={...now,previous:prior,delta:comparable&&now.mean!==null&&prior.mean!==null?now.mean-prior.mean:null,
+        ...(measured?{sources,priorSources,sourceChanged:!comparable&&now.mean!==null&&prior.mean!==null}:{})};
     }
     const nutrition={};
     for(const key of ["k","p","c"]){
@@ -717,7 +731,7 @@
     if(today.fatigue!==null&&today.fatigue>=4)signals.push({key:"fatigue",text:"Высокая отмеченная усталость"});
     if(today.soreness!==null&&today.soreness>=4)signals.push({key:"soreness",text:"Выраженная болезненность мышц"});
     if(today.stress!==null&&today.stress>=4)signals.push({key:"stress",text:"Высокая оценка стресса"});
-    if(today.sleep!==null&&today.sleep<6)signals.push({key:"sleep",text:"Сон менее 6 часов по записи"});
+    if(today.sleep!==null&&today.sleep<6)signals.push({key:"sleep",text:today.sleepKind==="device"?"Сон менее 6 часов по данным устройства":"Сон менее 6 часов по записи"});
     const selfCount=["sleep","readiness","fatigue","soreness","feeling"].filter(k=>today[k]!==null).length;
     const sum=(key)=>{const values=current.map(r=>r[key]).filter(Number.isFinite);return {days:values.length,total:values.length?values.reduce((a,b)=>a+b,0):null};};
     return {start:current[0].date,end,days,priorStart:previous[0].date,priorEnd:previous.at(-1).date,today,metrics,nutrition,signals,selfCount,
