@@ -145,3 +145,20 @@ test("assistant actions are limited, evidence based and restricted to selected m
  assert.deepEqual(I.assistantFocus({future:true,recorded:true,sleepConflict:true,actual:{k:null}},["nutrition","recovery"]),[]);
  assert.deepEqual(I.assistantFocus({},["kitchen"]),[]);
 });
+
+test("wearable sleep contributes to weekly summaries but source changes are not interpreted as trends",()=>{
+ const rows=Array.from({length:14},(_,i)=>({date:new Date(Date.UTC(2026,11,i+1)).toISOString().slice(0,10),sleep:i<7?6:7.5,sleepKind:"device",sleepSourceKey:"watch-a"}));
+ const a=I.sleepEvidence(rows.slice(7));
+ assert.equal(a.mean,7.5);assert.equal(a.device,7);assert.equal(a.manual,0);
+ assert.equal(I.weekDigest(rows.slice(7),["recovery"]).items[0].value,7.5);
+ assert.equal(I.review(rows.slice(7),7).sleep.device,7);
+ assert.equal(I.personalWeekInsight(rows,["recovery"]).key,"sleepChange");
+ const mixed=rows.map((r,i)=>i>=7?{...r,sleepKind:"manual",sleepSourceKey:null}:r);
+ assert.equal(I.personalWeekInsight(mixed,["recovery"]),null);
+ const changed=rows.map((r,i)=>i>=7?{...r,sleepSourceKey:"watch-b"}:r);
+ assert.equal(I.personalWeekInsight(changed,["recovery"]),null);
+ const partial=[{sleep:0,sleepKind:"manual"},{sleep:8,sleepKind:"device",sleepSourceKey:"watch-a"},{sleep:7,sleepConflict:true}];
+ const e=I.sleepEvidence(partial,2);
+ assert.equal(e.count,2);assert.equal(e.mean,4);assert.equal(e.mixed,true);
+ assert.equal(e.comparable,false);
+});
