@@ -39,7 +39,9 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
      await page.locator('#nav [data-page="home"]').click();await page.locator('.organic-home .orbit-recovery-link').click();await page.locator('.orbit-sleep').waitFor();await check("organic-sleep");
      await page.locator('[data-orbit-sleep-tab="recovery"]').click();await page.locator('.atelier-recovery-overview').waitFor();await check("organic-recovery");
      await page.locator('[data-orbit-back]').click();await page.locator('.organic-home').waitFor();
-     await page.locator('#nav [data-page="settings"]').click();await page.locator('.orbit-settings-index').waitFor();await check("organic-settings");
+     await page.locator('#nav [data-page="settings"]').click();await page.locator('.orbit-settings-index').waitFor();
+     assert.equal(await page.locator('.orbit-settings-index .signature-action').first().evaluate(el=>getComputedStyle(el).borderRadius),"0px");
+     await check("organic-settings");
    }
    await page.locator('#nav [data-page="home"]').click();
    await page.locator('.orbit-home [data-home-style]').click();

@@ -146,10 +146,10 @@
 @media(max-width:355px){.organic-kitchen-copy h3{font-size:22px}.organic-kitchen-hero{padding:12px;min-height:170px}.organic-kitchen-copy{max-width:72%}.organic-food-summary{padding:12px}.organic-recipe-card .grow>b{font-size:15px}}
 
 /* Release candidate: a quiet settings list and honest analytics empty states. */
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-settings-index .atelier-section-tabs{gap:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;padding:0 16px}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-settings-index .signature-action{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 0;min-height:69px}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-settings-index .signature-action:last-child{border-bottom:0}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-settings-index .signature-action[aria-pressed="true"]{background:transparent;color:var(--ink);border-color:var(--line)}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-settings-icon{background:var(--soft)}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-analytics-empty{display:grid;gap:7px;padding:16px 4px;color:var(--ink);font-size:14px}
-:root:is([data-orbit="organic"],[data-orbit="organic-dark"]) .orbit-analytics-empty small{color:var(--muted);line-height:1.45}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .atelier-section-tabs{gap:0;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;padding:0 16px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .signature-action{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:12px 0;min-height:69px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .signature-action:last-child{border-bottom:0}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .signature-action[aria-pressed="true"]{background:transparent;color:var(--ink);border-color:var(--line)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-icon{background:var(--soft)}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-analytics-empty{display:grid;gap:7px;padding:16px 4px;color:var(--ink);font-size:14px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-analytics-empty small{color:var(--muted);line-height:1.45}
