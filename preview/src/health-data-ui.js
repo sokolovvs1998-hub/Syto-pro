@@ -63,7 +63,7 @@ function atelierSyncSet(provider,enabled,types=atelierSyncPrefs(provider).types)
 }
 function atelierSyncControls(provider){
   const p=atelierSyncPrefs(provider);
-  return `<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Последние 7 дней. Только выбранные показатели и разрешённые системные источники.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Автоматическая синхронизация</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(provider)?"checked":""} ${p.types.length?"":"disabled"}><span class="atelier-switch-track" aria-hidden="true"></span></label><details><summary>Показатели для обновления · ${p.types.length}</summary><form id="atelierHealthSyncTypes">${atelierSyncTypes.map(k=>`<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>${esc(Health.metrics[k][0])}</b></span><input class="atelier-switch" type="checkbox" role="switch" name="syncType" value="${k}" ${p.types.includes(k)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>`).join("")}<p class="muted">Для новых показателей сначала предоставьте системный доступ через импорт. Детальный ряд пульса импортируется вручную.</p><button type="submit" class="btn secondary full">Сохранить выбор</button></form></details>${atelierSyncMessage?`<p role="status" class="muted">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(provider)?'<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>':""}</section>`;
+  return `<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Последние 7 дней. Только выбранные показатели и разрешённые системные источники.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Автоматическая синхронизация</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(provider)?"checked":""} ${p.types.length?"":"disabled"}><span class="atelier-switch-track" aria-hidden="true"></span></label><details><summary>Показатели для обновления · ${p.types.length}</summary><form id="atelierHealthSyncTypes">${atelierSyncTypes.map(k=>`<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>${esc(Health.metrics[k][0])}</b></span><input class="atelier-switch" type="checkbox" role="switch" name="syncType" value="${k}" ${p.types.includes(k)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>`).join("")}<p class="muted">Для новых показателей сначала предоставьте системный доступ через импорт. Подробные измерения пульса нужно импортировать вручную.</p><button type="submit" class="btn secondary full">Сохранить выбор</button></form></details>${atelierSyncMessage?`<p role="status" class="muted">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(provider)?'<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>':""}</section>`;
 }
 function atelierSyncIdle(){return !busy&&!storageProblem&&!!db&&!document.hidden&&!document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");}
 async function atelierForegroundHealthSync(force=false){
@@ -114,7 +114,7 @@ function atelierSourceRow(type,series){
 }
 function atelierSourceSettings(){
   const keys=["sleep","resting","hrv","steps","distance","active","workout","weight","fat","heart"];
-  return '<section class="atelier-source-settings"><h3>Источники показателей</h3><p class="muted">Для каждого показателя используется один источник и метод. Записи разных часов и приложений не складываются.</p>'+keys.map(k=>atelierSourceRow(k,importedHealthSeries(k))).join("")+'</section>';
+  return '<section class="atelier-source-settings"><h3>Источники показателей</h3><p class="muted">Для расчётов каждого показателя используется один выбранный источник. Данные разных часов и приложений не суммируются.</p>'+keys.map(k=>atelierSourceRow(k,importedHealthSeries(k))).join("")+'</section>';
 }
 function atelierDeviceSummary(date,kind="activity"){
   if(date>today())return "";
@@ -156,7 +156,7 @@ function healthSettingsCard() {
     ${providerCard}
     ${native&&local.sources[native]?.enabled?atelierSyncControls(native):""}
     ${local.records.length?atelierSourceSettings():""}
-    ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и пересечения</button>' : ""}
+    ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и совпадающие измерения</button>' : ""}
   </section>`;
 }
 function selectedHealthTypes(form) {
@@ -182,7 +182,7 @@ async function healthImportForm(provider) {
         )
         .join("")}
     </fieldset>
-    <p class="notice">Укажите только нужные показатели. На Android глубина доступной истории зависит от системных разрешений. На iPhone доступ меняется в приложении «Здоровье».</p>
+    <p class="notice">Укажите только нужные показатели. На Android доступный период зависит от разрешений. На iPhone доступ меняется в приложении «Здоровье».</p>
     <div class="row wrap"><button class="btn secondary" type="button" data-action="health-permission" disabled>Запросить доступ</button>
     <button class="btn" type="submit" disabled>Предпросмотр импорта</button>
     <button class="btn plain" type="button" data-action="health-os-settings">Системные настройки</button></div>
@@ -238,7 +238,7 @@ function importHealthPreview(provider, range, response, token) {
     ${n.rejected ? `<p class="notice">Записей за пределами периода или с неподдерживаемыми значениями: ${n.rejected}.</p>` : ""}
     ${n.retainedCorrections ? `<p class="notice">Сохранено ручных исправлений: ${n.retainedCorrections}.</p>` : ""}
     ${unavailable.length ? `<p class="notice">Нет доступа: ${esc(unavailable.join(", "))}.</p>` : ""}
-    ${records.length ? `<details><summary>Посмотреть первые ${Math.min(records.length, 20)} записей</summary>${imported.join("")}</details>` : '<p class="empty">Источник не вернул записей за этот период. Проверьте период и разрешения.</p>'}
+    ${records.length ? `<details><summary>Посмотреть первые ${Math.min(records.length, 20)} записей</summary>${imported.join("")}</details>` : '<p class="empty">За этот период источник не предоставил данных. Проверьте период и разрешения.</p>'}
     ${n.added + n.updated ? '<button class="btn full" data-action="health-commit">Сохранить импорт</button>' : ""}
     <button class="btn plain full" data-action="close">Закрыть</button></div>`,
   );
@@ -288,7 +288,7 @@ function healthRecordsForm() {
        ${data.sources.map((s) => `<option value="${esc(s.key)}" ${local.choices[type] === s.key ? "selected" : ""}>${healthProviderLabel(s.provider)} · ${esc(s.origin)} · ${methodNames[s.method] || s.method}</option>`).join("")}</select></label>
     ${data.sources.length ? '<button class="btn secondary" type="submit">Сохранить источник</button>' : ""}
     <p class="notice">Для графика используется один источник и метод. Дней без выбранного источника: ${data.unresolved}. Дней с пересечением в источнике: ${data.overlapping}. Записей с интервалом через полночь, оставленных только в списке: ${data.crossDay}. Сон относится к дате окончания записи.</p>
-    </form><p class="muted">Фильтр списка не меняет источник графика.</p><div class="row between wrap health-list-paging"><button class="btn secondary" data-action="health-list-prev" ${healthListPage===0?"disabled":""}>Назад</button><span role="status" id="healthListCount">${matching.length?num(healthListPage*healthListSize+1)+"–"+num(Math.min((healthListPage+1)*healthListSize,matching.length))+" из "+num(matching.length):"0 записей"}</span><button class="btn secondary" data-action="health-list-next" ${healthListPage+1>=pages?"disabled":""}>Далее</button></div>${rows.length ? rows.map((row) => healthRecordMarkup(row, true)).join("") : '<p class="empty">Записей этого типа для выбранного источника пока нет.</p>'}`,
+    </form><p class="muted">Фильтр меняет только список записей, но не данные на графике.</p><div class="row between wrap health-list-paging"><button class="btn secondary" data-action="health-list-prev" ${healthListPage===0?"disabled":""}>Назад</button><span role="status" id="healthListCount">${matching.length?num(healthListPage*healthListSize+1)+"–"+num(Math.min((healthListPage+1)*healthListSize,matching.length))+" из "+num(matching.length):"0 записей"}</span><button class="btn secondary" data-action="health-list-next" ${healthListPage+1>=pages?"disabled":""}>Далее</button></div>${rows.length ? rows.map((row) => healthRecordMarkup(row, true)).join("") : '<p class="empty">Записей этого типа для выбранного источника пока нет.</p>'}`,
   );
 }
 function healthCorrectionForm(row) {
