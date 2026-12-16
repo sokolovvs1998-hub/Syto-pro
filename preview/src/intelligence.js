@@ -170,6 +170,20 @@
     }
     return result;
   }
+  // Short, actionable data-quality and workflow observations. No medical judgments,
+  // inferred missed workouts, prescriptions or changes to targets.
+  function assistantFocus(input,enabled){
+    if(!input||!Array.isArray(enabled))return [];
+    const items=[],has=key=>enabled.includes(key);
+    const add=(module,key)=>items.push({module,key});
+    if(has("athlete")&&input.today===true&&input.active===true)add("athlete","resumeWorkout");
+    if(has("nutrition")&&input.dayPlanStale===true)add("nutrition","reviewDayGoal");
+    if(has("recovery")&&input.future!==true&&input.sleepConflict===true)add("recovery","chooseSleepSource");
+    if(has("nutrition")&&input.future!==true&&input.recorded===true&&!finite(input.actual?.k,0,1e6))add("nutrition","reviewNutrition");
+    if(has("athlete")&&input.today===true&&Number.isInteger(input.scheduled)&&Number.isInteger(input.linked)&&input.scheduled>input.linked&&!input.active)add("athlete","viewSchedule");
+    if(has("nutrition")&&input.past===true&&input.recorded===true&&input.closed!==true&&finite(input.actual?.k,0,1e6))add("nutrition","reviewDiary");
+    return items.slice(0,3);
+  }
   const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
@@ -251,5 +265,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,trainingContext,foodHabits,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,trainingContext,assistantFocus,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);
