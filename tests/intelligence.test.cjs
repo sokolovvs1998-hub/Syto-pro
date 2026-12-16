@@ -112,3 +112,25 @@ test("food habits separate confirmed days, complete nutrients, recorded training
   rows[3].food[0].product.p = null;
   assert.equal(I.foodHabits(rows, 7, meals).groups.other.p.mean, null);
 });
+
+test("training context joins only enabled modules, retains missing observations and matches scheduled workout IDs",()=>{
+ const input={planned:[{id:"a"},{id:"b"}],sessions:[{athlete:{slot:"a"}},{athlete:{slot:"a"}},{athlete:{slot:"unrelated"}}],
+ actual:{k:1400,p:null},target:{k:2200,p:140},dayPlan:true,stale:true,
+ sleep:{value:7.25,kind:"device"},meals:[{items:[{}]},{items:[]}],closed:false};
+ const before=JSON.stringify(input);
+ const c=I.trainingContext(input,["athlete","nutrition","recovery","kitchen"]);
+ assert.deepEqual(c.training,{scheduled:2,linked:1,sessions:3,active:false,marked:false});
+ assert.equal(c.nutrition.k,1400);assert.equal(c.nutrition.p,null);assert.equal(c.nutrition.stale,true);
+ assert.equal(c.recovery.sleep,7.25);assert.equal(c.recovery.source,"device");
+ assert.equal(c.kitchen.plannedMeals,1);
+ const independent=I.trainingContext(input,["athlete","recovery"]);
+ assert.equal(independent.nutrition,undefined);assert.equal(independent.kitchen,undefined);
+ assert.equal(I.trainingContext(input,["athlete"]),null);
+ assert.equal(I.trainingContext(input,["nutrition","recovery"]),null);
+ assert.equal(I.trainingContext({},["athlete","recovery"]),null);
+ const future=I.trainingContext({...input,future:true},["athlete","nutrition","recovery"]);
+ assert.equal(future.recovery.sleep,null);assert.equal(future.nutrition.k,null);assert.equal(future.nutrition.target,2200);
+ const conflict=I.trainingContext({...input,sleep:{value:7,kind:"device",conflict:true}},["athlete","recovery"]);
+ assert.equal(conflict.recovery.sleep,null);assert.equal(conflict.recovery.conflict,true);
+ assert.equal(JSON.stringify(input),before);
+});
