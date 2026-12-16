@@ -88,7 +88,12 @@ jobs:
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name syto-ci --package "system-images;android-35;google_apis;x86_64"
           "$ANDROID_HOME/emulator/emulator" -avd syto-ci -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -memory 4096 -cores 2 > "$RUNNER_TEMP/syto-emulator.log" 2>&1 &
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb wait-for-device
+          connected=false
+          for attempt in {1..60}; do
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device'; then connected=true; break; fi
+            sleep 3
+          done
+          test "$connected" = true
           booted=false
           for attempt in {1..100}; do
             if [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; then booted=true; break; fi
