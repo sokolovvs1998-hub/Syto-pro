@@ -143,6 +143,33 @@
     }
     return null;
   }
+  // Cross-module view of the selected training day. No diagnosis, readiness score,
+  // calorie adjustment, or inferred completion. Missing observations stay missing.
+  function trainingContext(input,enabled){
+    if(!input||!Array.isArray(enabled)||!enabled.includes("athlete")||!enabled.some(k=>["nutrition","recovery","kitchen"].includes(k)))return null;
+    const planned=Array.isArray(input.planned)?input.planned:[],sessions=Array.isArray(input.sessions)?input.sessions:[];
+    if(!planned.length&&!sessions.length&&!input.trainingMarked&&!input.active)return null;
+    const linked=new Set(sessions.map(s=>s?.athlete?.slot).filter(Boolean));
+    const scheduledIds=new Set(planned.map(s=>s?.id).filter(Boolean));
+    const linkedCount=[...scheduledIds].filter(id=>linked.has(id)).length;
+    const result={training:{scheduled:scheduledIds.size,linked:linkedCount,sessions:sessions.length,active:input.active===true,marked:input.trainingMarked===true},future:input.future===true};
+    if(enabled.includes("nutrition")){
+      const actual=input.future?null:input.actual;
+      const target=finite(input.target?.k,0.00001,1e6)?input.target.k:null;
+      const k=finite(actual?.k,0,1e6)?actual.k:null;
+      const p=finite(actual?.p,0,1e6)?actual.p:null;
+      const proteinTarget=finite(input.target?.p,0.00001,1e6)?input.target.p:null;
+      result.nutrition={k,target,p,proteinTarget,closed:!input.future&&input.closed===true,dayPlan:input.dayPlan===true,stale:input.dayPlan===true&&input.stale===true};
+    }
+    if(enabled.includes("recovery")){
+      const sleep=!input.future&&finite(input.sleep?.value,0,24)&&!input.sleep?.conflict?input.sleep.value:null;
+      result.recovery={sleep,source:sleep!==null&&["manual","device"].includes(input.sleep?.kind)?input.sleep.kind:null,conflict:!input.future&&input.sleep?.conflict===true};
+    }
+    if(enabled.includes("kitchen")){
+      result.kitchen={plannedMeals:Array.isArray(input.meals)?input.meals.filter(s=>Array.isArray(s?.items)&&s.items.length>0).length:0};
+    }
+    return result;
+  }
   const weekly = days => review(days,7);
 
   // Compare only explicitly confirmed, modest day-plan additions on recorded training days.
@@ -224,5 +251,5 @@
     const p=P.adaptation({profile,days,targets,recentAdjustment,supplementsChanged,allowDailyGoals:true});
     return p?result("proposal",p):result("stable");
   }
-  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,foodHabits,assess,comparableDayGoals,strengthChanges};
+  root.SytoIntelligence={basis,weekly,review,weekDigest,personalWeekInsight,trainingContext,foodHabits,assess,comparableDayGoals,strengthChanges};
 })(globalThis);
