@@ -70,10 +70,10 @@ function athleteRecoveryPanel(){
   return `<section class="card" id="recovery-intelligence"><h2>Восстановление и нагрузка</h2>
     <label>Период<select id="athlete-recovery-period">${athleteOptions({"7":"7 дней","14":"14 дней","28":"28 дней"},String(recoveryPeriod))}</select></label>
     <p class="muted">${dateLabel(r.start)} — ${dateLabel(r.end)}</p>
-    <div class="entry"><h3>${title}</h3><p class="muted">Оценка за ${dateLabel(selected.date)} · известно ${r.selfCount}/5 основных показателей.</p>${r.signals.length?`<ul>${r.signals.map(s=>"<li>"+esc(s.text)+"</li>").join("")}</ul><p>Учитывайте самочувствие при выборе нагрузки. Подсказки не заменяют медицинскую оценку.</p>`:"<p>Отсутствие отмеченных факторов не подтверждает готовность к нагрузке.</p>"}</div>
+    <div class="entry"><h3>${title}</h3><p class="muted">Оценка за ${dateLabel(selected.date)} · известно ${r.selfCount}/5 основных показателей.</p>${r.signals.length?`<ul>${r.signals.map(s=>"<li>"+esc(s.text)+"</li>").join("")}</ul><p>Учитывайте самочувствие при выборе нагрузки. Подсказки не заменяют медицинскую оценку.</p>`:"<p>Даже если предупреждений нет, ориентируйтесь на самочувствие.</p>"}</div>
     <div class="grid"><div class="entry"><small>Записано занятий</small><h3>${r.training.sessions.total??"—"}</h3></div><div class="entry"><small>Подходы с повторениями</small><h3>${r.training.sets.total??"—"}</h3></div></div>
     <details><summary>Сон и самочувствие · сравнение периодов</summary>${measures}</details>
-    <details><summary>Питание · подтверждённые дни</summary>${nutrition}<p class="muted">Сравнение с сохранённой целью не означает дефицит энергии или белка. Среднее появляется от трёх полных записей.</p></details>
+    <details><summary>Питание · подтверждённые дни</summary>${nutrition}<p class="muted">Сравнение с целью не показывает, хватает ли организму энергии или белка. Среднее рассчитывается при наличии хотя бы трёх полностью заполненных дней.</p></details>
     <details><summary>Динамика по дням</summary>${timeline}</details>
     <p class="notice">Пустые показатели не считаются нулём. Записанные занятия отражают только дневник. Сравнение периодов не устанавливает причин ухудшения самочувствия и не является медицинской рекомендацией.</p>
     ${day<=today()?'<button class="btn secondary" data-action="athlete-recovery">Записать восстановление</button>':""}</section>`;
@@ -96,7 +96,7 @@ function recoveryForm() {
   openSheet("Восстановление",`<form id="athleteRecovery" data-date="${day}"><p class="muted">${dateLabel(day)} · достаточно одного показателя.</p>
     <section class="atelier-recovery-form-section"><label>Сон, часов<input type="number" inputmode="decimal" name="sleep" min="0" max="24" step="any" value="${r.sleep??""}" placeholder="Например, 7,5"></label>
     ${atelierRecoveryRating("feeling",recoveryFields.feeling,r.feeling)}</section>
-    <details id="recoveryExtra" class="food-details"><summary>Дополнительные показатели</summary><p class="muted">Необязательно. Ручная запись имеет приоритет над импортом. Пустые поля не считаются нулём.</p>
+    <details id="recoveryExtra" class="food-details"><summary>Дополнительные показатели</summary><p class="muted">Необязательно. Если вы заполнили показатель вручную, он используется вместо данных устройства. Пустые поля не считаются нулём.</p>
     <label>Пульс покоя, уд/мин<input type="number" inputmode="numeric" name="pulse" min="25" max="220" value="${r.pulse??""}" placeholder="—"></label>
     ${Object.entries(recoveryFields).filter(([k])=>k!=="feeling").map(([k,label])=>atelierRecoveryRating(k,label,r[k])).join("")}</details>
     <button class="btn full" type="submit">Сохранить</button></form>`);
@@ -327,5 +327,5 @@ function athleteNutritionCard(date) {
       <p>Порядок показателей: энергия, белок, углеводы.</p>
       ${cohorts.map((rows, i) => `<p>${i ? "С тренировкой" : "Без записанной тренировки"}: ${rows.length >= 3 ? metrics(rows) : "мало данных"} (${rows.length} дн.)</p>`).join("")}
       <p class="muted">Учитываются дни с заполненными значениями. Средние не показывают причину изменений в тренировочных результатах.</p></details>
-    <p class="notice">Ориентир меняется только после подтверждения в плане питания. Суммы от расхода тренировки не прибавляются автоматически.</p></section>`;
+    <p class="notice">Ориентир меняется только после подтверждения в плане питания. Калории, потраченные на тренировке, не увеличивают цель питания автоматически.</p></section>`;
 }
