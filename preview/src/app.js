@@ -549,10 +549,10 @@ let reminderOperation=false;
 function reminderPanel(result){
   const rows=new Map((Array.isArray(result?.reminders)?result.reminders:[]).filter(x=>reminderClock(x.minutes)!==null).map(x=>[x.kind,x.minutes]));
   const allowed=result?.allowed===true;
-  return '<p class="notice">'+(allowed?"Системные уведомления разрешены.":"Уведомления запрещены системой. Разрешите их в настройках телефона.")+'</p>'+
+  return '<p class="notice">'+(allowed?"Системные уведомления разрешены.":"Нет разрешения на уведомления. Запросите доступ или проверьте системные настройки.")+'</p>'+
     (!allowed?'<button class="btn secondary full" type="button" data-action="reminders-permission">Запросить разрешение</button>':"")+
     reminderKinds.map(([kind,label,initial])=>'<form class="entry" data-reminder-kind="'+kind+'"><h3>'+esc(label)+'</h3><p class="muted">'+(rows.has(kind)?"Расписание сохранено · "+reminderClock(rows.get(kind)):"Не настроено")+'</p><label>Ежедневное время<input required name="time" type="time" value="'+(reminderClock(rows.get(kind))||initial)+'"></label><div class="row wrap"><button type="submit" class="btn secondary" '+(allowed?"":"disabled")+'>Сохранить напоминание</button>'+(rows.has(kind)?'<button type="button" class="btn plain" data-action="reminders-cancel" data-kind="'+kind+'">Отключить</button>':"")+'</div></form>').join("")+
-    '<p class="muted">Время ориентировочное: Android может отложить доставку из-за режима энергосбережения. Настройки хранятся на этом устройстве и не входят в резервную копию дневника. После принудительной остановки приложения доставка не гарантируется.</p>';
+    '<p class="muted">Доставка зависит от системных разрешений, режима фокусирования и энергосбережения. Настройки хранятся на этом устройстве и не входят в резервную копию дневника. На Android после принудительной остановки откройте приложение снова.</p>';
 }
 async function reminderRun(method,params){
   if(reminderOperation||!SytoPlatform.capabilities().notifications)return;
