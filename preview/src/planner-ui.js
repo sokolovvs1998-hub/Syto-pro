@@ -93,7 +93,7 @@ function householdForm(slots,scope){
   householdDraft=structuredClone(slots);
   const count=Plan.householdServings(slots[0]);
   const same=slots.every(s=>Plan.householdServings(s)===count);
-  openSheet("Семейные порции",`<form id="householdForm"><p class="muted">${esc(scope)} · приёмов пищи: ${slots.length}</p><label>Сколько одинаковых порций приготовить, включая вашу<select name="servings" required>${same?"":'<option value="" selected disabled>Разное количество — выберите новое</option>'}${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${same&&count===i+1?"selected":""}>${i+1}</option>`).join("")}</select></label><p class="notice">Список покупок будет рассчитан на выбранное число порций. Ваш личный план, калории и дневник не умножаются. Выбор действует только для указанных существующих приёмов пищи; порции других членов семьи считаются равными вашей.</p><button class="btn full" type="submit">Сохранить количество</button></form>`);
+  openSheet("Семейные порции",`<form id="householdForm"><p class="muted">${esc(scope)} · приёмов пищи: ${slots.length}</p><label>Сколько одинаковых порций приготовить, включая вашу<select name="servings" required>${same?"":'<option value="" selected disabled>Количество порций различается. Укажите новое значение.</option>'}${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${same&&count===i+1?"selected":""}>${i+1}</option>`).join("")}</select></label><p class="notice">Список покупок будет рассчитан на выбранное число порций. Ваш личный план, калории и дневник не умножаются. Выбор действует только для указанных существующих приёмов пищи; порции других членов семьи считаются равными вашей.</p><button class="btn full" type="submit">Сохранить количество</button></form>`);
 }
 document.addEventListener("submit",async event=>{
   const form=event.target;
@@ -128,8 +128,8 @@ function shoppingContent(){
       (!shoppingPendingOnly&&purchased.length?'<h3>Куплено</h3>'+renderRows(purchased):"")+
       (!shoppingPendingOnly&&covered.length?'<h3>Уже есть дома</h3>'+renderRows(covered):"")+
       (purchased.length?'<button type="button" class="btn plain full" data-action="shopping-reset">Снять отметки о покупках</button>':"")+
-      (entries.some(e=>e.atHome>0)?'<button type="button" class="btn plain full" data-action="shopping-home-reset">Очистить количество «Есть дома»</button>':"")+
-      '<p class="muted">Укажите, сколько уже есть дома, только для этого списка. Остаток автоматически вычитается из потребности. Это не учёт запасов; личный дневник и план не меняются. При изменении потребности прежние отметки не применяются.</p>'
+      (entries.some(e=>e.atHome>0)?'<button type="button" class="btn plain full" data-action="shopping-home-reset">Сбросить количество продуктов дома</button>':"")+
+      '<p class="muted">Укажите, сколько продуктов уже есть дома: мы вычтем их из списка покупок. Дневник и меню не изменятся. Если нужное количество изменится, отметки для этой позиции будут сброшены.</p>'
       :'<p class="empty">Добавьте блюда в план выбранного периода.</p>');
 }
 function shoppingPanel() {
@@ -192,8 +192,8 @@ async function savePlannedMeal(context, meal, items) {
 function copyDayForm() {
   openSheet(
     "Скопировать рацион",
-    `<form id="copyDayForm"><p class="muted">В пустой день можно перенести все приёмы пищи с выбранной даты. Записи спортивных добавок добавляются вручную.</p>
-    <label>Дата исходного рациона<input name="from" type="date" required max="${today()}" value="${shift(day, -1)}"></label>
+    `<form id="copyDayForm"><p class="muted">В день без плана можно скопировать все приёмы пищи с другой даты. Спортивные добавки добавляются вручную.</p>
+    <label>Откуда копировать<input name="from" type="date" required max="${today()}" value="${shift(day, -1)}"></label>
     <button class="btn full">Скопировать в ${dateLabel(day)}</button></form>`,
   );
 }
@@ -377,7 +377,7 @@ document.addEventListener("click", event => {
   if(!menuCopySource.length)return;
   openSheet("Копировать меню дня", `<form id="menuCopyForm">
     <p>Из ${dateLabel(date)} · приёмов пищи: ${menuCopySource.length}. Выберите пустой текущий или будущий день.</p>
-    <label>Дата копии<input type="date" name="date" min="${today()}" value="${date>=today()?shift(date,1):today()}" required></label>
+    <label>На какую дату<input type="date" name="date" min="${today()}" value="${date>=today()?shift(date,1):today()}" required></label>
     <button class="btn full">Скопировать в план</button></form>`);
 });
 document.addEventListener("submit",async event=>{
@@ -526,7 +526,7 @@ function planTransferForm(date,meal){
   if(!source?.items.length)return;
   planTransferSource=structuredClone(source);
   const t=E.sum(source.items);
-  openSheet("Перенос блюда",'<form id="planTransferForm"><p class="muted">Из '+esc(dateLabel(date))+' · '+esc(meal)+'</p><div class="plan-transfer-preview">'+source.items.map(x=>'<div class="entry row between"><span class="grow">'+esc(x.product.name)+'</span><b>'+esc(amountLabel(x))+'</b></div>').join("")+'</div><p class="advice">Итого: '+fmt(t.k)+' ккал · Б '+fmt(t.p,1)+' · Ж '+fmt(t.f,1)+' · У '+fmt(t.c,1)+' г</p><label>Действие<select name="mode"><option value="copy">Копировать, оставить исходный план</option>'+(source.logged?"":'<option value="move">Перенести, убрать исходный план</option>')+'</select></label><div class="grid"><label>Дата назначения<input name="destination" type="date" required value="'+shift(date,1)+'"></label>'+mealSelect(meal)+'</div><p class="notice">Состав и порции сохранятся. В дневник питания ничего не добавится.</p><p class="muted" id="planTransferStatus" role="status"></p><button class="btn full" type="submit">Сохранить копию</button></form>');
+  openSheet("Перенос блюда",'<form id="planTransferForm"><p class="muted">Из '+esc(dateLabel(date))+' · '+esc(meal)+'</p><div class="plan-transfer-preview">'+source.items.map(x=>'<div class="entry row between"><span class="grow">'+esc(x.product.name)+'</span><b>'+esc(amountLabel(x))+'</b></div>').join("")+'</div><p class="advice">Итого: '+fmt(t.k)+' ккал · Б '+fmt(t.p,1)+' · Ж '+fmt(t.f,1)+' · У '+fmt(t.c,1)+' г</p><label>Действие<select name="mode"><option value="copy">Копировать (оставить исходный план)</option>'+(source.logged?"":'<option value="move">Перенести (убрать исходный план)</option>')+'</select></label><div class="grid"><label>На какую дату<input name="destination" type="date" required value="'+shift(date,1)+'"></label>'+mealSelect(meal)+'</div><p class="notice">Состав и порции сохранятся. В дневник питания ничего не добавится.</p><p class="muted" id="planTransferStatus" role="status"></p><button class="btn full" type="submit">Сохранить копию</button></form>');
   refreshPlanTransfer();
 }
 function transferAssessment(form,state=S){
