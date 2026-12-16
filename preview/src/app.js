@@ -533,6 +533,60 @@ function foodPage() {
     }</section>`
   );
 }
+const reminderKinds=[["nutrition","Дневник питания","20:00"],["water","Вода","12:00"],["training","Тренировки","18:00"],["recovery","Восстановление","22:00"]];
+function reminderTime(value){
+  if(typeof value!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return null;
+  const [h,m]=value.split(":").map(Number);return h*60+m;
+}
+function reminderClock(minutes){
+  return Number.isInteger(minutes)&&minutes>=0&&minutes<1440?String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0"):null;
+}
+function reminderSettingsCard(){
+  return '<section class="card" id="localReminderSettings"><h2>Напоминания</h2><p class="muted">Локальные ежедневные уведомления по вашему расписанию. По умолчанию выключены.</p>'+
+    (SytoPlatform.capabilities().notifications?'<button type="button" class="btn secondary full" data-action="reminders-open">Настроить напоминания</button>':'<p class="muted">Системные напоминания недоступны в этой сборке.</p>')+'</section>';
+}
+let reminderOperation=false;
+function reminderPanel(result){
+  const rows=new Map((Array.isArray(result?.reminders)?result.reminders:[]).filter(x=>reminderClock(x.minutes)!==null).map(x=>[x.kind,x.minutes]));
+  const allowed=result?.allowed===true;
+  return '<p class="notice">'+(allowed?"Системные уведомления разрешены.":"Уведомления запрещены системой. Разрешите их в настройках телефона.")+'</p>'+
+    (!allowed?'<button class="btn secondary full" type="button" data-action="reminders-permission">Запросить разрешение</button>':"")+
+    reminderKinds.map(([kind,label,initial])=>'<form class="entry" data-reminder-kind="'+kind+'"><h3>'+esc(label)+'</h3><p class="muted">'+(rows.has(kind)?"Расписание сохранено · "+reminderClock(rows.get(kind)):"Не настроено")+'</p><label>Ежедневное время<input required name="time" type="time" value="'+(reminderClock(rows.get(kind))||initial)+'"></label><div class="row wrap"><button type="submit" class="btn secondary" '+(allowed?"":"disabled")+'>Сохранить напоминание</button>'+(rows.has(kind)?'<button type="button" class="btn plain" data-action="reminders-cancel" data-kind="'+kind+'">Отключить</button>':"")+'</div></form>').join("")+
+    '<p class="muted">Время ориентировочное: Android может отложить доставку из-за режима энергосбережения. Настройки хранятся на этом устройстве и не входят в резервную копию дневника. После принудительной остановки приложения доставка не гарантируется.</p>';
+}
+async function reminderRun(method,params){
+  if(reminderOperation||!SytoPlatform.capabilities().notifications)return;
+  reminderOperation=true;
+  const host=document.getElementById("localReminderPanel");
+  const controls=host?[...host.querySelectorAll("button,input")]:[];
+  const disabled=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);
+  try{
+    const result=await SytoPlatform[method](params);
+    if(host?.isConnected&&document.getElementById("sheet")?.open)host.innerHTML=reminderPanel(result);
+    if(method==="scheduleReminder")notify("Расписание сохранено");
+    if(method==="cancelReminder")notify("Напоминание отключено");
+  }catch{
+    if(host?.isConnected){controls.forEach((el,i)=>el.disabled=disabled[i]);if(method==="reminderStatus")host.textContent="Не удалось получить состояние уведомлений.";}
+    notify("Не удалось выполнить действие. Проверьте системные настройки.");
+  }finally{reminderOperation=false;}
+}
+document.addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(button?.dataset.action==="reminders-open"&&!reminderOperation){
+    if(!SytoPlatform.capabilities().notifications)return;
+    openSheet("Напоминания",'<div id="localReminderPanel"><p class="muted">Проверка разрешений…</p></div>');
+    reminderRun("reminderStatus");
+  }else if(button?.dataset.action==="reminders-permission")reminderRun("reminderPermission");
+  else if(button?.dataset.action==="reminders-cancel"&&reminderKinds.some(x=>x[0]===button.dataset.kind))reminderRun("cancelReminder",button.dataset.kind);
+});
+document.addEventListener("submit",event=>{
+  const form=event.target,kind=form.dataset.reminderKind;
+  if(!kind||!form.closest("#localReminderPanel"))return;
+  event.preventDefault();
+  const minutes=reminderTime(form.elements.time.value);
+  if(minutes===null||!reminderKinds.some(x=>x[0]===kind))return;
+  reminderRun("scheduleReminder",{kind,minutes});
+});
 function settings() {
   const p = S.person,
     g = baseGoalsAt(effectiveDate()),
@@ -568,7 +622,7 @@ function settings() {
       )
       .join(
         "",
-      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><p class="muted">Снимок до последнего восстановления хранится отдельно. Его можно скачать без замены текущего дневника.</p><button class="btn secondary full" data-action="export-previous">Скачать предыдущий снимок</button><button class="btn plain full" data-action="undo-import">Восстановить предыдущий снимок</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
+      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}${reminderSettingsCard()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><p class="muted">Снимок до последнего восстановления хранится отдельно. Его можно скачать без замены текущего дневника.</p><button class="btn secondary full" data-action="export-previous">Скачать предыдущий снимок</button><button class="btn plain full" data-action="undo-import">Восстановить предыдущий снимок</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
   );
 }
 function effectiveDate() {
