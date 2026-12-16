@@ -2585,6 +2585,8 @@ document.addEventListener("click", (event) => {
     showExerciseHistory(button.dataset.exercise);
 });
 function intelligenceRows(n, end) {
+  const sleepSeries=importedHealthSeries("sleep");
+  const source=sleepSeries.sources.find(s=>s.key===sleepSeries.selected);
   const weights = new Map(S.weights.map(w => [w.date, w.kg]));
   return dates22(n, end).map(date => {
     const actual = observed(date), target = goalsAt(date), base = baseGoalsAt(date);
@@ -2593,6 +2595,7 @@ function intelligenceRows(n, end) {
     const scheduled = scheduledTraining(date);
     const completedSlots = new Set(workouts.map(w => w.athlete?.slot).filter(Boolean));
     const sessions = workouts.map(w => ({ type: w.energy?.type ?? null, minutes: w.minutes, net:w.energy?.net ?? null }));
+    const sleep=orbitSleepObservation(recoveryDay(date).sleep,{value:sleepSeries.observations.get(date),label:source?.origin,conflict:sleepSeries.sources.length>0&&!source});
     return { date, complete: completeDay(date), actual, target, k: actual?.k ?? null,
       baseGoal: base.k,
       planValid: dayPlan ? dayPlan.workouts===workoutStamp23(date)&&targetKeys.every(k=>dayPlan.base[k]===base[k]) : undefined,
@@ -2600,7 +2603,7 @@ function intelligenceRows(n, end) {
       sessions, planned: scheduled.length, unmatched: scheduled.filter(slot=>!completedSlots.has(slot.id)).length,
       trainingMarked:Boolean(planState().training?.includes(date)),
       creatine:daySupp(date).some(e=>e.category==="creatine"),
-      sleep: recoveryDay(date).sleep };
+      sleep: sleep.value,sleepKind:sleep.kind,sleepSourceKey:sleep.kind==="device"?source?.key:null,sleepConflict:sleep.conflict };
   });
 }
 
@@ -2810,7 +2813,7 @@ function familyWeekDigest(){
   return '<section class="card family-week-digest"><h2>Последние 7 дней</h2><p class="muted">'+esc(dateLabel(digest.start))+' — '+esc(dateLabel(digest.end))+'</p>'+digest.items.map(item=>{
     const [label,value]=format(item);
     return '<button type="button" class="family-digest-row" data-action="week-digest-detail" data-end="'+digest.end+'" data-section="'+routes[item.module]+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+icon("right")+'</button>';
-  }).join("")+(familyWeekInsightText(familyDigestCache.insight)?'<div class="entry family-week-insight"><h3>Наблюдение недели</h3><p>'+esc(familyWeekInsightText(familyDigestCache.insight))+'</p></div>':"")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
+  }).join("")+(digest.sleep?'<p class="muted">Сон: вручную '+digest.sleep.manual+' дн., с устройств '+digest.sleep.device+' дн.'+(digest.sleep.mixed?" · смешанные источники":"")+'</p>':"")+(familyWeekInsightText(familyDigestCache.insight)?'<div class="entry family-week-insight"><h3>Наблюдение недели</h3><p>'+esc(familyWeekInsightText(familyDigestCache.insight))+'</p></div>':"")+'<small class="muted">Только записанные данные. Пропуски не считаются нулями.</small></section>';
 }
 let intelligenceReviewDays = 7;
 function intelligenceWeekPanel(expanded = false) {
@@ -2833,7 +2836,7 @@ function intelligenceWeekPanel(expanded = false) {
     <div class="row between"><span>Средний вес</span><b>${weightText}</b></div>
     <div class="row between"><span>Записанные занятия</span><b>${w.sessions} · ${num(w.minutes)} мин</b></div>
     <p class="muted">В календаре: ${w.scheduled} запланировано, ${w.unmatched} без связанной записи о выполнении.</p>
-    <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/${length})</b></div>
+    <div class="row between"><span>Средний сон</span><b>${w.sleep.mean===null?"Мало данных":num(w.sleep.mean,1)+" ч"} (${w.sleep.count}/${length})</b></div>${w.sleep.count?`<p class="muted">Сон: вручную ${w.sleep.manual} дн., с устройств ${w.sleep.device} дн.${w.sleep.mixed?" · смешанные источники":""}</p>`:""}
     ${expanded ? foodHabitsPanel(length,end,w,previous)+reviewActivityContext(length,end,minimum) : '<div data-nutrition-habits></div>'}${strengthHTML}<p class="muted">Для средних значений нужно минимум ${minimum} дней с данными по показателю.</p><p class="notice">Пропуски не считаются нулями. Тренировки, сон, питание и масса показаны вместе для наблюдения, но не доказывают причину изменений.</p></details>`;
 }
 document.addEventListener("toggle", event => {
