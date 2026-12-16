@@ -19,12 +19,12 @@ function profileStep(step) {
     ${
       extra
         ? `<label>Ваша цель<select name="goal" required>${options(Object.fromEntries(Object.entries(E.G).map(([k, v]) => [k, v[0]])), p.goal)}</select></label>
-    <label>Движение вне тренировок<select name="pal" required>${options(Object.fromEntries(Object.entries(E.PAL).map(([k, v]) => [k, v[0]])), p.pal)}</select></label>
+    <label>Активность в обычной жизни (без тренировок)<select name="pal" required>${options(Object.fromEntries(Object.entries(E.PAL).map(([k, v]) => [k, v[0]])), p.pal)}</select></label>
     <label>Тренировок в неделю<input type="number" min="0" max="14" name="trainFreq" value="${p.trainFreq ?? ""}"></label>
-    <label class="check"><input type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Медицинские ограничения, беременность, кормление или восстановление</label>
-    <p class="muted">При ограничениях доступны записи дневника и ручные ориентиры. Дополнительные параметры есть в профиле.</p>`
-        : `<label>Имя, если хотите<input name="name" maxlength="80" value="${esc(p.name)}"></label>
-    <label>Пол для расчёта обмена<select name="sex" required>${options({ m: "Мужской", f: "Женский" }, p.sex)}</select></label>
+    <label class="check"><input type="checkbox" name="restricted" ${p.restricted ? "checked" : ""}>Есть медицинские ограничения, беременность, грудное вскармливание или период восстановления</label>
+    <p class="muted">В этом случае автоматические расчёты ограничены: вести дневник и задавать цели вручную можно в профиле.</p>`
+        : `<label>Имя (необязательно)<input name="name" maxlength="80" value="${esc(p.name)}"></label>
+    <label>Пол (для расчёта обмена веществ)<select name="sex" required>${options({ m: "Мужской", f: "Женский" }, p.sex)}</select></label>
     <div class="grid"><label>Возраст, лет<input name="age" type="number" required min="13" max="100" value="${p.age ?? ""}"></label>
     <label>Рост, см<input name="height" type="number" required min="100" max="250" value="${p.height ?? ""}"></label>
     <label>Масса тела, кг<input name="weight" type="number" required min="25" max="400" step="0.1" value="${p.weight ?? ""}"></label></div>`
