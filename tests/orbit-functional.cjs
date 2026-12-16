@@ -558,7 +558,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
      await nav("settings");await p.locator('[data-signature-target="settings-modules"]').click();
      for(const id of ["nutrition","kitchen","athlete","recovery","body"])await p.locator('#familyModulesForm [name="'+id+'"]').setChecked(ids.includes(id));
      await p.locator('#familyModulesForm button[type=submit]').click();
-     await p.getByText("Рабочее пространство обновлено. История сохранена.",{exact:true}).waitFor();
+     await p.getByText("Настройки разделов сохранены. Ваши записи остались на месте.",{exact:true}).waitFor();
    };
    await setModules(["nutrition"]);await nav("home");
    assert.equal(await p.locator(".family-module-nutrition").count(),1);assert.equal(await p.locator('#nav [data-page="sport"]').count(),0);
