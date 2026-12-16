@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -52,6 +53,7 @@ final class SytoBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SytoFilesPlugin())
         bridge?.registerPluginInstance(SytoAppleHealthPlugin())
+        bridge?.registerPluginInstance(SytoNotificationsPlugin())
     }
 }
 
@@ -125,5 +127,86 @@ final class SytoFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelega
         temporaryDirectory = nil
         pending?.resolve(["cancelled": cancelled])
         pending = nil
+    }
+}
+
+
+// The operating system owns the schedule. No server, background polling or diary data.
+@objc(SytoNotificationsPlugin)
+final class SytoNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "SytoNotificationsPlugin"
+    let jsName = "SytoNotifications"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(#selector(status(_:))),
+        CAPPluginMethod(#selector(requestPermission(_:))),
+        CAPPluginMethod(#selector(schedule(_:))),
+        CAPPluginMethod(#selector(cancel(_:)))
+    ]
+    private let center = UNUserNotificationCenter.current()
+    private let kinds = ["nutrition", "water", "training", "recovery"]
+    private let labels = ["Дневник питания", "Вода", "Тренировки", "Восстановление"]
+    private func requestId(_ kind: String) -> String { "syto.daily." + kind }
+
+    private func allowed(_ settings: UNNotificationSettings) -> Bool {
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled || settings.lockScreenSetting == .enabled
+        default: return false
+        }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        center.getNotificationSettings { settings in
+            self.center.getPendingNotificationRequests { requests in
+                let reminders: [[String: Any]] = self.kinds.compactMap { kind in
+                    guard let request = requests.first(where: { $0.identifier == self.requestId(kind) }),
+                          let trigger = request.trigger as? UNCalendarNotificationTrigger,
+                          trigger.repeats,
+                          let hour = trigger.dateComponents.hour, (0..<24).contains(hour),
+                          let minute = trigger.dateComponents.minute, (0..<60).contains(minute) else { return nil }
+                    return ["kind": kind, "minutes": hour * 60 + minute]
+                }
+                call.resolve(["allowed": self.allowed(settings), "reminders": reminders])
+            }
+        }
+    }
+
+    @objc func requestPermission(_ call: CAPPluginCall) {
+        center.requestAuthorization(options: [.alert, .sound]) { _, error in
+            if let error = error { call.reject("Reminder permission unavailable", nil, error); return }
+            self.status(call)
+        }
+    }
+
+    @objc func schedule(_ call: CAPPluginCall) {
+        guard let kind = call.getString("kind"), let index = kinds.firstIndex(of: kind),
+              let raw = call.getDouble("minutes"), raw.isFinite, raw >= 0, raw < 1440,
+              raw.rounded(.towardZero) == raw else { call.reject("Invalid reminder"); return }
+        let minutes = Int(raw)
+        center.getNotificationSettings { settings in
+            guard self.allowed(settings) else { call.reject("Notifications disabled"); return }
+            var time = DateComponents()
+            time.hour = minutes / 60
+            time.minute = minutes % 60
+            // Leave the time zone unset so the calendar trigger uses local wall-clock time.
+            let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
+            let content = UNMutableNotificationContent()
+            content.title = "СЫТО PRO · " + self.labels[index]
+            content.body = "Откройте приложение, если сейчас удобно."
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: self.requestId(kind), content: content, trigger: trigger)
+            self.center.add(request) { error in
+                if let error = error { call.reject("Could not schedule reminder", nil, error); return }
+                self.status(call)
+            }
+        }
+    }
+
+    @objc func cancel(_ call: CAPPluginCall) {
+        guard let kind = call.getString("kind"), kinds.contains(kind) else { call.reject("Invalid reminder"); return }
+        let ids = [requestId(kind)]
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        status(call)
     }
 }
