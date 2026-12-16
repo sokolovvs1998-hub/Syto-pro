@@ -2064,10 +2064,10 @@ function eligible22() {
   return !!P.macros(S.person) && !S.person.restricted;
 }
 function coachIdeas22(d) {
-  if (d !== today()) return [];
+  if (d !== today() || !familyHasModule("nutrition")) return [];
   const recent = S.food.filter((x) => x.date >= shift(d, -28) && x.date <= d);
-  const sleep = byDate("wellbeing", d)[0]?.sleep;
-  const minutes = daySport(d).reduce(
+  const sleep = familyHasModule("recovery")?orbitReading(d).sleep:null;
+  const minutes = (familyHasModule("athlete")?daySport(d):[]).reduce(
     (total, entry) => total + entry.minutes,
     0,
   );
@@ -2084,25 +2084,51 @@ function coachIdeas22(d) {
     sleep,
   });
 }
+function familyAssistantFocus(d){
+  const nutrition=familyHasModule("nutrition"),athlete=familyHasModule("athlete"),recovery=familyHasModule("recovery");
+  const saved=nutrition?dayPlan23(d):null,base=saved?baseGoalsAt(d):null;
+  const scheduled=athlete?scheduledTraining(d):[],workouts=athlete?daySport(d):[];
+  const linked=new Set(workouts.map(w=>w.athlete?.slot).filter(Boolean));
+  const v=recovery?orbitReading(d):null;
+  const items=SytoIntelligence.assistantFocus({
+    today:d===today(),past:d<today(),future:d>today(),
+    active:athlete&&d===today()&&readLive()?.date===d,
+    dayPlanStale:Boolean(saved&&(saved.workouts!==workoutStamp23(d)||targetKeys.some(k=>saved.base[k]!==base[k]))),
+    sleepConflict:v?.sleepConflict===true,recorded:nutrition&&recorded(d),
+    actual:nutrition?observed(d):null,closed:nutrition&&completeDay(d),
+    scheduled:scheduled.length,linked:scheduled.filter(slot=>linked.has(slot.id)).length
+  },familyEnabledModules);
+  const actions={
+    resumeWorkout:["Продолжить тренировку","Есть незавершённое занятие за выбранную дату.","athlete-start",""],
+    reviewDayGoal:["Проверить ориентир дня","Тренировки или базовая цель изменились после сохранения ориентира.","nav",'data-page="food" data-section="food-nutrients"'],
+    chooseSleepSource:["Уточнить источник сна","Несколько источников требуют выбора; значения не суммируются.","family-recovery",""],
+    reviewNutrition:["Уточнить записи питания","Дневник заполнен частично или не хватает данных о калорийности.","nav",'data-page="food" data-section="food-journal"'],
+    viewSchedule:["Открыть программу","Есть запланированные занятия без связанной записи о выполнении.","nav",'data-page="sport" data-section="sport-today"'],
+    reviewDiary:["Проверить дневник","Если день записан полностью, его можно подтвердить для статистики.","nav",'data-page="food" data-section="food-journal"']
+  };
+  if(!items.length)return "";
+  return '<div class="family-assistant-focus"><h3>На что обратить внимание</h3>'+items.map(({key})=>{
+    const [title,detail,action,attrs]=actions[key];
+    return '<button type="button" class="family-digest-row" data-action="'+action+'" '+attrs+'><span><b>'+esc(title)+'</b><small class="muted" style="display:block">'+esc(detail)+'</small></span>'+icon("right")+'</button>';
+  }).join("")+'</div>';
+}
 function coach22() {
-  const d = day,
-    t = observed(d),
-    g = goalsAt(d),
-    tr = trend22(d),
-    p = period22(7, d),
-    wb = (S.wellbeing || []).find((x) => x.date === d),
-    ideas = coachIdeas22(d);
-  let h = `<section class="card"><div class="row between"><h2 style="margin:0">Помощник</h2><button class="btn secondary" data-action="checkin22">Самочувствие</button></div><p>${esc(advice(d))}</p><p class="muted">За 7 дней: ${p.logged} с записями, ${p.confirmed} подтверждены как полные.</p>`;
-  if (tr.ready)
+  const d = day, nutrition=familyHasModule("nutrition"), body=familyHasModule("body"), recovery=familyHasModule("recovery"), athlete=familyHasModule("athlete"),
+    tr = body?trend22(d):null,
+    p = nutrition||athlete?period22(7, d):null,
+    wb = recovery?(S.wellbeing || []).find((x) => x.date === d):null,
+    ideas = nutrition?coachIdeas22(d):[];
+  let h = `<section class="card"><div class="row between"><h2 style="margin:0">Помощник</h2>${recovery?'<button class="btn secondary" data-action="checkin22">Самочувствие</button>':""}</div>${familyAssistantFocus(d)}${nutrition?`<p>${esc(advice(d))}</p><p class="muted">За 7 дней: ${p.logged} с записями, ${p.confirmed} подтверждены как полные.</p>`:""}`;
+  if (tr?.ready)
     h += `<p>Средний вес двух недель: ${num(tr.prev, 1)} → ${num(tr.cur, 1)} кг (${signed22(tr.delta)} кг). По этим данным нельзя определить изменение жира или мышц.</p>`;
-  else
+  else if(tr)
     h += `<p class="muted">Для сравнения веса нужно по 3 записи в каждой неделе. Сейчас ${tr.a} и ${tr.b}.</p>`;
   if (wb)
-    h += `<p class="muted">Сегодняшняя запись: сон ${wb.sleep === null ? "—" : num(wb.sleep, 1) + " ч"} · энергия ${wb.energy ?? "—"}/5 · самочувствие ${wb.mood ?? "—"}/5.</p>`;
-  if (p.ws.length && p.unknown)
+    h += `<p class="muted">Запись за выбранный день: сон ${wb.sleep === null ? "—" : num(wb.sleep, 1) + " ч"} · энергия ${wb.energy ?? "—"}/5 · самочувствие ${wb.mood ?? "—"}/5.</p>`;
+  if (athlete && p?.ws.length && p.unknown)
     h += `<p class="muted">${p.unknown} тренировок без оценки расхода; итог неполный.</p>`;
   if (
-    d === today() &&
+    nutrition && d === today() &&
     eligible22() &&
     (S.person.allergies.trim() || S.person.prefs.trim())
   )
