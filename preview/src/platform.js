@@ -99,6 +99,8 @@
     healthConnect: Boolean(adapter("SytoHealthConnect")),
   });
   const authenticate = () => localAction("SytoBiometrics", "authenticate");
+  const privacyStatus = () => localAction("SytoBiometrics", "status");
+  const privacySet = enabled => localAction("SytoBiometrics", "setEnabled", {enabled});
   const reminderStatus = () => localAction("SytoNotifications", "status");
   const reminderPermission = () => localAction("SytoNotifications", "requestPermission");
   const cancelReminder = (kind) => localAction("SytoNotifications", "cancel", {kind});
@@ -161,6 +163,8 @@
     saveReport,
     capabilities,
     authenticate,
+    privacyStatus,
+    privacySet,
     scheduleReminder,
     reminderStatus,
     reminderPermission,
