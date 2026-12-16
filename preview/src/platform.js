@@ -99,6 +99,9 @@
     healthConnect: Boolean(adapter("SytoHealthConnect")),
   });
   const authenticate = () => localAction("SytoBiometrics", "authenticate");
+  const reminderStatus = () => localAction("SytoNotifications", "status");
+  const reminderPermission = () => localAction("SytoNotifications", "requestPermission");
+  const cancelReminder = (kind) => localAction("SytoNotifications", "cancel", {kind});
   const scheduleReminder = (notice) =>
     localAction("SytoNotifications", "schedule", notice);
   // A native adapter can return a local reading only after the user authorizes the named data types.
@@ -159,6 +162,9 @@
     capabilities,
     authenticate,
     scheduleReminder,
+    reminderStatus,
+    reminderPermission,
+    cancelReminder,
     healthProvider,
     healthStatus,
     healthSettings,
