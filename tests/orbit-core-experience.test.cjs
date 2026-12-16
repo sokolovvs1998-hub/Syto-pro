@@ -14,7 +14,7 @@ function home(date, actual=null, goals={},theme="orbit") {
     S:{profile:{},water:{}}, daySport:()=>[],readLive:()=>null,scheduledTraining:()=>[], recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
     recoveryDay:()=>({}), atelierHealthObservation:()=>({value:null,label:""}),
     adaptiveWeek:picker=>'<div id="test-calendar" data-picker="'+picker+'"></div>',
-    showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"", familyWeekDigest:()=>"",
+    showWidget:()=>false, icon:()=>"", adaptiveMetrics:()=>"", dayWorkspace:()=>"", familyWeekDigest:()=>"", familyTrainingContext:()=>"",
     document:{addEventListener:()=>{}}, localStorage:{getItem:()=>JSON.stringify({theme})}
   });
   const dashboard=fs.readFileSync(path.join(__dirname,"../preview/src/dashboard.js"),"utf8");
