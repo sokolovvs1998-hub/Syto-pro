@@ -115,7 +115,7 @@ function rememberScanDraft() {
     stored = true;
   } catch {}
   if (!stored && !draftWarned) {
-    notify("Браузер не смог сохранить черновик. Оставьте форму открытой.");
+    notify("Не удалось сохранить черновик. Не закрывайте форму, пока не сохраните запись.");
     draftWarned = true;
   }
   return stored;
