@@ -27,17 +27,17 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
     `<form id="ocrForm">
     <input type="hidden" name="barcode" value="${esc(barcode)}">
     <div class="row wrap scan-actions">
-    <label class="btn secondary scan-file">Снять этикетку<input type="file" id="ocrCapture" accept="image/*" capture="environment"></label>
+    <label class="btn secondary scan-file">Сфотографировать этикетку<input type="file" id="ocrCapture" accept="image/*" capture="environment"></label>
     <label class="btn secondary scan-file">Из галереи<input type="file" id="ocrGallery" accept="image/*"></label>
     </div>
     <img id="ocrPreview" hidden alt="Фото этикетки">
     <div class="row wrap"><button type="button" class="btn plain" data-action="ocr-rotate" disabled>Повернуть фото</button>
     <label>Язык<select name="language"><option value="both">Русский и английский</option><option value="rus">Русский</option><option value="eng">Английский</option></select></label></div>
     <label class="check"><input type="checkbox" name="contrast">Усилить контраст</label>
-    <button class="btn secondary full" type="button" data-action="ocr-run" disabled>Прочитать фото</button>
+    <button class="btn secondary full" type="button" data-action="ocr-run" disabled>Распознать текст</button>
     <p id="ocrStatus" class="muted" role="status">Фото обрабатывается на устройстве.</p>
     <label>Текст этикетки<textarea rows="6" name="text" maxlength="16000" placeholder="Результат появится здесь. Можно поправить текст.">${esc(text)}</textarea></label>
-    <label>Значения указаны<select name="basis">
+    <label>Данные на этикетке<select name="basis">
     ${[
       ["", "Определить по этикетке"],
       ["g", "На 100 г"],
@@ -49,7 +49,7 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
           `<option value="${value}" ${value === savedBasis ? "selected" : ""}>${label}</option>`,
       )
       .join("")}</select></label>
-    <button class="btn full" type="submit">Проверить поля</button>
+    <button class="btn full" type="submit">Проверить распознанные данные</button>
     <button class="btn plain full" type="button" data-action="scan-from-ocr">К штрихкоду</button>
     </form>`,
   );
