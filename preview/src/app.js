@@ -587,6 +587,40 @@ document.addEventListener("submit",event=>{
   if(minutes===null||!reminderKinds.some(x=>x[0]===kind))return;
   reminderRun("scheduleReminder",{kind,minutes});
 });
+function privacySettingsCard(){
+  const available=SytoPlatform.capabilities().biometric;
+  return '<section class="card"><h2>Защита доступа</h2><p class="muted">Блокировка дневника при выходе из приложения. По умолчанию выключена.</p>'+
+    (available?'<button type="button" class="btn secondary full" data-action="privacy-open">Настроить защиту</button>':'<p class="muted">Системная блокировка приложения недоступна в этой сборке.</p>')+'</section>';
+}
+function privacyPanel(status){
+  const enabled=status?.enabled===true,available=status?.available===true;
+  return '<p><b>'+(enabled?"Защита включена":"Защита выключена")+'</b></p>'+
+    (available?'<p class="muted">Для изменения настройки подтвердите личность через системный экран. Доступен отпечаток или код блокировки устройства, в зависимости от телефона.</p><button class="btn full" type="button" data-action="privacy-toggle" data-enabled="'+(!enabled)+'">'+(enabled?"Отключить защиту":"Включить защиту")+'</button>':'<p class="notice">Системная аутентификация недоступна. Требуется поддерживаемая версия Android и настроенная блокировка экрана.</p>')+
+    '<p class="muted">При включённой защите скрываются снимки приложения и блокируются скриншоты Android. База данных и экспортируемая резервная копия дополнительно не шифруются. Не удаляйте приложение для восстановления доступа: это может удалить дневник.</p>';
+}
+let privacyOperation=false;
+async function privacyRun(next){
+  if(privacyOperation||!SytoPlatform.capabilities().biometric)return;
+  const host=document.getElementById("privacyPanel");
+  if(!host)return;
+  privacyOperation=true;
+  const controls=[...host.querySelectorAll("button")];controls.forEach(b=>b.disabled=true);
+  try{
+    const status=next===undefined?await SytoPlatform.privacyStatus():await SytoPlatform.privacySet(next);
+    if(host.isConnected&&document.getElementById("sheet")?.open)host.innerHTML=privacyPanel(status);
+    if(next!==undefined)notify(status.enabled?"Защита включена":"Защита выключена");
+  }catch{
+    if(host.isConnected){controls.forEach(b=>b.disabled=false);if(next===undefined)host.textContent="Не удалось проверить доступность системной защиты.";}
+    if(next!==undefined)notify("Настройка не изменена. Подтвердите личность и повторите попытку.");
+  }finally{privacyOperation=false;}
+}
+document.addEventListener("click",event=>{
+  const b=event.target.closest("button");
+  if(b?.dataset.action==="privacy-open"&&!privacyOperation&&SytoPlatform.capabilities().biometric){
+    openSheet("Защита доступа",'<div id="privacyPanel"><p class="muted">Проверка системной защиты…</p></div>');
+    privacyRun();
+  }else if(b?.dataset.action==="privacy-toggle"&&b.closest("#privacyPanel")&&["true","false"].includes(b.dataset.enabled))privacyRun(b.dataset.enabled==="true");
+});
 function settings() {
   const p = S.person,
     g = baseGoalsAt(effectiveDate()),
@@ -622,7 +656,7 @@ function settings() {
       )
       .join(
         "",
-      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}${reminderSettingsCard()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><p class="muted">Снимок до последнего восстановления хранится отдельно. Его можно скачать без замены текущего дневника.</p><button class="btn secondary full" data-action="export-previous">Скачать предыдущий снимок</button><button class="btn plain full" data-action="undo-import">Восстановить предыдущий снимок</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
+      )}</div><button class="btn full">Сохранить ориентиры</button></form></section><div class="signature-section" id="settings-view" tabindex="-1">${viewOptions()}${reminderSettingsCard()}${privacySettingsCard()}</div><div class="signature-section" id="settings-health" tabindex="-1">${healthSettingsCard()}</div><section class="card signature-section" id="settings-backup" tabindex="-1"><h2>Данные и резервные копии</h2>${signatureBackupSummary(S)}<p class="notice">Дневник хранится на этом устройстве. Удаление приложения или данных браузера может удалить записи. Резервная копия JSON содержит личные данные и не зашифрована. Храните её в защищённом месте.</p><button class="btn secondary full" data-action="export">Скачать резервную копию</button><button class="btn plain full" style="margin-top:8px" data-action="import">Восстановить из копии</button><p class="muted">Перед заменой дневника приложение проверит файл и покажет количество записей. Незавершённые локальные черновики не входят в копию.</p><details><summary>Предыдущие версии</summary><p class="muted">Снимок до последнего восстановления хранится отдельно. Его можно скачать без замены текущего дневника.</p><button class="btn secondary full" data-action="export-previous">Скачать предыдущий снимок</button><button class="btn plain full" data-action="undo-import">Восстановить предыдущий снимок</button><button class="btn plain full" data-action="export-v1">Скачать данные 0.1</button><button class="btn plain full" data-action="export-v2">Скачать данные 0.2.3</button></details></section>`
   );
 }
 function effectiveDate() {
