@@ -134,3 +134,14 @@ test("training context joins only enabled modules, retains missing observations 
  assert.equal(conflict.recovery.sleep,null);assert.equal(conflict.recovery.conflict,true);
  assert.equal(JSON.stringify(input),before);
 });
+
+test("assistant actions are limited, evidence based and restricted to selected modules",()=>{
+ const input={today:true,active:true,dayPlanStale:true,sleepConflict:true,recorded:true,actual:{k:null},scheduled:2,linked:1};
+ assert.deepEqual(I.assistantFocus(input,["athlete","nutrition","recovery"]).map(x=>x.key),["resumeWorkout","reviewDayGoal","chooseSleepSource"]);
+ assert.deepEqual(I.assistantFocus(input,["recovery"]).map(x=>x.key),["chooseSleepSource"]);
+ assert.deepEqual(I.assistantFocus(input,["nutrition"]).map(x=>x.key),["reviewDayGoal","reviewNutrition"]);
+ assert.deepEqual(I.assistantFocus({today:true,scheduled:2,linked:1},["athlete"]).map(x=>x.key),["viewSchedule"]);
+ assert.deepEqual(I.assistantFocus({past:true,recorded:true,actual:{k:0},closed:false},["nutrition"]).map(x=>x.key),["reviewDiary"]);
+ assert.deepEqual(I.assistantFocus({future:true,recorded:true,sleepConflict:true,actual:{k:null}},["nutrition","recovery"]),[]);
+ assert.deepEqual(I.assistantFocus({},["kitchen"]),[]);
+});
