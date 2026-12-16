@@ -1,0 +1,100 @@
+name: SYTO signed Family Beta
+on:
+  push:
+    branches: [develop/final-product-rc]
+    paths:
+      - 'preview/**'
+      - 'android/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - '.github/workflows/syto-family-signed.yml'
+      - 'SIGNING.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: syto-family-signed
+  cancel-in-progress: false
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/develop/final-product-rc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: syto-signing
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require configured signing
+        env:
+          HAS_KEY: ${{ secrets.SYTO_SIGNING_STORE_B64 != '' }}
+          HAS_PASSWORD: ${{ secrets.SYTO_SIGNING_STORE_PASSWORD != '' }}
+          EXPECTED_CERT: ${{ vars.SYTO_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_KEY" != true || "$HAS_PASSWORD" != true || ! "$EXPECTED_CERT" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::Configure the syto-signing environment as described in SIGNING.md. No signed APK will be produced."
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android SDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Assemble release using retained key
+        env:
+          SYTO_SIGNING_STORE_B64: ${{ secrets.SYTO_SIGNING_STORE_B64 }}
+          SYTO_SIGNING_STORE_PASSWORD: ${{ secrets.SYTO_SIGNING_STORE_PASSWORD }}
+          SYTO_SIGNING_KEY_PASSWORD: ${{ secrets.SYTO_SIGNING_STORE_PASSWORD }}
+          SYTO_SIGNING_KEY_ALIAS: syto
+        run: |
+          set -euo pipefail
+          umask 077
+          export SYTO_SIGNING_STORE="$(mktemp "$RUNNER_TEMP/syto-key.XXXXXX")"
+          trap 'rm -f "$SYTO_SIGNING_STORE"' EXIT
+          printf '%s' "$SYTO_SIGNING_STORE_B64" | base64 --decode > "$SYTO_SIGNING_STORE"
+          unset SYTO_SIGNING_STORE_B64
+          cd android
+          ./gradlew --no-daemon :app:assembleRelease :app:testReleaseUnitTest
+      - name: Verify signature and packaged resources
+        env:
+          EXPECTED_CERT: ${{ vars.SYTO_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$apk"
+          python3 scripts/verify-apk.py "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          cert="$("$tools/apksigner" verify --print-certs "$apk")"
+          printf '%s\n' "$cert"
+          actual="$(printf '%s\n' "$cert" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "${actual,,}" = "${EXPECTED_CERT,,}"
+          badging="$("$tools/aapt" dump badging "$apk")"
+          printf '%s\n' "$badging" | grep "^package: name='app.sytopro.mobile' "
+          if printf '%s\n' "$badging" | grep -q '^application-debuggable'; then
+            echo "::error::Release APK is unexpectedly debuggable"
+            exit 1
+          fi
+          mkdir -p signed-dist
+          cp "$apk" signed-dist/SYTO_PRO_Family_Beta.apk
+          (cd signed-dist && sha256sum SYTO_PRO_Family_Beta.apk > SHA256SUMS.txt)
+          printf '%s\n' "$GITHUB_SHA" > signed-dist/COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-family-signed
+          path: signed-dist/
+          if-no-files-found: error
