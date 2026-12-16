@@ -1,0 +1,32 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+require("../preview/src/athlete.js");
+const A=globalThis.SytoAthlete;
+const file=name=>fs.readFileSync(path.join(__dirname,"../preview/src/"+name),"utf8");
+const orbit=file("orbit.js"),wellbeing=file("athlete-wellbeing.js");
+const observation=orbit.slice(orbit.indexOf("function orbitSleepObservation("),orbit.indexOf("function orbitReading("));
+const helper=wellbeing.slice(wellbeing.indexOf("function recoveryObservedDay("),wellbeing.indexOf("let recoveryPeriod="));
+test("device fallback never overwrites manual recovery, conflicts stay unknown and future stays blank",()=>{
+ const manual={date:"2026-12-16",sleep:0,pulse:62};
+ let records=manual,conflict=false;
+ const observe=new Function("recoveryDay","atelierHealthObservation","today",observation+helper+";return recoveryObservedDay;")(()=>records,k=>({value:k==="sleep"?7.5:55,sourceKey:"watch-a",conflict}),()=>"2026-12-16");
+ const first=observe("2026-12-16");
+ assert.equal(first.sleep,0);assert.equal(first.pulse,62);assert.equal(first.sleepKind,"manual");
+ records={date:"2026-12-16",sleep:null,pulse:null};
+ const device=observe("2026-12-16");
+ assert.equal(device.sleep,7.5);assert.equal(device.pulse,55);assert.equal(device.sleepKind,"device");assert.equal(device.pulseSourceKey,"watch-a");
+ assert.equal(records.sleep,null);assert.equal(records.pulse,null);
+ conflict=true;const missing=observe("2026-12-16");assert.equal(missing.sleep,null);assert.equal(missing.pulse,null);assert.equal(missing.sleepConflict,true);
+ assert.equal(observe("2026-12-17").sleep,null);
+});
+test("recovery report compares periods only with consistent sleep and pulse sources",()=>{
+ const rows=Array.from({length:14},(_,i)=>({date:new Date(Date.UTC(2026,11,i+1)).toISOString().slice(0,10),sleep:i<7?6:7.5,pulse:i<7?65:60,sleepKind:"device",pulseKind:"device",sleepSourceKey:"watch-a",pulseSourceKey:"watch-a"}));
+ const report=A.recoveryAnalytics(rows,{end:"2026-12-14",days:7});
+ assert.equal(report.metrics.sleep.delta,1.5);assert.equal(report.metrics.pulse.delta,-5);
+ assert.equal(report.metrics.sleep.sources.device,7);
+ const switched=rows.map((r,i)=>i<7?r:{...r,sleepSourceKey:"watch-b",pulseKind:"manual"});
+ const changed=A.recoveryAnalytics(switched,{end:"2026-12-14",days:7});
+ assert.equal(changed.metrics.sleep.delta,null);assert.equal(changed.metrics.pulse.delta,null);
+ assert.equal(changed.metrics.sleep.sourceChanged,true);
+ assert.equal(changed.metrics.pulse.sources.manual,7);
+ assert.equal(changed.metrics.sleep.mean,7.5);
+});
