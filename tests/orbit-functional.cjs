@@ -346,7 +346,12 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await second.locator('[data-action="athlete-set-remove"]').click();
    assert.equal((await draft()).exercises[0].sets.length,1);
    await action("athlete-rest-more");assert.equal((await draft()).restUntil,before.restUntil+30000);
-   await p.reload();await p.locator(".orbit-home").waitFor();await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();
+   await p.reload();await p.locator(".orbit-home").waitFor();
+   const briefing=p.locator('[data-orbit-remember="training-context"]');
+   assert.equal(await briefing.count(),1);assert.match(await briefing.textContent(),/Занятие в процессе/);
+   const focus=p.locator(".family-assistant-focus");assert.match(await focus.textContent(),/Продолжить тренировку/);
+   assert.equal((await state()).sport.length,0);
+   await nav("sport");await p.locator('.orbit-training-hero [data-action="athlete-start"]').click();
    assert.equal(await p.locator("#athlete-progress").innerText(),"Подходы: 1 / 1");assert.equal((await draft()).exercises[0].sets[0].reps,8);
    await action("athlete-rest-end");assert.equal((await draft()).restUntil,null);
    await action("athlete-set-add");
@@ -569,6 +574,8 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.evaluate(()=>familyEnabledModules.join(",")),"nutrition");
    await setModules(["athlete"]);await nav("home");
    assert.equal(await p.locator(".family-module-nutrition").count(),0);assert.equal(await p.locator('#nav [data-page="food"]').count(),0);
+   assert.equal(await p.locator('.coach-panel [data-action="checkin22"]').count(),0);
+   assert.equal(await p.locator('.coach-panel [data-section="food-journal"]').count(),0);
    await nav("sport");await p.locator(".orbit-training-hero").waitFor();
    await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-comparison");
    assert.equal(await p.locator("#chartKind").inputValue(),"workout");
