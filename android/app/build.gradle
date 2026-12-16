@@ -51,6 +51,7 @@ android {
             if (hasLocalSigner) signingConfig signingConfigs.retained
         }
         release {
+            if (hasLocalSigner) signingConfig signingConfigs.retained
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
