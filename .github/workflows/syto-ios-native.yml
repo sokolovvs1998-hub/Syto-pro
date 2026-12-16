@@ -1,0 +1,35 @@
+name: SYTO iOS native verification
+on:
+  push:
+    branches: [develop/kitchen-pro-v2]
+    paths:
+      - 'ios/**'
+      - 'preview/**'
+      - 'scripts/build.cjs'
+      - 'package*.json'
+      - '.github/workflows/syto-ios-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: syto-ios-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build unsigned iOS simulator app
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
