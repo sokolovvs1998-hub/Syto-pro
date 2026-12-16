@@ -13,7 +13,7 @@ public final class SytoBiometricsPlugin extends Plugin {
     }
 
     private JSObject statusOf(SytoPrivacyGate gate) {
-        return new JSObject().put("available", gate.available()).put("enabled", gate.enabled());
+        return new JSObject().put("available", gate.available()).put("enabled", gate.enabled()).put("platform", "android");
     }
 
     @PluginMethod public void status(PluginCall call) {
