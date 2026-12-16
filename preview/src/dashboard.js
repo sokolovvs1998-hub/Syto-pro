@@ -407,14 +407,14 @@ function home() {
     </div>`;
 }
 
-function dayWorkspace(date) {
+function dayWorkspace(date,{profilePrompt=true}={}) {
   return `<section class="card signature-quick evo-day-tasks"><h2>Планирование</h2>
       <div class="evo-task-list">
         <button class="evo-task" data-action="open-planner"><span>План питания</span><small>Меню и покупки</small>${icon("right")}</button>
       </div>
     </section>
 
-    ${!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
+    ${profilePrompt&&!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     <details class="card everyday-insights"><summary>Аналитика недели</summary>${intelligenceWeekPanel()}</details>
     ${showWidget("coach")&&!orbitEnabled() ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
