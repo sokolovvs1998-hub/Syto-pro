@@ -2,7 +2,7 @@ name: SYTO PRO Android same-key upgrade preflight
 
 on:
   push:
-    branches: [develop/v10-local-release]
+    branches: [develop/v10-local-release, develop/final-product-rc]
     paths:
       - '.github/workflows/syto-upgrade-preflight.yml'
       - 'scripts/check-apk-upgrade.py'

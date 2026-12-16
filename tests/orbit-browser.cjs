@@ -33,6 +33,8 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    if(width===390){
      await page.locator('#nav [data-page="sport"]').click();await page.locator('.orbit-training-hero').waitFor();await check("organic-sport");
      await page.locator('#nav [data-page="progress"]').click();await page.locator('#familyProgressSection').waitFor();await check("organic-progress");
+     assert.equal(await page.locator('.orbit-analytics-overview .orbit-analytics-bars').count(),0,"no empty sleep graph without readings");
+     assert.equal(await page.locator('.orbit-analytics-overview .orbit-analysis-pair').count(),0,"sleep metric must not repeat in adjacent cards");
      await page.locator('#nav [data-page="home"]').click();await page.locator('.organic-home .orbit-recovery-link').click();await page.locator('.orbit-sleep').waitFor();await check("organic-sleep");
      await page.locator('[data-orbit-sleep-tab="recovery"]').click();await page.locator('.atelier-recovery-overview').waitFor();await check("organic-recovery");
      await page.locator('[data-orbit-back]').click();await page.locator('.organic-home').waitFor();

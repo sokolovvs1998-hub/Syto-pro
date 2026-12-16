@@ -1,7 +1,7 @@
 name: SYTO iOS native verification
 on:
   push:
-    branches: [develop/kitchen-pro-v2]
+    branches: [develop/kitchen-pro-v2, develop/final-product-rc]
     paths:
       - 'ios/**'
       - 'preview/**'
