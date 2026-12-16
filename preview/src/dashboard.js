@@ -175,7 +175,7 @@ function viewOptions() {
   const descriptions={water:"Быстрая запись воды",sport:"Нагрузка за выбранный день",coach:"Подсказки по рациону",recovery:"Сон и самочувствие"};
   return `${orbitAppearance()}<section class="card atelier-settings-card"><h2>Дополнительные настройки</h2><form id="viewForm">
   <fieldset class="atelier-theme-field"><legend>Тема приложения</legend><div class="atelier-theme-options">${[["system","Авто"],["light","Светлая"],["dark","Тёмная"]].map(([value,label])=>`<label><input type="radio" name="theme" value="${value}" ${(prefs.theme||"system")===value?"checked":""}><span>${label}</span></label>`).join("")}</div></fieldset>
-  <button class="atelier-settings-link" type="button" data-home-style><span><b>Фон и акцент</b><small>Фото, заводские фоны или чистый круг</small></span>${icon("right")}</button>
+  <button class="atelier-settings-link" type="button" data-home-style><span><b>Фон и акцент</b><small>Своё фото, готовый фон или без изображения</small></span>${icon("right")}</button>
   ${atelierSwitch("dense","Компактный режим","Меньше свободного пространства",!!prefs.dense)}
   <button class="atelier-settings-link" type="button" data-widget-order><span><b>Порядок виджетов</b><small>Расположение показателей дня</small></span>${icon("right")}</button>
   <fieldset class="atelier-switch-group"><legend>На главной</legend>${Object.entries(widgetNames).map(([key,label])=>atelierSwitch(key,label,descriptions[key],!prefs.hidden?.includes(key))).join("")}</fieldset>
@@ -215,7 +215,7 @@ function atelierOrderRows(){
 }
 function openAtelierOrder(){
   atelierOrderDraft=[...atelierWidgetOrder];
-  openSheet("Порядок виджетов",'<p class="muted">Удерживайте ручку и перемещайте виджеты. Стрелки доступны как альтернативный способ.</p><div id="atelierOrderRows">'+atelierOrderRows()+'</div><p class="muted" id="atelierOrderStatus" role="status"></p><button class="btn full" type="button" data-widget-save>Сохранить порядок</button><button class="btn plain full" type="button" data-widget-reset>По умолчанию</button>');
+  openSheet("Порядок виджетов",'<p class="muted">Перетаскивайте показатели за значок или меняйте их порядок стрелками.</p><div id="atelierOrderRows">'+atelierOrderRows()+'</div><p class="muted" id="atelierOrderStatus" role="status"></p><button class="btn full" type="button" data-widget-save>Сохранить порядок</button><button class="btn plain full" type="button" data-widget-reset>По умолчанию</button>');
 }
 function atelierRefreshOrder(key){
   const root=document.getElementById("atelierOrderRows");if(!root)return;
@@ -285,7 +285,7 @@ function atelierSleepCard(date){
   if(date>today())return "";
   const t=Health.sleepTimeline(Health.state(S),date);
   if(t.status==="unavailable")return "";
-  if(t.status==="legacy")return '<section class="card atelier-sleep-card"><h2>Стадии сна</h2><p class="muted">Сохранена только продолжительность. Обновите данные устройства в новой мобильной сборке, если источник поддерживает стадии.</p></section>';
+  if(t.status==="legacy")return '<section class="card atelier-sleep-card"><h2>Стадии сна</h2><p class="muted">Есть только данные о длительности сна. Обновите данные с устройства, если оно отслеживает стадии сна.</p></section>';
   const stages=[["awake","Бодрствование"],["rem","Быстрый сон (REM)"],["light","Лёгкий / основной сон"],["deep","Глубокий сон"],["asleep","Сон без уточнения"],["unknown","Неизвестная стадия"]];
   const visible=stages.filter(([key])=>t.duration[key]>0);
   const total=t.end-t.start;
@@ -297,7 +297,7 @@ function atelierSleepCard(date){
   return `<section class="card atelier-sleep-card"><div class="atelier-recovery-heading"><div><small>Измерения устройства</small><h2>Стадии сна</h2></div></div><p class="atelier-health-origin">${esc(label)}</p>
     <figure class="atelier-sleep-chart"><svg viewBox="0 0 320 ${visible.length*20+18}" role="img" aria-label="Записанные интервалы стадий сна. Суммы приведены под графиком.">${visible.map((_,i)=>`<line x1="6" x2="314" y1="${14+i*20}" y2="${14+i*20}" stroke="currentColor" opacity=".08"/>`).join("")}${blocks}</svg><div class="atelier-sleep-axis"><span>${clock(t.start)}</span><span>${clock(t.start+total/2)}</span><span>${clock(t.end)}</span></div><figcaption class="muted">${t.offset===null?"Время UTC: пояс источника неизвестен.":"Шкала в часовом поясе начала записи."} Пропуски не означают бодрствование.</figcaption></figure>
     <div class="atelier-sleep-legend">${visible.map(([key,title])=>`<div><span><i class="sleep-stage-${key}"></i>${title}</span><b>${atelierSleepMinutes(t.duration[key])}</b></div>`).join("")}</div>
-    ${t.status==="partial"?'<p class="muted">Часть интервалов не содержит стадий.</p>':""}${t.provider==="apple"?'<p class="muted">Apple: показаны интервалы сна, закончившиеся в выбранную дату. Бодрствование пока не импортируется.</p>':""}${t.corrected?'<p class="muted">График исходных интервалов не изменяется ручной поправкой продолжительности.</p>':""}<p class="muted">Стадии определяются устройством приблизительно и не являются медицинским исследованием сна.</p></section>`;
+    ${t.status==="partial"?'<p class="muted">Часть интервалов не содержит стадий.</p>':""}${t.provider==="apple"?'<p class="muted">Apple: показаны интервалы сна, закончившиеся в выбранную дату. Бодрствование пока не импортируется.</p>':""}${t.corrected?'<p class="muted">Если вы измените длительность сна вручную, график стадий с устройства останется прежним.</p>':""}<p class="muted">Стадии определяются устройством приблизительно и не являются медицинским исследованием сна.</p></section>`;
 }
 function atelierRecoveryOverview(date){
   const past=date<=today(),r=past?recoveryDay(date):{};
@@ -348,7 +348,7 @@ function swissHome(){
   const reading=Number.isFinite(sl)?atelierSleepMinutes(sl*60):"—";
   const heading=day===today()?"ТВОЙ ДЕНЬ":day===shift(today(),-1)?"ВЧЕРА":day===shift(today(),1)?"ЗАВТРА":"ТВОЙ ДНЕВНИК";
   return `<div class="swiss-home"><div class="swiss-top"><label class="date-field"><span>${esc(dateLabel(day))} ⌄</span><input id="dateInput" type="date" value="${day}" aria-label="Выбрать дату"></label>${swissHomeMode()}</div>
-    <div class="swiss-hero"><div><small>СЫТО / DAILY PERFORMANCE</small><h1>${heading}<br>В ЦИФРАХ<span>.</span></h1><p>Питание · Движение · Восстановление</p></div><div class="swiss-mark" aria-hidden="true"><i></i><i></i></div></div>
+    <div class="swiss-hero"><div><small>СЫТО / ДНЕВНИК</small><h1>${heading}<br>В ЦИФРАХ<span>.</span></h1><p>Питание · Движение · Восстановление</p></div><div class="swiss-mark" aria-hidden="true"><i></i><i></i></div></div>
     ${adaptiveWeek()}
     <section class="swiss-energy">${homeStyle.preset!=="plain"?`<div class="swiss-photo">${adaptiveBackdrop(homeStyle)}</div>`:""}<div class="swiss-overline"><b>КАЛОРИИ</b><span>${percent===null?"":percent+"%"}</span></div><div class="swiss-energy-number"><strong>${swissNumber(k)}</strong><span>${goal?"/ "+num(g.k)+" ккал":"ккал"}</span></div><div class="swiss-track"><i style="width:${percent===null?0:Math.max(0,Math.min(100,percent))}%"></i></div><div class="swiss-energy-footer"><span>${known&&goal?(k>g.k?"Сверх ориентира ":"Осталось ")+num(Math.abs(g.k-k))+" ккал":known?"Записано за день":"Нет данных"}</span><button data-action="addfood" class="swiss-add">+ Еда</button></div><div class="swiss-macro">${[["p","Белки"],["f","Жиры"],["c","Углеводы"]].map(([key,label])=>`<div><small>${label}</small><b>${swissNumber(actual?.[key],1)} <small>г</small></b></div>`).join("")}</div></section>
     <div class="swiss-tiles"><button data-action="nav" data-page="food"><span class="swiss-tile-top">${icon("food")} ${icon("right")}</span><b>Питание</b><small>${mealCount} из ${MEALS.length} приёмов</small></button><button data-action="nav" data-page="sport"><span class="swiss-tile-top">${icon("sport")} ${icon("right")}</span><b>Тренировки</b><small>${work.length?num(mins)+" мин":"Нет записей"}</small></button>
@@ -414,7 +414,7 @@ function dayWorkspace(date,{profilePrompt=true}={}) {
       </div>
     </section>
 
-    ${profilePrompt&&!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и активность, чтобы получить стартовый расчёт.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
+    ${profilePrompt&&!S.person.goal ? '<section class="card profile-prompt"><h2>Ваши ориентиры</h2><p class="muted">Укажите цель и уровень активности, чтобы рассчитать ориентиры питания.</p><button class="btn secondary" data-action="profile-start">Заполнить профиль</button></section>' : ""}
     ${completion22()}
     <details class="card everyday-insights"><summary>Аналитика недели</summary>${intelligenceWeekPanel()}</details>
     ${showWidget("coach")&&!orbitEnabled() ? '<details class="card coach-panel"><summary>Подбор еды</summary>' + coach22() + '</details>' : ""}`;
