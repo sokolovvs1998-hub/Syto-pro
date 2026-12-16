@@ -2677,6 +2677,35 @@ function familyWeekInsightText(insight){
   if(x.key==="sessionChange")return "В дневнике за предыдущую неделю "+x.before+" занятий, за последнюю — "+x.after+". Это сравнение записей, а не оценка нагрузки или пропущенных тренировок.";
   return "";
 }
+function familyTrainingContext(){
+  if(!familyHasModule("athlete")||!["nutrition","recovery","kitchen"].some(familyHasModule))return "";
+  const workouts=daySport(day),planned=scheduledTraining(day),plan=planState(),active=day===today()&&Boolean(readLive());
+  if(!workouts.length&&!planned.length&&!plan.training?.includes(day)&&!active)return "";
+  const nutrition=familyHasModule("nutrition"),recovery=familyHasModule("recovery"),kitchen=familyHasModule("kitchen");
+  const saved=nutrition?dayPlan23(day):null,base=saved?baseGoalsAt(day):null;
+  const v=recovery?orbitReading(day):null;
+  const c=SytoIntelligence.trainingContext({
+    future:day>today(),planned,sessions:workouts,trainingMarked:Boolean(plan.training?.includes(day)),active,
+    actual:nutrition?observed(day):null,target:nutrition?goalsAt(day):null,closed:nutrition&&completeDay(day),
+    dayPlan:Boolean(saved),stale:Boolean(saved&&(saved.workouts!==workoutStamp23(day)||targetKeys.some(k=>saved.base[k]!==base[k]))),
+    sleep:v?{value:v.sleep,kind:v.sleepKind,conflict:v.sleepConflict}:null,
+    meals:kitchen?plan.slots.filter(slot=>slot.date===day):[]
+  },familyEnabledModules);
+  if(!c)return "";
+  const tr=c.training,n=c.nutrition,r=c.recovery,k=c.kitchen;
+  const row=(label,detail,action,attrs="")=>'<button type="button" class="family-digest-row" data-action="'+action+'" '+attrs+'><span>'+esc(label)+'</span><b>'+esc(detail)+'</b>'+icon("right")+'</button>';
+  const sport=tr.active?"Занятие в процессе":tr.scheduled?tr.linked+" из "+tr.scheduled+" по программе · записано "+tr.sessions:tr.sessions?num(tr.sessions)+" записано":"День отмечен в плане";
+  const food=n?(n.k===null?"Нет подтверждённой калорийности":num(n.k)+" ккал")+(n.target!==null?" / "+num(n.target)+" ккал":""):"";
+  const sleep=r?(r.conflict?"Выберите источник":r.sleep===null?"Нет данных":orbitSleepText(r.sleep)+(r.source==="device"?" · устройство":r.source==="manual"?" · вручную":"")):"";
+  return '<details class="card family-week-digest" data-orbit-remember="training-context"><summary>Тренировочный день · сводка</summary><p class="muted">'+esc(dateLabel(day))+' · план и записи сопоставлены по дате.</p>'+
+    row("Тренировки",sport,tr.active?"athlete-start":"nav",tr.active?"":'data-page="sport" data-section="sport-today"')+
+    (n?row("Питание",food,"nav",'data-page="food" data-section="food-journal"')+
+      (n.proteinTarget!==null?'<p class="muted">Белок: '+(n.p===null?"—":num(n.p,1))+' / '+num(n.proteinTarget,1)+' г'+(n.closed?" · день подтверждён":"")+'</p>':"")+
+      (n.stale?'<p class="notice">Ориентир тренировочного дня сохранён ранее; данные изменились. Проверьте его в плане.</p>':n.dayPlan?'<p class="muted">Используется сохранённый ориентир этой даты.</p>':""):"")+
+    (r?row("Сон",sleep,"orbit-sleep"):"")+
+    (k?row("План питания",num(k.plannedMeals)+" приёмов","open-planner"):"")+
+    '<p class="muted">Сводка не меняет цели, дневник или программу и не определяет готовность к нагрузке.</p></details>';
+}
 function familyWeekDigest(){
   if(!familyModulePageAllowed("progress"))return "";
   const end=day>=today()?shift(today(),-1):day;
