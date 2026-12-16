@@ -11,6 +11,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SytoNotificationsPlugin.class);
         HealthRegistration.register(this);
         super.onCreate(savedInstanceState);
+        // Android cancels alarms on force-stop; restore local opt-in schedules on next launch.
+        try { SytoReminderReceiver.restore(this); }
+        catch (RuntimeException error) { android.util.Log.w("SytoReminders", "Could not restore schedules", error); }
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             private boolean pending = false;
             @Override
