@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,6 +27,7 @@ final class SytoPrivacyGate {
     private TextView message;
     private Button unlock;
     private boolean enabled, locked, resumed, prompting;
+    private long revealDeadline;
 
     interface Result { void done(boolean success); }
 
@@ -82,7 +84,7 @@ final class SytoPrivacyGate {
         unlock.setText("Разблокировать");
         cover.addView(unlock);
         unlock.setOnClickListener(v -> authenticate(success -> {
-            if (success && resumed) reveal();
+            if (success) revealAfterAuthentication();
             else if (message != null) message.setText("Доступ не подтверждён. Повторите попытку или проверьте блокировку экрана телефона.");
         }));
         activity.addContentView(cover, new ViewGroup.LayoutParams(
@@ -102,14 +104,24 @@ final class SytoPrivacyGate {
             activity.getBridge().getWebView().setVisibility(View.VISIBLE);
     }
 
+    private void revealAfterAuthentication() {
+        if (resumed) reveal();
+        else revealDeadline = SystemClock.elapsedRealtime() + 3000;
+    }
+
     void pause() {
         resumed = false;
+        revealDeadline = 0;
         if (enabled) lock();
     }
 
     void resume() {
         resumed = true;
-        if (enabled && locked) lock();
+        if (enabled && locked) {
+            if (revealDeadline > SystemClock.elapsedRealtime()) reveal();
+            else lock();
+        }
+        revealDeadline = 0;
     }
 
     void changeEnabled(boolean next, Result result) {
@@ -122,7 +134,7 @@ final class SytoPrivacyGate {
             }
             enabled = next;
             secureWindow();
-            if (enabled && !resumed) lock(); else reveal();
+            if (enabled && !resumed) { lock(); revealAfterAuthentication(); } else reveal();
             result.done(true);
         });
     }
