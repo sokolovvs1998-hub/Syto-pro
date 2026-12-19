@@ -8,7 +8,7 @@ const vm = require("node:vm");
 function home(date, actual=null, goals={},theme="orbit") {
   const now = "2026-12-11";
   const context = vm.createContext({
-    day:date, today:()=>now,
+    MEALS:["Завтрак","Обед","Ужин","Перекус"], dayFood:()=>[], day:date, today:()=>now,
     shift:(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);},
     dateLabel:d=>d, esc:String, num:String, adaptiveFocus:"fuel",
     S:{profile:{},water:{}}, daySport:()=>[],readLive:()=>null,scheduledTraining:()=>[], recorded:()=>actual!==null, totals:()=>actual, goalsAt:()=>goals,
@@ -67,7 +67,10 @@ test("Family Beta clamps macro tracks while retaining actual values",()=>{
 
 test("Organic home uses real nutrition, retains capture and leaves missing energy unknown",()=>{
  const empty=home("2026-12-11",null,{k:2500,p:180,f:80,c:250},"organic");
- assert.match(empty,/Нет записей питания/);assert.match(empty,/organic-energy-number">—/);
+ assert.match(empty,/Пока нет записей/);assert.match(empty,/Цель на день · 2500 ккал/);
+ assert.doesNotMatch(empty,/organic-energy-number|organic-ticks|family-macro|NaN/);
+ const incomplete=home("2026-12-11",{k:null,p:11},{k:2500},"organic");
+ assert.match(incomplete,/Калорийность не уточнена/);assert.doesNotMatch(incomplete,/organic-energy-number|organic-ticks/);
  const html=home("2026-12-11",{k:1846,p:128,f:62,c:194},{k:2500,p:180,f:80,c:250},"organic");
  assert.match(html,/organic-energy-number">654/);assert.match(html,/1846/);assert.match(html,/128 \/ 180 г/);
  assert.equal((html.match(/--filled:/g)||[]).length,30);

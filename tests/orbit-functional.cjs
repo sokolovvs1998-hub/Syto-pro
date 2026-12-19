@@ -70,6 +70,9 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const marker=p.locator('[data-cart-selection="sr28-20445"]');
    await marker.waitFor({state:"visible"});
    assert.match(await marker.innerText(),/В черновике:/);
+   await p.locator("#foodSearch").press("Enter");
+   assert.equal(await p.locator("#batchForm").isVisible(),true);
+   assert.equal((await state()).food.length,0,"search Enter must not save the selected product");
    await p.locator('#cartRows [data-cart-preset="150"]').click();
    assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"150");
    assert.match(await marker.innerText(),/150 г/);
@@ -85,7 +88,16 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    await p.locator("#cartRows input[type=number]").first().fill("200");
    await p.locator('#batchForm button[type=submit]').click();await stable();
    s=await state();assert.equal(s.food.length,1);assert.equal(s.food[0].grams,200);assert.equal(s.completedDays.some(x=>x.date===current),false);
-   await p.reload();await p.locator(".orbit-home").waitFor();await nav("food");
+   await p.reload();await p.locator(".orbit-home").waitFor();
+   const homeMeal=p.locator('.organic-log [data-action="edit-meal"][data-meal="Завтрак"]');
+   assert.match(await homeMeal.innerText(),/Рис/i);
+   await homeMeal.click();
+   assert.equal(await p.locator('#cartRows input[type=number]').first().inputValue(),"200");
+   assert.equal(await p.locator("#foodSearch").isVisible(),false);
+   await p.locator("#recipeQuickSearch > summary").click();
+   await p.locator("#foodList .atelier-result-add").first().waitFor();
+   await p.locator('#sheet [data-action="close"]').click();await stable();
+   await nav("food");
    assert.equal((await state()).food[0].grams,200);
    assert.equal((await p.locator(".family-food-energy strong").innerText()).replace(/\s*ккал\s*$/,""),await p.evaluate(()=>num(totals(day).k)));
    // Create prior-day history through the same validated storage path.

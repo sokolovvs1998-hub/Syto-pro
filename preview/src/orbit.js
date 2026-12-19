@@ -37,7 +37,8 @@ function orbitMacroTracks(t,g){
  return '<div class="family-macro-tracks">'+[["p","Белки","protein"],["f","Жиры","fat"],["c","Углеводы","carb"]].map(([k,label,kind])=>{
  const v=t?.[k],goal=g[k],q=orbitRatio(v,goal);
  const reading=orbitVal(v,1)+(Number.isFinite(goal)&&goal>0?" / "+num(goal,1):"")+" г";
- return '<div class="family-macro '+kind+'"><span>'+label+'</span><b>'+esc(reading)+'</b><div class="family-track" aria-hidden="true"><i style="width:'+((q??0)*100)+'%"></i></div></div>';
+ const bar=q===null&&orbitOrganic()?"":'<div class="family-track" aria-hidden="true"><i style="width:'+((q??0)*100)+'%"></i></div>';
+ return '<div class="family-macro '+kind+'"><span>'+label+'</span><b>'+esc(reading)+'</b>'+bar+'</div>';
  }).join("")+'</div>';
 }
 function orbitQuickIcon(kind){
@@ -168,9 +169,14 @@ function orbitMacroArc(fraction){
 function orbitFoodSummary(){
  const t=recorded(day)?totals(day):null,g=goalsAt(day),q=orbitRatio(t?.k,g.k);
  const balance=organicEnergyReading(t,g);
+ if(orbitOrganic()&&!t)return '<section class="family-food-summary organic-journal-empty"><strong>Нет записей питания</strong>'+(balance.goal===null?"":'<span>Цель · '+num(balance.goal)+' ккал</span>')+'</section>';
  const mealEnergy=orbitOrganic()?organicMealEnergy(day):null;
- const breakdown=mealEnergy?`<div class="organic-meal-breakdown"><div class="organic-meal-track" role="img" aria-label="Распределение записанных калорий по приёмам пищи">${mealEnergy.map((m,i)=>m.k>0?`<i style="flex-grow:${m.k};--meal-tone:var(--organic-meal-${i%5})"></i>`:"").join("")}</div><div class="organic-meal-legend">${mealEnergy.map((m,i)=>`<span><i style="background:var(--organic-meal-${i%5})"></i>${esc(m.name)} <b>${num(m.k)}</b></span>`).join("")}</div></div>`:"";
- return '<section class="orbit-food-summary family-food-summary'+(orbitOrganic()?' organic-food-summary':'')+'"><div class="family-food-energy"><div><small>Записано за день</small><strong>'+orbitVal(t?.k)+' <small>ккал</small></strong><span>'+(Number.isFinite(g.k)&&g.k>0?"из "+num(g.k)+" ккал":"Цель не задана")+'</span></div><b>'+(q===null?"—":Math.round(t.k/g.k*100)+"%")+'</b></div><div class="family-track family-energy-track" aria-hidden="true"><i style="width:'+((q??0)*100)+'%"></i></div>'+(orbitOrganic()?'<p class="organic-food-balance">'+esc(balance.note)+(balance.ratio!==null?' · '+num(balance.value)+' ккал':'')+'</p>':'')+orbitMacroTracks(t,g)+breakdown+'</section>';
+ const breakdown=mealEnergy?.length>1?`<div class="organic-meal-breakdown"><div class="organic-meal-track" role="img" aria-label="Распределение записанных калорий по приёмам пищи">${mealEnergy.map((m,i)=>m.k>0?`<i style="flex-grow:${m.k};--meal-tone:var(--organic-meal-${i%5})"></i>`:"").join("")}</div><div class="organic-meal-legend">${mealEnergy.map((m,i)=>`<span><i style="background:var(--organic-meal-${i%5})"></i>${esc(m.name)} <b>${num(m.k)}</b></span>`).join("")}</div></div>`:"";
+ const energy='<div class="family-food-energy"><div><small>Записано за день</small><strong>'+orbitVal(t?.k)+' <small>ккал</small></strong><span>'+(balance.goal!==null?"из "+num(g.k)+" ккал":"Цель не задана")+'</span></div>'+
+   (q===null?"":'<b>'+Math.round(t.k/g.k*100)+'%</b>')+'</div>';
+ const track=q===null?"":'<div class="family-track family-energy-track" aria-hidden="true"><i style="width:'+(q*100)+'%"></i></div>';
+ const note=orbitOrganic()&&balance.ratio!==null?'<p class="organic-food-balance">'+esc(balance.note)+' · '+num(balance.value)+' ккал</p>':"";
+ return '<section class="orbit-food-summary family-food-summary'+(orbitOrganic()?' organic-food-summary':'')+'">'+energy+track+note+orbitMacroTracks(t,g)+breakdown+'</section>';
 }
 function orbitMealPreview(items){
  const names=items.slice(0,2).map(x=>x.product.name);
@@ -256,11 +262,42 @@ function organicEnergyReading(t,g){
 }
 function organicEnergyCard(t,g,style,preview=false){
  const e=organicEnergyReading(t,g);
- const title=e.value===null?"—":num(e.value);
- const main='<div class="organic-energy-main"><div><strong class="organic-energy-number">'+title+(e.value===null?"":'<small>ккал</small>')+'</strong><span class="organic-energy-copy">'+esc(e.note)+'</span></div><div class="organic-energy-percent"><b>'+(e.ratio===null?"—":num(Math.round(e.ratio*100))+"%")+'</b><span>от цели</span></div></div>';
- const ticks='<div class="organic-ticks" role="img" aria-label="'+esc(e.ratio===null?"Нет данных для расчёта доли цели":num(Math.round(e.ratio*100))+" процентов цели")+'">'+Array.from({length:30},(_,i)=>'<i style="--filled:'+Math.max(0,Math.min(1,(e.ratio??0)*30-i))*100+'%"></i>').join("")+'</div>';
  const backdrop=style&&style.preset!=="plain"?adaptiveBackdrop(style):"";
- return '<div class="family-energy-card organic-energy'+(preview?' family-energy-preview':'')+'">'+backdrop+'<div class="family-energy-heading"><h2>Энергия дня</h2>'+(preview?"":'<button type="button" class="iconbtn" data-home-style aria-label="Настроить фон карточки">'+icon("gear")+'</button>')+'</div>'+(preview?main:'<button type="button" class="organic-energy-open" data-action="nav" data-page="food" data-section="food-journal" aria-label="Открыть дневник питания">'+main+'</button>')+ticks+'<div class="organic-energy-captions"><span><b>'+orbitVal(e.k)+'</b> записано</span><span>цель <b>'+orbitVal(e.goal)+'</b></span></div>'+orbitMacroTracks(t,g||{})+(e.goal===null&&!preview?'<button class="btn secondary full" data-action="nav" data-page="settings" data-section="settings-profile">Настроить цель</button>':'')+'</div>';
+ const progress=e.ratio!==null;
+ const main=e.k===null
+   ? '<span class="organic-empty">'+(t?"Калорийность не уточнена":"Пока нет записей")+'</span>'
+   : '<span class="organic-energy-number">'+num(e.value)+'<small>ккал</small></span>';
+ const note=e.k!==null?esc(e.note):e.goal!==null?'Цель на день · '+num(e.goal)+' ккал':"";
+ const reading='<span class="organic-energy-main"><span>'+main+(note?'<span class="organic-energy-copy">'+note+'</span>':'')+'</span>'+
+   (progress?'<span class="organic-energy-percent"><b>'+num(Math.round(e.ratio*100))+'%</b><span>от цели</span></span>':preview?'':icon("right"))+'</span>';
+ const meter=progress?'<div class="organic-ticks" aria-hidden="true">'+Array.from({length:30},(_,i)=>'<i style="--filled:'+Math.max(0,Math.min(1,e.ratio*30-i))*100+'%"></i>').join("")+
+   '</div><div class="organic-energy-captions"><span><b>'+num(e.k)+'</b> записано</span><span>цель <b>'+num(e.goal)+'</b></span></div>':"";
+ const edit=preview?"":'<button type="button" class="iconbtn" data-home-style aria-label="Настроить фон карточки">'+icon("edit")+'</button>';
+ const open=preview?reading:'<button type="button" class="organic-energy-open" data-action="nav" data-page="food" data-section="food-journal" aria-label="Открыть дневник питания" aria-describedby="organicReading"><span id="organicReading">'+reading+'</span></button>';
+ return '<div class="family-energy-card organic-energy'+(preview?' family-energy-preview':'')+'">'+backdrop+
+   '<div class="family-energy-heading"><h2>Питание за день</h2>'+edit+'</div>'+open+meter+
+   (t?orbitMacroTracks(t,g||{}):"")+'</div>';
+}
+
+// Keep the existing meal editor and add-to-meal flow bound to the selected diary date.
+function organicDayMeals(date){
+ const groups=new Map(MEALS.map(name=>[name,[]]));
+ for(const entry of dayFood(date))groups.get(entry.meal)?.push(entry);
+ const rows=MEALS.map(name=>{
+   const items=groups.get(name);
+   if(!items.length)return "";
+   const energy=E.sum(items).k;
+   return '<div class="organic-log-row"><button type="button" data-action="edit-meal" data-meal="'+esc(name)+'">'+
+     '<span><b>'+esc(name)+'</b><small>'+esc(orbitMealPreview(items))+'</small></span>'+
+     '<strong>'+(Number.isFinite(energy)?num(energy)+' ккал':'—')+'</strong></button>'+
+     '<button type="button" class="iconbtn" data-action="orbit-meal-add" data-meal="'+esc(name)+'" aria-label="Добавить продукты: '+esc(name)+'">'+icon("plus")+'</button></div>';
+ }).join("");
+ return rows?'<section class="organic-log"><h2>Приёмы пищи</h2>'+rows+'</section>':"";
+}
+function organicProfileLink(hasGoal){
+ if(S.person?.goal&&hasGoal)return "";
+ const action=S.person?.goal?'data-action="nav" data-page="settings" data-section="settings-profile"':'data-action="profile-start"';
+ return '<button type="button" class="organic-profile-link profile-prompt" '+action+'><span><b>'+(S.person?.goal?"Настроить цель":"Настроить профиль")+'</b><small>Цели по калориям и БЖУ</small></span>'+icon("right")+'</button>';
 }
 function organicWaterMarkup(date,ml){
  const goal=goalsAt(date).water;
@@ -277,10 +314,9 @@ function organicHome(){
  const recovery=showWidget("recovery")?'<button type="button" class="orbit-recovery-link" data-action="orbit-sleep"><span class="orbit-orb-icon">☾</span><span><small>Восстановление</small><b>'+orbitSleepText(v.sleep)+'</b><small class="family-readiness">Готовность: <strong>'+(Number.isFinite(v.r.readiness)?num(v.r.readiness)+"/5":"—")+'</strong> · самооценка</small></span>'+icon("right")+'</button>':'';
  const sport=showWidget("sport")?'<button type="button" class="organic-sport-link" data-action="nav" data-page="sport" data-section="sport-today">'+icon("sport")+'<small>Активность</small><b>'+esc(sportName)+'</b><small>'+esc(sportNote)+(Number.isFinite(v.steps)?" · "+num(v.steps)+" шаг.":"")+'</small></button>':'';
  return '<div class="orbit-screen orbit-home organic-home"><section class="orbit-day-control" aria-label="Дата дневника"><div class="row between orbit-day-heading"><h1><strong>'+esc(title)+'</strong></h1>'+(day!==today()?'<button type="button" class="btn secondary" data-action="today">К сегодняшнему дню</button>':'')+'</div>'+adaptiveWeek(true)+'</section>'+
- (!S.person?.goal?'<section class="card profile-prompt"><h2>Настройте дневник под себя</h2><p class="muted">Укажите свои данные и цель, чтобы рассчитать ориентиры питания. Вести дневник можно и без профиля.</p><button type="button" class="btn full" data-action="profile-start">Настроить профиль</button></section>':"")+
  '<section class="orbit-hero">'+orbitEnergyCard(t,g,typeof homeStyle!=="undefined"?homeStyle:null)+'</section>'+
  '<div class="family-quick" aria-label="Быстрые действия"><button type="button" data-action="addfood">'+icon("plus")+'<span>Записать еду</span></button><button type="button" data-action="scan-direct">'+orbitQuickIcon("scan")+'<span>Штрихкод</span></button><button type="button" data-action="nav" data-page="food" data-section="food-recipes">'+orbitQuickIcon("recipe")+'<span>Рецепты</span></button><button type="button" data-action="orbit-favorites">'+orbitQuickIcon("star")+'<span>Избранное</span></button></div>'+
- everydayWater(day)+((recovery||sport)?'<h2 class="organic-rhythm-heading">Ваш ритм</h2><div class="organic-rhythm">'+recovery+sport+'</div>':'')+
+ organicDayMeals(day)+everydayWater(day)+organicProfileLink(Number.isFinite(g.k)&&g.k>0)+((recovery||sport)?'<h2 class="organic-rhythm-heading">Ваш ритм</h2><div class="organic-rhythm">'+recovery+sport+'</div>':'')+
  (showWidget("sport")?'<button type="button" class="btn secondary full" data-action="athlete-start">'+icon("sport")+' '+(live?"Продолжить тренировку":"Начать тренировку")+'</button>':'')+
  familyTrainingContext()+familyWeekDigest()+(showWidget("coach")?orbitCoachPanel():"")+'<details class="orbit-extra" data-orbit-remember="day-metrics"><summary>Показатели и планирование</summary>'+adaptiveMetrics(day,{omitWater:true})+dayWorkspace(day,{profilePrompt:false})+'</details></div>';
 }
