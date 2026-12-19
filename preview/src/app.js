@@ -46,6 +46,14 @@ const ICON = {
   sport: '<path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/>',
   chart: '<path d="M4 20V4M4 20h17M8 16l4-5 4 2 5-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  watch:'<rect x="5" y="5" width="14" height="14" rx="5"/><path d="m8 5 1-3h6l1 3M8 19l1 3h6l1-3M8 12h2l1-3 2 6 1-3h2"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+  backup:'<path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 3v13m-5-5 5 5 5-5"/>',
+  modules:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  sunrise:'<path d="M2 18h20M6 18a6 6 0 1 1 12 0M2 11l2 1m18-1-2 1M12 8V2m-3 3 3-3 3 3"/>',
+  moon:'<path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+  snack:'<path d="M12 8c-9-5-11 6-6 12 2 2 4 0 6 0s4 2 6 0c5-6 3-17-6-12Zm0 0q0-5 5-6-1 5-5 6Z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   left: '<path d="m14 6-6 6 6 6"/>',
   right: '<path d="m10 6 6 6-6 6"/>',
@@ -637,10 +645,10 @@ function settings() {
   const field = (k, l, min, max, step = 1) =>
     `<label>${l}<input name="${k}" type="number" min="${min}" max="${max}" step="${step}" value="${p[k] ?? ""}"></label>`;
   return (
-    heading(
+    (orbitOrganic()?"<h1>Профиль</h1>":heading(
       orbitEnabled()?"Настройки":"Мой профиль",
       "Цели, оформление, здоровье и хранение данных.",
-    ) +
+    )) +
     signatureSettingsIndex() + familyModuleSettings() +
     `<section class="card signature-section" id="settings-profile" tabindex="-1"><h2>Личные данные и цели</h2><form id="personForm"><p class="muted">Изменение профиля не затрагивает прошлые записи и не меняет цель по калориям без вашего подтверждения.</p><label>Имя<input name="name" maxlength="80" value="${esc(S.profile.name)}"></label><label>Пол (для расчёта обмена веществ)<select name="sex">${options({ m: ["Мужской"], f: ["Женский"] }, p.sex)}</select></label><div class="grid">${field("age", "Возраст, лет", 13, 100)}${field("height", "Рост, см", 100, 250)}${field("weight", "Вес, кг", 25, 400, 0.1)}</div><label>Цель<select name="goal">${options(E.G, p.goal)}</select></label><div class="family-profile-target">${field("targetWeight", "Желаемый вес, кг", 25, 400, 0.1)}<small class="muted">Необязательное поле. Действует с ${dateLabel(effectiveDate())}. Очищение поля убирает цель веса с этой даты.</small></div><label>Бытовая активность (без тренировок)<select name="pal">${options(E.PAL, p.pal)}</select></label><details><summary>Тренировки, замеры и предпочтения</summary><div class="grid">${field("bodyFat", "Доля жира, %", 3, 70, 0.1)}${field("steps", "Обычное число шагов за день", 0, 100000)}${field("sessionMinutes", "Обычная длительность занятия, мин", 5, 720)}${field("trainFreq", "Тренировок в неделю", 0, 14)}</div><label>Опыт тренировок<select name="experience">${options({ new: ["Начинаю"], regular: ["Тренируюсь регулярно"], advanced: ["Опытный спортсмен"] }, p.experience)}</select></label><label>Рацион<select name="preference">${options({ any: ["Без ограничений"], vegetarian: ["Вегетарианский"], vegan: ["Растительный"] }, p.preference)}</select></label><label>Виды спорта<input name="sports" maxlength="200" value="${esc(p.sports)}"></label><label>Предпочтения<input name="prefs" maxlength="200" value="${esc(p.prefs)}"></label><label>Аллергии и ограничения питания<input name="allergies" maxlength="200" value="${esc(p.allergies)}"></label></details>${atelierSwitch("restricted","Режим наблюдения","Отключить автоматические ориентиры при особых состояниях или ограничениях",!!p.restricted)}<p class="notice">Автоматические оценки только для здоровых взрослых 19–78 лет. При беременности, кормлении, медицинских ограничениях или восстановлении включите режим наблюдения.</p><button class="btn full">Сохранить профиль</button></form></section><div class="signature-section" id="settings-energy" tabindex="-1"><section class="card"><h2>Расчёт энергии</h2>${calc ? `<div class="grid"><div><p class="muted">Обмен в покое</p><div class="big">${num(calc.bmr)}</div></div><div><p class="muted">Расход без спорта</p><div class="big">${num(calc.base)}</div></div></div><p class="notice">Расчёт Миффлина — Сан Жеора и выбранный уровень бытовой активности. Шаги отдельно не прибавляются. Тренировки считаются отдельно.${p.steps ? ` Обычная активность — ${num(p.steps)} шагов в день.` : ""}</p>${calc.target !== null ? `<p>Стартовый ориентир: <b>${num(calc.target)} ккал</b> без тренировок.</p>${macro ? `<p>Б ${macro.p} · Ж ${macro.f} · У ${macro.c} г; клетчатка ${macro.fib} г.</p><p class="muted">Справочный ориентир общей воды — ${num(macro.totalWater / 1000, 1)} л в сутки вместе с пищей и напитками. Цель для питьевой воды задаётся отдельно.</p><p class="notice">Стартовая оценка: белок ${macro.rate} г/кг расчётной массы ${macro.ref} кг, жиры ${macro.fatShare * 100}% калорий, остальное — углеводы. Это не индивидуальное медицинское назначение.</p>` : ""}<button class="btn secondary full" data-action="applyestimate">Применить с ${dateLabel(effectiveDate())}</button>` : "<p>Калорийная цель не назначается.</p>"}` : '<p class="notice">Заполните профиль или используйте режим наблюдения.</p>'}</section>${observedEnergyPanel()}${adaptationPanel()}${recommendationHistoryPanel()}</div><section class="card signature-section" id="settings-targets" tabindex="-1"><h2>Ручные ориентиры</h2><form id="profileForm"><input type="hidden" name="name" value="${esc(S.profile.name)}"><p class="notice">Ноль — нет цели для показателя. Значения действуют с ${dateLabel(effectiveDate())}. Прошлые дни сохраняют прежние ориентиры.</p><div class="grid">${[
       ["k", "Калории, ккал", 10000],
@@ -692,7 +700,7 @@ function render() {
     ...(familyHasModule("nutrition")||familyHasModule("kitchen")?[["food",familyHasModule("nutrition")?"Питание":"Кухня","food"]]:[]),
     ...(familyHasModule("athlete")?[["sport","Спорт","sport"]]:[]),
     ...(familyModulePageAllowed("progress")?[["progress","Прогресс","chart"]]:[]),
-    ...(orbitEnabled()?[["settings","Профиль","gear"]]:[]),
+    ...(orbitEnabled()?[["settings","Профиль","user"]]:[]),
   ];
   $("#nav").style.setProperty("--family-nav-count",String(nav.length));
   $("#nav").innerHTML = nav
@@ -701,7 +709,15 @@ function render() {
         `<button data-action="nav" data-page="${p}" class="${page === p || (page === "planner" && p === "food") ? "on" : ""}" ${page === p || (page === "planner" && p === "food") ? 'aria-current="page"' : ""}>${icon(i)}${orbitEnabled()?`<span class="orbit-nav-label">${n}</span>`:n}</button>${index === 1 && !orbitEnabled() && familyHasModule("nutrition") ? `<button class="adaptive-fab" data-action="addfood" aria-label="Быстро добавить питание">${icon("plus")}</button>` : ""}`,
     )
     .join("");
-  $("#settingsIcon").innerHTML = icon("gear");
+  $("#settingsIcon").innerHTML = icon(orbitOrganic()?"user":"gear");
+  $("#watchLink")?.remove();
+  if(orbitOrganic()&&view==="home"){
+    const link=document.createElement("button");
+    link.type="button";link.id="watchLink";
+    link.dataset.action="nav";link.dataset.page="settings";link.dataset.section="settings-health";
+    link.innerHTML=icon("watch")+"Часы";
+    $("#settingsIcon").before(link);
+  }
   $("#main").innerHTML =
     (storageProblem
       ? `<section class="card err">${esc(storageProblem)}</section>`
@@ -1287,9 +1303,9 @@ function sportPage() {
     e = energyDay(day),
     p = P.estimate(S.person);
   return (
-    heading(orbitEnabled()?"Тренировки":"Спорт", "Энергозатраты и тренировки") +
+    (orbitOrganic()?"<h1>Тренировки</h1>":heading(orbitEnabled()?"Тренировки":"Спорт", "Энергозатраты и тренировки")) +
     datebar() +
-    `<nav class="atelier-section-tabs" data-atelier-group="sport" aria-label="Разделы спорта"><button data-signature-target="sport-today">Сегодня</button><button data-signature-target="sport-history">История и расход</button><button data-signature-target="sport-plans">Планирование</button></nav>` +
+    `<nav class="atelier-section-tabs" data-atelier-group="sport" aria-label="Разделы спорта"><button data-signature-target="sport-today">Сегодня</button><button data-signature-target="sport-history">${orbitOrganic()?"История":"История и расход"}</button><button data-signature-target="sport-plans">${orbitOrganic()?"Планы":"Планирование"}</button></nav>` +
     `<div id="sport-today" tabindex="-1">${athletePanel()}</div>` +
     `<div id="sport-history" tabindex="-1">${atelierDeviceSummary(day,"activity")}` +
     `<section class="card"><p class="muted">Активные калории · приблизительно</p><div class="big">${list.length > e.unknown ? num(e.net) + " ккал" : "—"}</div><p class="notice">${e.unknown ? e.unknown + " записей без расчёта. " : ""}Расход сверх покоя, не измерение. Ориентир питания тренировочного дня можно изменить отдельно на главной.</p>${p && day === today() ? `<p class="notice">Расход без спорта ≈ ${num(p.base)} ккал. Не складываем автоматически с бытовой активностью.</p>` : ""}<button class="btn full" data-action="addsport">Добавить тренировку</button></section><section class="card"><h2>История дня</h2>${list.map((x) => `<div class="entry row"><div class="grow"><b>${esc(x.name)}</b><div class="muted">${x.minutes} мин${x.details?.ice ? " · на льду " + num(x.details.ice) + " мин" : ""}${x.details?.distance ? " · " + num(x.details.distance, 2) + " км" : ""}${athletePerformanceText(x)}${x.sets ? " · " + x.sets + " × " + x.reps + " × " + num(x.load, 1) + " кг" : ""}${x.sets ? " · объём " + num(x.sets * x.reps * x.load) + " кг·повт." : ""}</div><div class="muted">${x.energy ? "≈ " + num(x.energy.net) + " активных ккал (" + num(x.energy.low) + "–" + num(x.energy.high) + ") · " + num(x.energy.kg, 1) + " кг" : "Расход неизвестен"}</div></div><button class="iconbtn" data-action="editsport" data-id="${esc(x.id)}" aria-label="Изменить">${icon("edit")}</button></div>`).join("") || '<p class="empty">Нет записей.</p>'}</section>` +
@@ -2295,7 +2311,7 @@ function progress22() {
   const periodTabs=`<div class="atelier-period-tabs" role="group" aria-label="Длительность периода">${[7, 14, 30, 90, 365].map((n) => `<button type="button" aria-pressed="${periodDays22 === n && !customPeriod}" data-action="period22" data-n="${n}">${n === 365 ? "Год" : n + " дн."}</button>`).join("")}</div>`;
   let h =
     (orbitEnabled()?`<h1>Аналитика</h1>`:heading("Прогресс", "Питание, тело, спорт и восстановление")+datebar()) +
-    `<section class="card atelier-period-card ${orbitEnabled()?"orbit-period-card":""}">${orbitEnabled()?periodTabs:""}${orbitEnabled()?"<details class=\"orbit-period-details\"><summary>Даты и полнота данных</summary>"+datebar():""}<div class="atelier-period-head"><div><small>Период анализа</small><b>${dateLabel(p.ds[0])} — ${dateLabel(end)}</b></div><button class="btn plain" data-action="custom-period" aria-pressed="${!!customPeriod}">Свой период</button></div>${orbitEnabled()?"":periodTabs}<div class="atelier-period-coverage">${familyHasModule("nutrition")?`<div><strong>${p.logged}<small> / ${length}</small></strong><span>Дней с питанием</span></div><div><strong>${p.confirmed}<small> / ${length}</small></strong><span>Подтверждено</span></div>`:""}${familyHasModule("athlete")?`<div><strong>${p.ws.length}</strong><span>Тренировок</span></div>`:""}</div>${orbitEnabled()?"</details>":""}</section>${signatureProgressIndex(p)}<div id="progress-comparison" class="signature-section" tabindex="-1">${chartsPanel(p.ds)}${orbitEnabled()&&familyHasModule("recovery")&&familyHasModule("athlete")?orbitAnalyticsOverview(p):""}${healthAnalyticsPanel(p.ds)}</div><div id="progress-body" class="signature-section" tabindex="-1">${atelierDeviceSummary(end,"body")}${bodyCompositionPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
+    `<section class="card atelier-period-card ${orbitEnabled()?"orbit-period-card":""}">${orbitEnabled()?periodTabs:""}${orbitEnabled()?"<details class=\"orbit-period-details\"><summary>Даты и полнота данных</summary>"+datebar():""}<div class="atelier-period-head"><div><small>Период анализа</small><b>${dateLabel(p.ds[0])} — ${dateLabel(end)}</b></div><button class="btn plain" data-action="custom-period" aria-pressed="${!!customPeriod}">Свой период</button></div>${orbitEnabled()?"":periodTabs}<div class="atelier-period-coverage">${familyHasModule("nutrition")?`<div><strong>${p.logged}<small> / ${length}</small></strong><span>Дней с питанием</span></div><div><strong>${p.confirmed}<small> / ${length}</small></strong><span>Подтверждено</span></div>`:""}${familyHasModule("athlete")?`<div><strong>${p.ws.length}</strong><span>Тренировок</span></div>`:""}</div>${orbitEnabled()?"</details>":""}</section>${signatureProgressIndex(p)}<div id="progress-comparison" class="signature-section" tabindex="-1">${chartsPanel(p.ds)}${orbitEnabled()&&familyHasModule("recovery")&&familyHasModule("athlete")?orbitAnalyticsOverview(p):""}${orbitOrganic()?`<details class="summit-compare" data-orbit-remember="compare"><summary>Сравнить два показателя</summary>${healthAnalyticsPanel(p.ds)}</details>`:healthAnalyticsPanel(p.ds)}</div><div id="progress-body" class="signature-section" tabindex="-1">${atelierDeviceSummary(end,"body")}${bodyCompositionPanel(p.ds)}${goalForecastPanel()}<section class="card"><div class="row between"><h2 style="margin:0">Вес</h2><button class="btn secondary" data-action="weight">Записать</button></div><p>${tr.ready ? `Среднее за 7 дней ${num(tr.cur, 1)} кг · к предыдущим 7 дням ${signed22(tr.delta)} кг.` : `Для недельного тренда недостаточно данных (${tr.a} и ${tr.b} взвешиваний).`}</p>${ww
       .slice(0, 60)
       .map(
         (w) =>

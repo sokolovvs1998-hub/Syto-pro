@@ -1124,9 +1124,17 @@ document.addEventListener("submit",async event=>{
   host.recipeSearchData=data;
   host.innerHTML=recipeIngredientResults(data.recipes,data.query,data.limited,"all",options);
 });
+document.addEventListener("click",event=>{
+  if(!event.target.closest('[data-action="summit-recipes"]'))return;
+  const search=document.getElementById("recipeStarterSearch");
+  if(!search)return;
+  search.closest("details").open=true;
+  search.focus({preventScroll:true});
+  search.scrollIntoView({block:"center"});
+});
 function recipesPanel() {
   const organic=typeof orbitOrganic==="function"&&orbitOrganic();
-  const intro=organic?`<div class="organic-kitchen-hero"><div class="organic-kitchen-copy"><small>КУХНЯ · МОЯ КОЛЛЕКЦИЯ</small><h3>Готовьте по-своему.</h3><p>Состав блюда, порции и план питания — в одном месте.</p><div class="organic-kitchen-count"><b>${num(S.recipes?.length||0)}</b><span>своих рецептов</span><b>${num(recipeStarters.length)}</b><span>идей для блюд</span></div></div><svg aria-hidden="true" viewBox="0 0 180 180" class="organic-kitchen-art"><circle cx="100" cy="92" r="70" fill="#f3e9d6" stroke="#d3b897" stroke-width="2"/><circle cx="100" cy="92" r="56" fill="none" stroke="#b39779"/><g transform="rotate(-24 100 92)"><path d="M66 126Q89 75 132 45" fill="none" stroke="#637c50" stroke-width="2.5" stroke-linecap="round"/><g fill="#82956b" stroke="#637c50"><path d="M86 94Q53 63 48 85Q58 110 86 94Z"/><path d="M86 94Q130 92 127 67Q98 66 86 94Z"/><path d="M103 75Q72 43 70 61Q73 83 103 75Z"/><path d="M103 75Q145 77 141 54Q114 51 103 75Z"/><path d="M118 59Q113 31 129 36Q142 49 118 59Z"/></g><circle cx="119" cy="113" r="16" fill="#c28562"/><circle cx="119" cy="113" r="11" fill="#ddb292"/><path d="M119 102v22m-11-11h22" stroke="#c28562" stroke-width="1.5"/></g></svg></div>`:"";
+  const intro=organic?`<button type="button" class="summit-kitchen" data-action="summit-recipes"><small>Идеи для блюд · ${num(recipeStarters.length)}</small><strong>Что приготовить?</strong><span>Выбрать рецепт ${icon("right")}</span></button>`:"";
   return `<section class="card evo-section${organic?" organic-kitchen":""}" id="food-recipes" tabindex="-1">${intro}<div class="row between"><h2>Мои рецепты</h2><button class="btn secondary" data-action="recipe-new">Создать</button></div>
     ${S.recipes?.length?`<label>Найти рецепт или ингредиент<input type="search" id="recipeLibrarySearch" value="${esc(recipesFilter.query)}"></label><button class="btn secondary" data-action="recipe-stars-only" aria-pressed="${recipesFilter.favorites}">Только избранное</button><div id="recipeLibraryCards">${recipeCards()}</div>`:'<p class="notice">Сохраните состав блюда и вес после приготовления.</p>'}${recipeIngredientFinder()}${recipeStarterCards()}</section>`;
 }

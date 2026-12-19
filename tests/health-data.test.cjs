@@ -155,3 +155,17 @@ test("sleep stages survive imports, legacy records, correction and source select
   h.choices.sleep=H.sourceKey(h.records[0]);
   assert.equal(H.sleepTimeline(h,"2026-12-06").status,"recorded");
 });
+
+test("Android sleep windows are visible records, never counted as sleep duration",()=>{
+  const h=H.state({}),night=raw("night",{type:"sleep",method:"session",end:base+8*3600000,value:8});
+  const plan=r=>H.planImport(h,"android",[r],{...range,types:["sleep"]},now);
+  h.records=plan(night).records;
+  assert.equal(h.records.length,1);
+  assert.ok(H.valid(h));
+  assert.equal(H.daily(h,"sleep").observations.size,0);
+  assert.equal(plan(night).counts.unchanged,1);
+  assert.equal(H.normalize("android",{...night,value:3},now),null);
+  h.records=plan({...night,method:"asleep",value:7}).records;
+  assert.equal(H.daily(h,"sleep").observations.get("2026-12-06"),7);
+  assert.equal(plan(night).records[0].method,"asleep");
+});

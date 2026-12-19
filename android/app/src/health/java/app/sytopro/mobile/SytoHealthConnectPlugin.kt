@@ -120,13 +120,26 @@ class SytoHealthConnectPlugin : Plugin() {
         val granted = client.permissionController.getGrantedPermissions()
         val records = JSArray()
         val skipped = JSArray()
-        for (type in selected) {
+        val limited = JSArray()
+        val failed = JSArray()
+        val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+        // A large pulse stream must not discard sleep or step data. Commit only whole metrics.
+        for (type in selected.sortedBy { if (it == "heart") 1 else 0 }) {
             if (permission(type) !in granted) { skipped.put(type); continue }
-            val entries = readType(client, types.getValue(type), TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))
-            for (record in entries) {
-                val row = serialize(type, record) ?: continue
-                if (records.length() >= 20000) throw ImportLimit()
-                records.put(row)
+            try {
+                val rows = withContext(Dispatchers.Default) {
+                    readType(client, types.getValue(type), range).mapNotNull { serialize(type, it) }
+                }
+                if (records.length() + rows.size > 20000) limited.put(type)
+                else rows.forEach { records.put(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                throw e
+            } catch (_: ImportLimit) {
+                limited.put(type)
+            } catch (_: Exception) {
+                failed.put(type)
             }
         }
         // A revocation during this read invalidates the batch before anything reaches JavaScript.
@@ -135,7 +148,8 @@ class SytoHealthConnectPlugin : Plugin() {
             call.reject("Доступ изменился", "permissions")
             return@launch
         }
-        call.resolve(JSObject().put("records", records).put("skipped", skipped))
+        call.resolve(JSObject().put("records", records).put("skipped", skipped)
+            .put("limited", limited).put("failed", failed))
     }
 
     private suspend fun <T : Record> readType(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter): List<T> {
@@ -176,7 +190,11 @@ class SytoHealthConnectPlugin : Plugin() {
                 record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "session", record.exerciseType.toString())
             is SleepSessionRecord -> {
                 val stages = record.stages.filter { it.stage in setOf(2, 4, 5, 6) }.sortedBy { it.startTime }
-                if (stages.isEmpty() || stages.zipWithNext().any { (a,b) -> a.endTime > b.startTime }) null
+                if (record.stages.isEmpty()) {
+                    // A session window may include wakefulness. Never count it as measured sleep.
+                    row(Duration.between(record.startTime, record.endTime).toMillis() / 3600000.0,
+                        record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "session")
+                } else if (stages.isEmpty() || stages.zipWithNext().any { (a,b) -> a.endTime > b.startTime }) null
                 else {
                     val result = row(stages.sumOf { it.endTime.toEpochMilli() - it.startTime.toEpochMilli() } / 3600000.0,
                         record.startTime, record.endTime, record.startZoneOffset, record.endZoneOffset, "asleep")

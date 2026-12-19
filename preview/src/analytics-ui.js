@@ -47,6 +47,12 @@ function chartsPanel(dates) {
   const range = SytoAnalytics.bounds(points);
   const known=points.filter(x=>Number.isFinite(x.value));
   const title = `<div class="atelier-chart-head"><h2>Динамика</h2><label class="atelier-chart-picker"><span>Показатель</span><select id="chartKind">${keys.map(k=>[k,chartLabels[k]]).map(([k,[name]])=>`<option value="${k}" ${k===chartKind?"selected":""}>${name}</option>`).join("")}</select></label></div>`;
+  if((!range||!known.length)&&typeof orbitOrganic==="function"&&orbitOrganic()){
+    const [action,caption]=chartKind==="weight"?["weight","Записать вес"]:
+      ({nutrition:["addfood","Записать еду"],body:["nav","Открыть замеры"],athlete:["nav","К тренировкам"],recovery:["athlete-recovery","Записать самочувствие"]})[familyChartModules[chartKind]];
+    const route=action!=="nav"?"":chartKind==="workout"?'data-page="sport"':'data-page="progress" data-section="progress-measurements"';
+    return `<section class="card atelier-chart-card">${title}<div class="atelier-chart-empty"><p>За этот период нет записей</p><small>Выберите другой период или добавьте запись за ${esc(dateLabel(day))}.</small><button class="btn secondary full" data-action="${action}" ${route}>${caption}</button></div></section>`;
+  }
   if(!range||!known.length)return `<section class="card atelier-chart-card">${title}<div class="atelier-chart-empty"><span aria-hidden="true">—</span><p>За выбранный период нет записей</p><small>Данные появятся после внесения измерений или заполнения дневника.</small></div></section>`;
   const [min,max]=range;
   const X=i=>48+(points.length===1?150:i/(points.length-1)*300);

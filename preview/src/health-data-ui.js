@@ -71,7 +71,7 @@ async function atelierForegroundHealthSync(force=false){
   if(!provider||!atelierSyncEnabled(provider)||atelierSyncRunning||!atelierSyncIdle())return;
   const now=Date.now();
   if(!force&&now-atelierSyncAttempt<15*60000)return;
-  atelierSyncAttempt=now;atelierSyncRunning=true;
+  atelierSyncRunning=true;
   const before=revision,consent=JSON.stringify(atelierSyncPrefs(provider));
   try{
     const status=await SytoPlatform.healthStatus();
@@ -89,14 +89,19 @@ async function atelierForegroundHealthSync(force=false){
     if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
     if(!Array.isArray(response.records))throw Error("invalid-import");
     const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
-    if(types.length<atelierSyncPrefs(provider).types.length||plan.counts.rejected||response.skipped?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
+    if(response.limited?.length)atelierSyncMessage="Для части данных нужно выбрать более короткий период.";
+    else if(types.length<atelierSyncPrefs(provider).types.length||plan.counts.rejected||response.skipped?.length||response.failed?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
     else atelierSyncMessage=response.records.length?"Записи проверены":"Источник не вернул записей";
     if(plan.counts.added+plan.counts.updated){
       const ok=await change(s=>{const h=Health.writable(s);h.records=plan.records;h.sources[provider]={enabled:true,lastImport:now};});
       if(!ok)throw Error("save");
     }
+    atelierSyncAttempt=now;
     if(atelierSyncIdle())render();
-  }catch{atelierSyncMessage="Не удалось обновить данные. Проверьте доступ в настройках.";if(atelierSyncIdle())render();}
+  }catch(error){
+    atelierSyncMessage=error.message==="permissions"?"Нет доступа к выбранным данным":error.message==="save"?"Не удалось сохранить импорт":"Проверьте источник и доступ к данным";
+    if(atelierSyncIdle())render();
+  }
   finally{atelierSyncRunning=false;}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)atelierForegroundHealthSync();});
@@ -127,12 +132,55 @@ function atelierDeviceSummary(date,kind="activity"){
   <div class="atelier-device-grid">${values.map(v=>`<div><span>${labels[v.key]}</span><strong>${v.value===null?"—":num(v.value,["distance","weight","fat","hrv"].includes(v.key)?1:0)} <small>${esc(Health.metrics[v.key][1])}</small></strong><small class="atelier-health-origin">${v.conflict?"Выберите источник":v.value!==null?esc(v.label):"Нет данных"}</small></div>`).join("")}</div>
   <p class="muted">${kind==="activity"?"Не прибавляются к ручным тренировкам и расходу калорий.":kind==="body"?"Не заменяют ручные измерения и не меняют цели.":"HRV зависит от метода измерения; это не оценка готовности."}</p><button class="btn plain" data-action="nav" data-page="settings" data-section="settings-health">Источники данных</button></section>`;
 }
+let watchSessionRecords=null,watchSessionsByDate=new Map();
+function watchSession(date){
+  // A stage-free interval is displayed separately and never feeds the sleep average.
+  const records=S.healthData?.records;
+  if(!records?.length)return "";
+  if(records!==watchSessionRecords){
+    watchSessionRecords=records;
+    watchSessionsByDate=new Map();
+    for(const r of records)if(r.type==="sleep"&&r.method==="session"){
+      const key=Health.measurementDate(r);
+      if(!watchSessionsByDate.has(key))watchSessionsByDate.set(key,[]);
+      watchSessionsByDate.get(key).push(r);
+    }
+  }
+  const rows=watchSessionsByDate.get(date)||[];
+  if(rows.length!==1)return rows.length?"Сеансов без фаз: "+num(rows.length):"";
+  const r=rows[0],clock=(ms,zone)=>new Date(ms+(zone??0)*60000).toISOString().slice(11,16);
+  return "Сеанс "+clock(r.start,r.offset)+"–"+clock(r.end,r.offsetEnd??r.offset)+(r.offset==null?" UTC":"")+" · без фаз";
+}
+function watchConflicts(){
+  return Object.keys(Health.metrics).filter(k=>atelierHealthObservation(k,today()).conflict);
+}
+function watchAccessHint(){
+  return '<details class="watch-help"><summary>Если данные с Galaxy Watch не пришли</summary><p>Откройте Samsung Health на телефоне. Сначала проверьте, что шаги и сон уже видны там.</p><p>В Health Connect откройте разрешения приложений. Для Samsung Health разрешите запись нужных показателей, а для СЫТО PRO — их чтение.</p><button class="btn secondary" type="button" data-action="health-os-settings">Открыть Health Connect</button></details>';
+}
+function watchReport(range,response){
+  const counts=new Map();
+  for(const r of response.records)counts.set(r.type,(counts.get(r.type)||0)+1);
+  const rows=range.types.map(k=>{
+    const value=response.skipped?.includes(k)?"Нет доступа":response.limited?.includes(k)?"Сократите период":
+      response.failed?.includes(k)?"Ошибка чтения":counts.has(k)?num(counts.get(k))+" зап.":"Нет записей";
+    return '<div><span>'+esc(Health.metrics[k][0])+'</span><b>'+value+'</b></div>';
+  });
+  return '<div class="watch-report">'+rows.join("")+'</div>';
+}
+function watchStatus(provider){
+  const src=Health.state(S).sources[provider],missing=watchConflicts();
+  if(missing.length)return "Выберите источник · "+missing.map(k=>Health.metrics[k][0]).join(", ");
+  if(!src?.enabled)return "Импорт выключен";
+  if(atelierSyncMessage)return atelierSyncMessage;
+  return (atelierSyncEnabled(provider)?"Автообновление":"Ручной импорт")+(src.lastImport?" · "+new Date(src.lastImport).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"");
+}
 function healthSettingsCard() {
   const local = Health.state(S),
     native = SytoPlatform.healthProvider();
   const counts=new Map();
   for(const row of local.records)counts.set(row.provider,(counts.get(row.provider)||0)+1);
   const providerCard = Object.entries(Health.providers)
+    .filter(([key])=>key===native||counts.has(key))
     .map(([key, title]) => {
       const source = local.sources[key];
       const count = counts.get(key)||0;
@@ -153,6 +201,7 @@ function healthSettingsCard() {
     <p class="notice">Первый импорт подтверждается вручную. Затем можно включить автоматическое обновление выбранных показателей при открытии приложения. Ручной дневник, цели и калорийность не перезаписываются.</p>
     ${native?"":'<p class="muted">В браузере нет прямого доступа к Apple Health или Health Connect. Уже импортированные измерения можно просматривать и переносить через резервную копию.</p>'}
     <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
+    ${native==="android"?watchAccessHint():""}
     ${providerCard}
     ${native&&local.sources[native]?.enabled?atelierSyncControls(native):""}
     ${local.records.length?atelierSourceSettings():""}
@@ -171,14 +220,16 @@ async function healthImportForm(provider) {
   openSheet(
     "Импорт из " + healthProviderLabel(provider),
     `<form id="healthImport" data-provider="${provider}">
+    ${provider==="android"?watchAccessHint():""}
     <p role="status" id="healthStatus">Проверяем доступность источника…</p>
     <div class="grid"><label>С<input type="date" name="from" required value="${shift(today(), -6)}"></label>
     <label>По<input type="date" name="to" required max="${today()}" value="${today()}"></label></div>
-    <fieldset><legend>Что импортировать</legend><div class="row wrap"><button class="btn plain" type="button" data-action="health-select-all" disabled>Все доступные</button><button class="btn plain" type="button" data-action="health-select-none" disabled>Снять выбор</button></div><p class="muted" id="healthTypeCount" role="status">Выбрано: 0</p>
+    <fieldset><legend>Что импортировать</legend>
+    ${provider==="android"?'<button class="btn secondary full" type="button" data-action="health-watch" disabled>Выбрать сон, шаги и пульс покоя</button>':""}<div class="row wrap"><button class="btn plain" type="button" data-action="health-select-all" disabled>Все доступные</button><button class="btn plain" type="button" data-action="health-select-none" disabled>Снять выбор</button></div><p class="muted" id="healthTypeCount" role="status">Выбрано: 0</p>
       ${Object.entries(Health.metrics)
         .map(
           ([key, [label]]) =>
-            `<label class="row"><input type="checkbox" name="types" value="${key}" style="width:auto"> ${label}</label>`,
+            `<label class="row"><input type="checkbox" name="types" value="${key}" style="width:auto"> ${label}<small class="watch-access"></small></label>`,
         )
         .join("")}
     </fieldset>
@@ -205,7 +256,14 @@ async function healthImportForm(provider) {
     c.disabled = !status.types?.includes(c.value);
     c.checked = !c.disabled&&status.granted?.includes(c.value) === true;
   });
+  watchUpdateAccess(form,status);
   updateHealthTypeCount(form);
+}
+function watchUpdateAccess(form,status){
+  if(form.dataset.provider!=="android")return;
+  for(const c of form.querySelectorAll("input[name=types]")){
+    c.parentElement.querySelector(".watch-access").textContent=c.disabled?"Недоступно":status.granted?.includes(c.value)?"Доступ есть":"Нет доступа";
+  }
 }
 function updateHealthTypeCount(form){
   const status=form?.querySelector("#healthTypeCount");
@@ -228,6 +286,8 @@ function importHealthPreview(provider, range, response, token) {
   const unavailable = (response.skipped || [])
     .filter((key) => Object.hasOwn(Health.metrics, key))
     .map((key) => Health.metrics[key][0]);
+  const autoTypes=atelierSyncNormalize(range.types).filter(k=>records.some(r=>r.type===k));
+  healthPreview.autoTypes=autoTypes;
   const imported = records.slice(0, 20).flatMap((raw) => {
     const row = Health.normalize(provider, raw, stamp);
     return row ? [healthRecordMarkup(row)] : [];
@@ -235,16 +295,20 @@ function importHealthPreview(provider, range, response, token) {
   openSheet(
     "Предпросмотр импорта",
     `<div id="healthImportPreview"><p>Новых: ${n.added} · обновлений: ${n.updated} · без изменений: ${n.unchanged}.</p>
+    ${provider==="android"?watchReport(range,response):""}
+    ${provider==="android"&&records.some(r=>r.type==="sleep"&&r.method==="session")?'<p class="muted">Для сеанса без фаз показываем только интервал. В средний сон он не входит.</p>':""}
     ${n.rejected ? `<p class="notice">Записей за пределами периода или с неподдерживаемыми значениями: ${n.rejected}.</p>` : ""}
     ${n.retainedCorrections ? `<p class="notice">Сохранено ручных исправлений: ${n.retainedCorrections}.</p>` : ""}
     ${unavailable.length ? `<p class="notice">Нет доступа: ${esc(unavailable.join(", "))}.</p>` : ""}
     ${records.length ? `<details><summary>Посмотреть первые ${Math.min(records.length, 20)} записей</summary>${imported.join("")}</details>` : '<p class="empty">За этот период источник не предоставил данных. Проверьте период и разрешения.</p>'}
-    ${n.added + n.updated ? '<button class="btn full" data-action="health-commit">Сохранить импорт</button>' : ""}
+    ${provider==="android"&&!records.length?watchAccessHint()+'<button class="btn secondary full" data-action="health-open" data-id="android">Проверить доступ и период</button>':""}
+    ${provider==="android"&&autoTypes.length&&!atelierSyncEnabled(provider)&&(n.added+n.updated||n.unchanged)?'<label class="row"><input style="width:auto" type="checkbox" id="watchAuto"> Обновлять при открытии: '+esc(autoTypes.map(k=>Health.metrics[k][0]).join(", "))+'</label>':""}
+    ${n.added + n.updated || (n.unchanged&&!Health.state(S).sources[provider]?.enabled) || (provider==="android"&&autoTypes.length&&!atelierSyncEnabled(provider)&&n.unchanged) ? '<button class="btn full" data-action="health-commit">Сохранить импорт</button>' : ""}
     <button class="btn plain full" data-action="close">Закрыть</button></div>`,
   );
 }
 function healthRecordMarkup(row, editable = false) {
-  const label = Health.metrics[row.type][0];
+  const label = row.type==="sleep"&&row.method==="session"?"Интервал без фаз":Health.metrics[row.type][0];
   const zone =
     row.zone ||
     (row.offset == null
@@ -259,7 +323,7 @@ function healthRecordMarkup(row, editable = false) {
     .slice(0, 16)
     .replace("T", " ");
   return `<div class="entry"><div class="row between"><b>${label} · ${num(Health.valueOf(row), 2)} ${row.unit}</b>
-  ${editable ? `<button class="btn plain" data-action="health-edit" data-id="${esc(row.id)}">Исправить</button>` : ""}</div>
+  ${editable && !(row.type==="sleep"&&row.method==="session") ? `<button class="btn plain" data-action="health-edit" data-id="${esc(row.id)}">Исправить</button>` : ""}</div>
   <p class="muted">${at} · ${esc(zone)} · ${healthProviderLabel(row.provider)} · ${esc(row.origin)} · ${methodNames[row.method] || row.method}
   ${row.correction ? " · исправлено вручную" : ""}</p></div>`;
 }
@@ -418,10 +482,10 @@ document.addEventListener("click", async (ev) => {
     if(next&&!next.disabled)next.focus();
     else $("#healthListType").focus();
   }
-  else if(action==="health-select-all"||action==="health-select-none"){
+  else if(action==="health-watch"||action==="health-select-all"||action==="health-select-none"){
     const form=$("#healthImport");
     if(!form)return;
-    for(const input of form.querySelectorAll('input[name="types"]:not(:disabled)'))input.checked=action==="health-select-all";
+    for(const input of form.querySelectorAll('input[name="types"]:not(:disabled)'))input.checked=action==="health-watch"?["sleep","steps","resting"].includes(input.value):action==="health-select-all";
     updateHealthTypeCount(form);
   }
   else if (action === "health-edit") {
@@ -443,6 +507,7 @@ document.addEventListener("click", async (ev) => {
     button.disabled = true;
     try {
       const status = await SytoPlatform.healthPermissions(types);
+      if(form === $("#healthImport") && $("#sheet").open)watchUpdateAccess(form,status);
       if (form === $("#healthImport") && $("#sheet").open)
         $("#healthStatus").textContent = healthNativeStatus(
           status,
@@ -464,6 +529,19 @@ document.addEventListener("click", async (ev) => {
       notify("Откройте предпросмотр заново.");
       return;
     }
+    const automatic=$("#watchAuto")?.checked===true;
+    button.disabled=true;
+    if(preview.provider==="android"){
+      try{
+        const current=await SytoPlatform.healthStatus();
+        if(!current?.available||preview.records.some(r=>!current.granted?.includes(r.type)))throw Error("permissions");
+      }catch{
+        button.disabled=false;
+        notify("Проверьте разрешения и повторите импорт.");
+        return;
+      }
+      if(preview!==healthPreview||preview.revision!==revision||!button.isConnected||!$("#sheet").open){button.disabled=false;return;}
+    }
     // A native read happens only in the preceding user-initiated preview. Confirming writes the shown batch.
     const { records } = Health.planImport(
       Health.state(S),
@@ -483,8 +561,10 @@ document.addEventListener("click", async (ev) => {
       })
     ) {
       healthPreview = null;
-      done("Данные здоровья сохранены");
-    }
+      const synced=!automatic||atelierSyncSet(preview.provider,true,preview.autoTypes);
+      atelierSyncMessage="";
+      done(synced?"Данные здоровья сохранены":"Импорт сохранён. Автообновление не включилось.");
+    }else button.disabled=false;
   } else if (
     action === "health-disable" &&
     Object.hasOwn(Health.providers, provider)

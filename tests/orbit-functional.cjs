@@ -580,6 +580,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.deepEqual(await p.locator("#chartKind option").evaluateAll(xs=>xs.map(x=>x.value)),["food","protein","fatIntake","carbs","fiber"]);
    assert.ok(await p.locator("#healthMetricA option").count()>5);
    assert.equal(await p.locator('#healthMetricA option[value="weight"],#healthMetricA option[value="sleep"]').count(),0);
+   if(await p.locator(".summit-compare:not([open])").count())await p.locator(".summit-compare>summary").click();
    await p.locator("#healthMetricA").selectOption("k");
    await p.locator("#healthMetricB").selectOption("p");
    await p.reload();await p.locator(".family-module-home").waitFor();
@@ -593,6 +594,7 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    assert.equal(await p.locator("#chartKind").inputValue(),"workout");
    assert.equal(await p.locator('#healthMetricA option[value="k"],#healthMetricA option[value="weight"]').count(),0);
    await setModules(["athlete","recovery"]);await nav("progress");await p.locator("#familyProgressSection").selectOption("progress-comparison");
+   if(await p.locator(".summit-compare:not([open])").count())await p.locator(".summit-compare>summary").click();
    await p.locator("#healthMetricA").selectOption("minutes");await p.locator("#healthMetricB").selectOption("sleep");
    assert.equal(await p.locator("#healthMetricA").inputValue(),"minutes");assert.equal(await p.locator("#healthMetricB").inputValue(),"sleep");
    assert.equal(await p.locator('#healthMetricA option[value="k"]').count(),0);
@@ -791,5 +793,48 @@ test("Family Beta clean install: optional onboarding, first meal and persisted p
    return {count:SytoRegional.status().count,barcode:item?.barcode,water:S.water[day]};
  },regionalCode);
  assert.deepEqual(recovered,{count:installed.count,barcode:regionalCode.padStart(14,"0"),water:250});
+ assert.deepEqual(errors,[]);
+});
+
+test("Galaxy Watch: permission, partial preview, confirmation, opt-in and source conflict",{timeout:90000},async t=>{
+ const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,"http://localhost"),file=path.resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));if(!file.startsWith(root+path.sep))throw Error("path");const data=await fs.readFile(file);res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});res.end(data);}catch{res.writeHead(404);res.end();}});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>server.close());
+ const engine=process.env.SYTO_BROWSER==="webkit"?webkit:chromium,browser=await engine.launch();t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:390,height:844},locale:"ru-RU",timezoneId:"Europe/Moscow",acceptDownloads:true});t.after(()=>context.close());
+ const p=await context.newPage(),errors=[];p.setDefaultTimeout(12000);p.on("pageerror",e=>{errors.push(String(e));console.error(e.stack||String(e));});p.on("dialog",d=>d.accept());
+
+ await p.goto("http://127.0.0.1:"+server.address().port+"/preview/");
+ await p.locator(".orbit-home").waitFor({timeout:60000});
+ await p.evaluate(()=>{
+   const status={available:true,types:["sleep","steps","resting"],granted:[]};
+   const end=Date.now()-60000;
+   Object.assign(SytoPlatform,{
+     healthProvider:()=>"android",healthStatus:async()=>status,
+     healthPermissions:async types=>{status.granted=types;return status;},
+     healthRead:async()=>({records:[
+       {type:"sleep",sourceId:"night",origin:"watch",start:end-28800000,end,offset:180,method:"session",value:8},
+       {type:"steps",sourceId:"walk",origin:"watch",start:end,end,offset:180,method:"sample",value:804}
+     ],failed:["resting"],skipped:[]})
+   });
+   render();
+ });
+ await p.locator(".summit-link").click();
+ await p.locator('[data-action="health-watch"]').click();
+ await p.locator('[data-action="health-permission"]').click();
+ await p.locator('#healthImport button[type=submit]').click();
+ await p.locator("#healthImportPreview").waitFor();
+ assert.match(await p.locator(".watch-report").innerText(),/Ошибка чтения/);
+ assert.equal(await p.evaluate(()=>Health.state(S).records.length),0);
+ await p.locator("#watchAuto").check();
+ await p.locator('[data-action="health-commit"]').click();
+ await p.locator("#sheet").waitFor({state:"hidden"});
+ assert.deepEqual(await p.evaluate(()=>[Health.state(S).records.length,atelierSyncEnabled("android"),...atelierSyncPrefs("android").types.sort()]),[2,true,"sleep","steps"]);
+ await p.evaluate(async()=>{await change(s=>{
+   const h=Health.writable(s),r=h.records.find(x=>x.type==="steps");
+   const other=Health.normalize("android",{...r,origin:"phone",sourceId:"walk2"},Date.now());
+   h.records.push(other);
+ });render()});
+ await p.locator('.summit-link[data-action="health-source-select"]').click();
+ assert.equal(await p.locator("#healthChoice [name=source] option").count(),3);
  assert.deepEqual(errors,[]);
 });

@@ -16,7 +16,7 @@
   };
   const maxRecords = 100000;
   const methods = {
-    sleep: ["asleep"],
+    sleep: ["asleep", "session"],
     heart: ["point", "interval-mean"],
     hrv: ["sdnn", "rmssd"],
     workout: ["session"],
@@ -66,6 +66,9 @@
       !offset(raw.offset ?? null) ||
       !time(importedAt) ||
       !known(raw.value, raw.type) ||
+      (raw.type==="sleep" && raw.method==="session" &&
+        (provider!=="android" || raw.end<=raw.start || raw.sleepStages!=null ||
+         Math.abs((raw.end-raw.start)/3600000-raw.value)>1e-6)) ||
       !(methods[raw.type] || ["sample"]).includes(raw.method) ||
       (raw.updatedAt != null && !time(raw.updatedAt)) ||
       (raw.offsetEnd != null && !offset(raw.offsetEnd)) ||
@@ -207,6 +210,7 @@
     for (const next of incoming.values()) {
       const old = rows.get(next.id);
       // A legacy adapter may omit metadata; retain verified stages only when interval and value are unchanged.
+      if(old?.method==="asleep"&&next.method==="session"){counts.unchanged++;continue;}
       if(old?.sleepStages&&!next.sleepStages&&old.start===next.start&&old.end===next.end&&old.value===next.value)next.sleepStages=old.sleepStages;
       if (!old) counts.added++;
       else if (
@@ -243,7 +247,7 @@
       reducer = metrics[type][2];
     let crossDay = 0;
     for (const row of data.records) {
-      if (row.type !== type) continue;
+      if (row.type !== type || (type==="sleep" && row.method==="session")) continue;
       const key = sourceKey(row),
         date = measurementDate(row);
       typesources.set(key, {

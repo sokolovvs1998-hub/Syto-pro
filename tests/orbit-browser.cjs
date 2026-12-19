@@ -19,14 +19,14 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    const circle=async(selector)=>{const box=await page.locator(selector).boundingBox();assert.ok(box&&box.width>0&&Math.abs(box.width-box.height)<=1.5,selector+" is not square at "+width+": "+JSON.stringify(box));};
    // Organic is the fresh-install default. Test it against the same real diary engine.
    assert.equal(await page.locator("html").getAttribute("data-orbit"),"organic");
-   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),"#f5f3eb");
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),"#f5f7fb");
    await page.locator(".organic-energy").waitFor();
    assert.equal(await page.locator(".organic-energy .organic-empty").innerText(),"Пока нет записей");
    assert.equal(await page.locator(".organic-ticks, .organic-energy .family-macro").count(),0);
    const capture=await page.locator('.family-quick [data-action="addfood"]').boundingBox();
    const navBar=await page.locator("#nav").boundingBox();
    assert.ok(capture && navBar && capture.y>=0 && capture.y+capture.height<=navBar.y,"capture obscured at "+width);
-   assert.equal(await page.locator(".organic-energy>.home-backdrop[data-preset=botanical]").count(),1);
+   assert.equal(await page.locator(".organic-energy>.home-backdrop[data-preset=mountain]").count(),1);
    await check("organic-home");
    await page.locator(".organic-energy-open").click();
    await page.locator(".family-food-summary").waitFor();
@@ -56,7 +56,7 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    await page.locator('[data-signature-target="settings-view"]').click();
    await page.locator('[data-orbit-theme="organic-dark"]').click();
    assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
-   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),"#181e19");
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),"#0c1323");
    await page.locator('#nav [data-page="home"]').click();
    await check("organic-dark");
    // Continue legacy Orbit regression tests explicitly in that theme.

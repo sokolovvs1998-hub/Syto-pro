@@ -120,12 +120,13 @@ function signatureSettingsIndex(){
     ["settings-energy","Расчёт и рекомендации","Энергия и история целей"],
     ["settings-targets","Ориентиры","Калории, БЖУ и вода"],
     ["settings-view","Оформление","Тема и виджеты"],
-    ["settings-health","Здоровье и часы",health?num(health)+" импорт. записей":"Источники и доступ"],
+    ["settings-health","Здоровье и часы",SytoPlatform.healthProvider()?watchStatus(SytoPlatform.healthProvider()):health?num(health)+" импорт. записей":"Источники и доступ"],
     ["settings-backup","Резервные копии","Сохранение и перенос"],
     ["settings-modules","Мои модули","Выбрать рабочее пространство"]
   ];
   const orbit=orbitEnabled();
-  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["gear","chart","food","edit","sport","gear","gear"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back data-action="orbit-settings-back" hidden>'+icon("left")+' Все настройки</button>':"");
+  const profile=orbitOrganic()?'<button type="button" class="summit-profile" data-signature-target="settings-profile"><i>'+icon("user")+'</i><span><b>'+esc(S.profile.name||"Мой профиль")+'</b><small>'+(S.person?.goal?"Данные и активность":"Настроить личные данные")+'</small></span>'+icon("right")+'</button>':"";
+  return '<section class="card signature-index '+(orbit?"orbit-settings-index":"")+'"><h2>Настройки приложения</h2><nav aria-label="Разделы настроек" class="atelier-section-tabs" data-atelier-group="settings">'+sections.map(([key,label,detail],i)=>i===0&&profile?profile:'<button class="signature-action" data-signature-target="'+key+'">'+(orbit?'<span class="orbit-settings-icon">'+icon(["user","chart","food","edit","watch","backup","modules"][i])+'</span><span class="orbit-settings-label"><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></span>'+icon("right"):'<b>'+esc(label)+'</b><span>'+esc(detail)+'</span>')+'</button>').join("")+'</nav></section>'+(orbit?'<button type="button" class="btn plain orbit-settings-back" data-orbit-settings-back data-action="orbit-settings-back" hidden>'+icon("left")+' Все настройки</button>':"");
 }
 
 
