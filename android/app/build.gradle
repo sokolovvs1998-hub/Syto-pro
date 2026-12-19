@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
 def withHealth = !project.hasProperty('sytoWithoutHealth')
+def summitPreview = project.hasProperty("sytoSummitPreview")
 def localSigner = [
     store: System.getenv('SYTO_SIGNING_STORE'),
     password: System.getenv('SYTO_SIGNING_STORE_PASSWORD'),
@@ -30,6 +31,7 @@ android {
         }
     }
     sourceSets {
+        if (summitPreview) debug.res.srcDir "src/summit/res"
         main.java.srcDir withHealth ? 'src/health/java' : 'src/legacy/java'
         if (withHealth) {
             debug.manifest.srcFile 'src/health/AndroidManifest.xml'
@@ -48,6 +50,7 @@ android {
     }
     buildTypes {
         debug {
+            if (summitPreview) applicationIdSuffix ".summit"
             if (hasLocalSigner) signingConfig signingConfigs.retained
         }
         release {

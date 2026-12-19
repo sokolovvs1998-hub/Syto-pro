@@ -681,7 +681,7 @@ test("Orbit large diary: real annual analytics, historical goals and reload",{ti
   if(!await change(s=>{s.completedDays=Array.from({length:365},(_,i)=>({date:shift(end,-i)}));}))throw Error("Synthetic confirmations rejected");
   render();return {end,expected:expected*10};
  });
- await p.locator('#nav [data-page="progress"]').click();await p.locator(".orbit-analytics-overview").waitFor();
+ await p.locator('#nav [data-page="progress"]').click();await p.locator("#progress-comparison .atelier-chart-card").waitFor();
  const started=Date.now();await p.locator('[data-action="period22"][data-n="365"]').click();
  await p.locator('[data-action="period22"][data-n="365"][aria-pressed="true"]').waitFor();
  const elapsed=Date.now()-started;

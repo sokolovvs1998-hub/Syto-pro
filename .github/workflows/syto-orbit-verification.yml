@@ -79,3 +79,16 @@ jobs:
         with:
           name: syto-orbit-internal-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Build isolated Summit preview alongside the existing Family Beta
+        run: |
+          (cd android && ./gradlew -PsytoSummitPreview :app:assembleDebug)
+          preview=android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify-apk.py "$preview"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$preview"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$preview" > /tmp/syto-preview.txt
+          grep -F "package: name='app.sytopro.mobile.summit'" /tmp/syto-preview.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-summit-preview
+          path: android/app/build/outputs/apk/debug/app-debug.apk
