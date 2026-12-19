@@ -31,7 +31,7 @@ function healthNativeStatus(status, provider) {
     ? "Разрешено типов: " +
         status.granted.length +
         " из " +
-        Object.keys(Health.metrics).length
+        (status.types?.length||Object.keys(Health.metrics).length)
     : "Доступ на чтение пока не предоставлен.";
 }
 // Explicit per-metric consent. Legacy opt-in stays limited to sleep and resting pulse.
@@ -225,16 +225,18 @@ async function healthImportForm(provider) {
     <div class="grid"><label>С<input type="date" name="from" required value="${shift(today(), -6)}"></label>
     <label>По<input type="date" name="to" required max="${today()}" value="${today()}"></label></div>
     <fieldset><legend>Что импортировать</legend>
-    ${provider==="android"?'<button class="btn secondary full" type="button" data-action="health-watch" disabled>Выбрать сон, шаги и пульс покоя</button>':""}<div class="row wrap"><button class="btn plain" type="button" data-action="health-select-all" disabled>Все доступные</button><button class="btn plain" type="button" data-action="health-select-none" disabled>Снять выбор</button></div><p class="muted" id="healthTypeCount" role="status">Выбрано: 0</p>
+    ${provider==="android"?'<button class="btn secondary full" type="button" data-action="health-watch" disabled>Выбрать сон, шаги и пульс покоя</button><details class="watch-list"><summary>Выбрать показатели вручную</summary>':""}<div class="row wrap"><button class="btn plain" type="button" data-action="health-select-all" disabled>Все доступные</button><button class="btn plain" type="button" data-action="health-select-none" disabled>Снять выбор</button></div>
       ${Object.entries(Health.metrics)
         .map(
           ([key, [label]]) =>
             `<label class="row"><input type="checkbox" name="types" value="${key}" style="width:auto"> ${label}<small class="watch-access"></small></label>`,
         )
         .join("")}
+    ${provider==="android"?"</details>":""}
+    <p class="muted" id="healthTypeCount" role="status">Выбрано: 0</p>
     </fieldset>
-    <p class="notice">Укажите только нужные показатели. На Android доступный период зависит от разрешений. На iPhone доступ меняется в приложении «Здоровье».</p>
-    <div class="row wrap"><button class="btn secondary" type="button" data-action="health-permission" disabled>Запросить доступ</button>
+    <p class="notice">${provider==="android"?"Сначала разрешите чтение в Health Connect. Проверьте записи перед сохранением.":"На iPhone доступ меняется в приложении «Здоровье»."}</p>
+    <div class="watch-controls"><button class="btn secondary" type="button" data-action="health-permission" disabled>Запросить доступ</button>
     <button class="btn" type="submit" disabled>Предпросмотр импорта</button>
     <button class="btn plain" type="button" data-action="health-os-settings">Системные настройки</button></div>
     </form>`,
@@ -267,7 +269,8 @@ function watchUpdateAccess(form,status){
 }
 function updateHealthTypeCount(form){
   const status=form?.querySelector("#healthTypeCount");
-  if(status)status.textContent="Выбрано: "+selectedHealthTypes(form).length;
+  const types=selectedHealthTypes(form);
+  if(status)status.textContent=types.length?"Выбрано: "+types.map(k=>Health.metrics[k][0]).join(", "):"Показатели не выбраны";
 }
 function importHealthPreview(provider, range, response, token) {
   const records = response.records;
@@ -286,7 +289,8 @@ function importHealthPreview(provider, range, response, token) {
   const unavailable = (response.skipped || [])
     .filter((key) => Object.hasOwn(Health.metrics, key))
     .map((key) => Health.metrics[key][0]);
-  const autoTypes=atelierSyncNormalize(range.types).filter(k=>records.some(r=>r.type===k));
+  const accepted=new Set(records.filter(r=>r&&r.start<range.to&&r.end>=range.from&&Health.normalize(provider,r,stamp)).map(r=>r.type));
+  const autoTypes=atelierSyncNormalize(range.types).filter(k=>accepted.has(k));
   healthPreview.autoTypes=autoTypes;
   const imported = records.slice(0, 20).flatMap((raw) => {
     const row = Health.normalize(provider, raw, stamp);

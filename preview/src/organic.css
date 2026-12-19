@@ -373,3 +373,20 @@
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) #main .orbit-settings-index .atelier-section-tabs button.summit-profile{flex-direction:row;text-align:left}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .atelier-section-tabs .signature-action[data-signature-target="settings-health"]{border-radius:20px 20px 0 0}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .orbit-settings-index .atelier-section-tabs .signature-action:last-child{border-radius:0 0 20px 20px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) #watchLink{white-space:nowrap;flex:none}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .organic-home .orbit-week-date span{white-space:nowrap}
+@media(max-width:374px){
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) header{gap:4px;padding-inline:12px}
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) header .brand{font-size:21px}
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) header .brand-mark{width:24px;height:24px}
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) #watchLink{padding-inline:4px}
+}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) #healthImport .watch-list{margin:10px 0;border:1px solid var(--line);padding:12px;border-radius:16px}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .watch-list summary{font-size:14px;font-weight:600}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) #healthImport .watch-controls{display:grid;gap:9px}
+@media(max-width:345px){
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) header .brand-edition{display:none}
+ :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .organic-home .orbit-day-control{grid-template-columns:minmax(0,1fr)}
+}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .watch-list summary{list-style:none}
+:root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .watch-list summary::after{content:"⌄";float:right;color:var(--primary)}

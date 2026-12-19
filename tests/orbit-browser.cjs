@@ -15,7 +15,7 @@ test("Orbit real build: navigation, themes, responsive width", {timeout:240000},
    const page=await context.newPage(),errors=[];page.on("pageerror",e=>{errors.push(String(e));console.error("Orbit pageerror:",e.stack||String(e));});
    const url="http://127.0.0.1:"+server.address().port+"/preview/";
    await page.goto(url);await page.locator(".orbit-home").waitFor({timeout:60000});
-   const check=async(name)=>{await page.evaluate(()=>document.fonts.ready);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
+   const check=async(name)=>{await page.evaluate(async()=>{await document.fonts.ready;await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime<=700).map(a=>a.finished));});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+" overflows "+width);await page.screenshot({path:path.join(screens,engine.name()+"-"+width+"-"+name+".png"),animations:"disabled"});};
    const circle=async(selector)=>{const box=await page.locator(selector).boundingBox();assert.ok(box&&box.width>0&&Math.abs(box.width-box.height)<=1.5,selector+" is not square at "+width+": "+JSON.stringify(box));};
    // Organic is the fresh-install default. Test it against the same real diary engine.
    assert.equal(await page.locator("html").getAttribute("data-orbit"),"organic");
