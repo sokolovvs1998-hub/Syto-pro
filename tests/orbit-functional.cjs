@@ -749,8 +749,47 @@ test("Family Beta clean install: optional onboarding, first meal and persisted p
  await p.locator("#cartRows input[type=number]").first().fill("150");
  await p.locator("#cartQuickSave").click();
  await p.locator("#sheet").waitFor({state:"hidden"});
+ // Verify that both the diary and the first regional installation finish before
+ // the ordinary restart. Test a partial installation separately below.
+ const installed=await p.evaluate(async()=>{const m=await SytoRegional.load();return {version:m.version,count:m.count};});
+ assert.ok(installed.count>0);
  await p.reload();await p.locator(".orbit-home").waitFor();
  const saved=await p.evaluate(()=>({name:S.profile.name,age:S.person.age,food:S.food.map(x=>({grams:x.grams,meal:x.meal}))}));
  assert.deepEqual(saved,{name:"Тест",age:50,food:[{grams:150,meal:"Завтрак"}]});
+ const regionalCode="4601079180424";
+ const catalogAfterRestart=await p.evaluate(async code=>{
+   const item=await SytoRegional.lookup(code);
+   const {version,count}=SytoRegional.status();
+   return {version,count,barcode:item?.barcode};
+ },regionalCode);
+ assert.deepEqual(catalogAfterRestart,{...installed,barcode:regionalCode.padStart(14,"0")});
  assert.equal(await setup.count(),0);assert.deepEqual(errors,[]);
+
+ // A second, isolated first install loses a pack after one committed pack.
+ // Simulate this with an HTTP error, without suppressing uncaught page errors.
+ const interrupted=await browser.newContext({locale:"ru-RU",timezoneId:"Europe/Moscow",serviceWorkers:"block"});
+ t.after(()=>interrupted.close());
+ const retry=await interrupted.newPage();
+ retry.on("pageerror",e=>errors.push(String(e)));
+ let requests=0;
+ await retry.route("**/regional-v2/pack-*.json",route=>{
+   if(++requests===2)return route.fulfill({status:503,body:"test interruption"});
+   return route.continue();
+ });
+ await retry.goto(p.url());
+ await retry.locator(".orbit-home").waitFor();
+ await retry.locator('.organic-water [data-delta="250"]').click();
+ await retry.waitForFunction(()=>S.water[day]===250);
+ const failure=await retry.evaluate(async()=>{
+   try{await SytoRegional.load();return null;}catch(e){return e.message;}
+ });
+ assert.equal(failure,"catalog package unavailable");
+ assert.equal(await retry.evaluate(()=>SytoRegional.status().count),0);
+ await retry.reload();await retry.locator(".orbit-home").waitFor();
+ const recovered=await retry.evaluate(async code=>{
+   const item=await SytoRegional.lookup(code);
+   return {count:SytoRegional.status().count,barcode:item?.barcode,water:S.water[day]};
+ },regionalCode);
+ assert.deepEqual(recovered,{count:installed.count,barcode:regionalCode.padStart(14,"0"),water:250});
+ assert.deepEqual(errors,[]);
 });
