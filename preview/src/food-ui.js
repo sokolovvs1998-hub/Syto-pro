@@ -259,7 +259,7 @@ function quantityControls(row, field, index = 0) {
   const base = Food.baseUnit(product);
   const selected = quantity?.unit || base;
   return `<div class="food-quantity" data-measure-field="${field}" data-index="${index}">
-      <input type="number" step="any" min="0.001" max="5000" required inputmode="decimal"
+      <input type="number" step="any" min="0.0002" max="5000" required inputmode="decimal"
         data-${field}="${index}" aria-label="Количество ${esc(product.name)}" value="${quantity?.value ?? grams}">
       ${
         available.length > 1
@@ -298,7 +298,8 @@ function readMeasure(row, editor, changedUnit) {
     const factor = Food.units(row.product).find(
       (item) => item.id === unit,
     ).factor;
-    input.value = row.grams>0 ? String(Number((row.grams / factor).toFixed(6))) : "";
+    // Preserve base amounts to 0.001 g/ml even for a 5000-unit pack.
+    input.value = row.grams>0 ? String(Number((row.grams / factor).toFixed(9))) : "";
   }
   const value = Number(input.value);
   const grams = Food.baseAmount(row.product, unit, value);

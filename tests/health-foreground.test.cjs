@@ -95,3 +95,21 @@ test("partial permissions allow steps and explain missing access to sleep",async
   assert.equal(ctx.S.healthData.records.length,1);
   assert.match(run("atelierSyncMessage"),/Время сна — нет доступа/);
 });
+test("overnight sleep and last daily weight use local dates and survive repeated imports",async()=>{
+  const {ctx,run}=setup();
+  ctx.atelierSyncSet("android",true,["sleep","weight"]);
+  ctx.SytoPlatform.healthStatus=async()=>({available:true,types:["sleep","weight"],granted:["sleep","weight"]});
+  const local=new Date(Date.now()+180*60000-86400000).toISOString().slice(0,10);
+  const end=Date.parse(local+"T07:00:00+03:00");
+  const row={origin:"watch",offset:180,offsetEnd:180};
+  ctx.SytoPlatform.healthRead=async()=>({records:[
+    {...row,type:"sleep",sourceId:"night",start:end-8*3600000,end,method:"asleep",value:8},
+    {...row,type:"weight",sourceId:"second",start:end,end,method:"sample",value:80},
+    {...row,type:"weight",sourceId:"first",start:end-6*3600000,end:end-6*3600000,method:"sample",value:81}
+  ]});
+  await ctx.atelierForegroundHealthSync(true);
+  await ctx.atelierForegroundHealthSync(true);
+  assert.equal(ctx.S.healthData.records.length,3);
+  assert.equal(run('Health.daily(S.healthData,"sleep").observations').get(local),8);
+  assert.equal(run('Health.daily(S.healthData,"weight").observations').get(local),80);
+});

@@ -838,10 +838,17 @@ function saveMealDraft() {
       ids: [...editedProducts],
       day: cartDay,
       plan: cartPlan,
+      template: form.elements.template?.value || "",
       search: mealSearchContext(),
     };
 }
-function restoreMealDraft(product) {
+function scannedMealIndex(items,product){
+  if(!product)return -1;
+  return items.findIndex(({product:p})=>
+    (p.id && p.id===product.id) || SytoScan.equivalent(p.barcode,product.barcode)
+  );
+}
+function restoreMealDraft(product, corrected=false) {
   const draft = returnToMeal;
   returnToMeal = null;
   foodPicker(
@@ -855,9 +862,24 @@ function restoreMealDraft(product) {
   cartDay = draft.day;
   editedMeal = draft.editing;
   editedProducts = draft.ids;
-  if (product) cart.push(mealDraftFoodItem(product,cartDay,!cartPlan));
+  const form=$("#batchForm");
+  if(form.elements.template && typeof draft.template==="string")form.elements.template.value=draft.template.slice(0,120);
+  const existing=scannedMealIndex(cart,product);
+  if(product && existing<0)cart.push(mealDraftFoodItem(product,cartDay,!cartPlan));
+  if(existing>=0 && corrected){
+    const row=cart[existing];
+    const sameUnit=Food.baseUnit(row.product)===Food.baseUnit(product);
+    row.product=C.snapshot(product);
+    if(!sameUnit)row.grams=0;
+    if(!sameUnit || !Food.validQuantity(row))delete row.quantity;
+  }
   restoreMealSearchContext(draft.search);
   renderCart();
+  if(product)rememberScanDraft();
+  if(existing>=0){
+    focusCartPortion(existing);
+    notify(corrected?"Этикетка обновлена. Проверьте количество.":"Продукт уже выбран. Можно изменить количество.");
+  }
 }
 function productForm(product, barcode, confirmOCR = false) {
   openSheet(
@@ -1183,7 +1205,7 @@ document.addEventListener("submit", async (e) => {
       ) {
         if (returnToMeal) {
           clearScanDraft();
-          restoreMealDraft(p);
+          restoreMealDraft(p,true);
         } else done("Продукт сохранён");
       }
       break;

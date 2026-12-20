@@ -195,7 +195,7 @@ document.addEventListener("submit", async (event) => {
           ? "Сохранённый результат Open Food Facts · ODbL"
           : "Open Food Facts · ODbL. Сверьте данные с упаковкой.";
     result.innerHTML = `<article class="card"><h3>${esc(product.name)}</h3><p>${fmt(product.k, 1)} ккал / 100 ${product.unit === "ml" ? "мл" : "г"} · Б ${fmt(product.p, 1)} · Ж ${fmt(product.f, 1)} · У ${fmt(product.c, 1)}</p>
-      <button class="btn secondary full" type="button" data-action="scan-save">${returnToMeal ? "Добавить к приёму пищи" : "Сохранить в каталог"}</button>
+      <button class="btn secondary full" type="button" data-action="scan-save">${!returnToMeal ? "Сохранить в каталог" : scannedMealIndex(returnToMeal.items,product)>=0 ? "Изменить выбранную порцию" : "Добавить к приёму пищи"}</button>
       <button class="btn plain full" type="button" data-action="scan-edit">Исправить карточку</button></article>`;
   } catch (error) {
     if(!scanIsCurrent(form,token))return;
