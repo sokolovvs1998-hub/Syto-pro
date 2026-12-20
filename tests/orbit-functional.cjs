@@ -70,6 +70,15 @@ test("Orbit functional acceptance: durable daily records, active workout, backup
    const marker=p.locator('[data-cart-selection="sr28-20445"]');
    await marker.waitFor({state:"visible"});
    assert.match(await marker.innerText(),/В черновике:/);
+   const strip=p.locator(".atelier-search-result").filter({has:marker}).locator(".portion-strip");
+   await strip.locator('[data-portion-value="150"]').click();
+   assert.equal(await p.locator("#cartRows input[type=number]").first().inputValue(),"150");
+   await p.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
+   assert.deepEqual(await p.evaluate(()=>cart.map(row=>row.grams)),[150]);
+   await p.locator('#cartRows [data-action="cartdel"]').click();
+   assert.equal(await p.locator("#cartQuickSave").isDisabled(),true);
+   await p.locator("#mealReplacementUndo").click();
+   assert.deepEqual(await p.evaluate(()=>cart.map(row=>row.grams)),[150]);
    await p.locator("#foodSearch").press("Enter");
    assert.equal(await p.locator("#batchForm").isVisible(),true);
    assert.equal((await state()).food.length,0,"search Enter must not save the selected product");

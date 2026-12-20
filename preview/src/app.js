@@ -1448,26 +1448,19 @@ document.addEventListener("click", async (ev) => {
   if (!b) return;
   const a = b.dataset.action;
   if (a === "cartadd") {
-    const f = findFood(b.dataset.id);
-    if (f) {
-      const item = mealDraftFoodItem(f,cartDay,!cartPlan);
-      const old = cart.find(
-        (x) =>
-          x.product.id === f.id &&
-          JSON.stringify(x.product) === JSON.stringify(item.product),
-      );
-      if (old) {
-        old.grams = Math.min(
-          5000,
-          Math.round((old.grams + item.grams) * 1000) / 1000,
-        );
-        delete old.quantity;
-      } else cart.push(item);
+    const index=cart.findIndex(row=>row.product.id===b.dataset.id);
+    if(index!==-1){
+      focusCartPortion(index);
+      return;
+    }
+    const f=findFood(b.dataset.id);
+    if(f){
+      cart.push(mealDraftFoodItem(f,cartDay,!cartPlan));
       renderCart();
+      b.closest("article")?.querySelector(".portion-strip")?.scrollIntoView({block:"nearest"});
     }
   } else if (a === "cartdel") {
-    cart.splice(Number(b.dataset.index), 1);
-    renderCart();
+    removeDraftPortion(Number(b.dataset.index));
   } else if (a === "cartfav") {
     if (
       await change((s) => {

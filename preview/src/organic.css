@@ -390,3 +390,16 @@
 }
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .watch-list summary{list-style:none}
 :root:is([data-orbit="organic"],[data-orbit="organic-dark"]):not([data-orbit="off"]) .watch-list summary::after{content:"⌄";float:right;color:var(--primary)}
+
+#batchForm .portion-strip:not([hidden]){
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 8px
+}
+#batchForm .portion-strip button{
+  cursor:pointer;min-height:44px;min-width:0;padding:4px 1px;border:0;border-radius:12px;
+  font:600 13px/1.2 system-ui;color:var(--ink);background:var(--soft)
+}
+#batchForm .portion-strip button[aria-pressed=true]{color:var(--on-primary,#fff);background:var(--primary)}
+#batchForm .portion-strip button[data-portion-edit]{color:var(--accent);background:transparent;border:1px solid var(--line)}
+#batchForm .atelier-result-add:has(.family-cart-selection:not([hidden])) .atelier-result-plus{background:var(--primary);color:var(--on-primary,#fff)}
+#batchForm #cartQuickSave.meal-delete{background:#aa3044;color:#fff;grid-column:1/-1}
+#batchForm #mealReplacementUndo:not([hidden]){margin-bottom:12px}

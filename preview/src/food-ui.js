@@ -510,10 +510,42 @@ function cartSelectionText(rows,id){
   if(invalid)return "В черновике · уточните количество";
   return "В черновике: "+[...amounts].map(([unit,value])=>num(value,3)+" "+Food.labels[unit]).join(" + ");
 }
+function focusCartPortion(index){
+  const input=document.querySelector('#cartRows input[data-cart="'+index+'"]');
+  if(!input)return;
+  input.focus({preventScroll:true});
+  input.select();
+  input.scrollIntoView({block:"center"});
+}
+function removeDraftPortion(index){
+  const form=$("#batchForm");
+  if(!form||!Number.isInteger(index)||!cart[index])return;
+  const meal=form.elements.meal.value;
+  const before={items:structuredClone(cart),meal};
+  cart.splice(index,1);
+  mealReplacementUndo={form,before,after:JSON.stringify(cart),meal,removed:true};
+  renderCart();
+  $("#mealReplacementUndo").scrollIntoView({block:"nearest"});
+}
 function updateCartSearchMarkers(){
   for(const marker of document.querySelectorAll("#foodList [data-cart-selection]")){
     const value=cartSelectionText(cart,marker.dataset.cartSelection);
     marker.textContent=value;marker.hidden=!value;
+    const button=marker.closest("button"),article=button.closest("article");
+    const id=marker.dataset.cartSelection,strip=article.querySelector(".portion-strip");
+    const matches=cart.filter(row=>row.product.id===id);
+    button.querySelector(".atelier-result-plus").textContent=value?"✓":"+";
+    button.setAttribute("aria-label",(value?"Изменить порцию: ":"Добавить: ")+button.querySelector("b").textContent+(value?", "+value:""));
+    strip.hidden=matches.length!==1;
+    if(strip.hidden)continue;
+    const row=matches[0],unit=Food.labels[Food.baseUnit(row.product)];
+    const kcal=finite(row.grams,1,5000)&&Number.isFinite(row.product.k)?num(row.product.k*row.grams/100,1)+" ккал":"";
+    if(kcal)marker.textContent+=" · "+kcal;
+    for(const preset of strip.querySelectorAll("[data-portion-value]")){
+      const amount=Number(preset.dataset.portionValue);
+      preset.textContent=amount+" "+unit;
+      preset.setAttribute("aria-pressed",String(amount===row.grams));
+    }
   }
 }
 function familyCartPresets(row,index){
@@ -523,7 +555,7 @@ function familyCartPresets(row,index){
 function atelierSearchResult(f){
   const id=esc(f.id),name=esc(f.name),source=esc(f.source||"Мой продукт"),base=Food.labels[Food.baseUnit(f)],favorite=S.favorites.includes(f.id);
   const brand=String(f.brand||"").trim(),brandLine=brand&&!C.normalize(f.name).includes(C.normalize(brand))?esc(brand)+" · ":"";
-  return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${brandLine}${source}</small><small class="family-cart-selection" data-cart-selection="${id}" hidden></small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
+  return `<article class="atelier-search-result"><div class="atelier-result-main">${adaptiveFoodGlyph(f)}<button class="atelier-result-add" type="button" data-action="cartadd" data-id="${id}" aria-label="Добавить: ${name}"><span class="atelier-result-copy"><b>${name}</b><small>${brandLine}${source}</small><small class="family-cart-selection" data-cart-selection="${id}" hidden></small></span><span class="atelier-result-energy"><b>${fmt(f.k)}</b><small>ккал / 100 ${base}</small></span><span class="atelier-result-plus" aria-hidden="true">+</span></button></div><div class="portion-strip" hidden role="group" aria-label="Порция для ${name}">${[50,100,150,200].map(n=>`<button type="button" data-portion-value="${n}"></button>`).join("")}<button type="button" data-portion-edit>Своя</button></div><details class="atelier-result-details"><summary>Состав</summary><p class="muted">${f.archiveName?"Исходное название USDA: "+esc(f.archiveName)+" · № "+esc(f.sourceId)+". ":""}На 100 ${base}: белки ${fmt(f.p,1)} · жиры ${fmt(f.f,1)} · углеводы ${fmt(f.c,1)} · клетчатка ${fmt(f.fib,1)} г. Тире означает, что показатель не указан.</p></details><button class="iconbtn atelier-result-favorite" type="button" data-action="cartfav" data-id="${id}" aria-label="Избранное: ${name}" aria-pressed="${favorite}"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="${favorite?"currentColor":"none"}" stroke-width="1.5" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button></article>`;
 }
 async function filterFood(q) {
   const container=$("#foodList"),generation=++foodSearchGeneration;
@@ -581,7 +613,8 @@ function cartTotals() {
   updateMealShortcut();
   updateMealVisualReference();
   updateHabitualFoods();
-  const undo=$("#mealReplacementUndo");if(undo){undo.hidden=!currentMealUndo();if(undo.hidden)mealReplacementUndo=null;}
+  const undo=$("#mealReplacementUndo");if(undo){undo.hidden=!currentMealUndo();if(undo.hidden)mealReplacementUndo=null;
+    else undo.textContent=mealReplacementUndo.removed?"Вернуть удалённый продукт":"Отменить замену продуктов";}
   const invalid=cart.some(x=>!finite(x.grams,1,5000));
   const t = invalid?null:E.sum(cart);
   const energy=invalid?"Проверьте количество":!cart.length?"Нет продуктов":t.k===null?"Калорийность неполная":num(t.k)+" ккал";
@@ -590,10 +623,14 @@ function cartTotals() {
   const amounts=$("#cartAmountOverview");if(amounts){amounts.hidden=!cart.length;amounts.textContent=mealDraftOverview(cart);}
   $("#cartReview").disabled=!cart.length;
   const quick=$("#cartQuickSave");
-  if(quick)quick.textContent=cartPlan?"Сохранить план":"Сохранить";
+  if(quick){
+    const removing=!cart.length&&editedMeal&&!cartPlan;
+    quick.textContent=removing?"Удалить приём пищи":cartPlan?"Сохранить план":"Сохранить";
+    quick.classList.toggle("meal-delete",!!removing);
+  }
   updateCartSearchMarkers();
   const section=$("#batchForm .everyday-cart");
-  if(section) section.hidden=!cart.length&&!editedMeal;
+  if(section) section.hidden=!cart.length&&!editedMeal&&!currentMealUndo();
   const emptyNew=!cart.length&&!editedMeal;
   const footer=$("#batchForm .meal-save");
   footer.dataset.empty=String(emptyNew);
@@ -1474,4 +1511,18 @@ document.addEventListener("click",e=>{
   input.value=String(value);
   input.dispatchEvent(new Event("input",{bubbles:true}));
   rememberScanDraft();
+});
+
+
+// The search shortcut uses the same unit conversion, validation and draft as the editor.
+document.addEventListener("click",event=>{
+  const control=event.target.closest("#foodList .portion-strip button");
+  if(!control)return;
+  const id=control.closest("article").querySelector("[data-cart-selection]").dataset.cartSelection;
+  const index=cart.findIndex(row=>row.product.id===id);
+  if(index<0||cart.filter(row=>row.product.id===id).length!==1)return;
+  if(control.hasAttribute("data-portion-edit"))return focusCartPortion(index);
+  const grams=Number(control.dataset.portionValue);
+  if(![50,100,150,200].includes(grams))return;
+  document.querySelector('#cartRows [data-cart-index="'+index+'"][data-cart-preset="'+grams+'"]')?.click();
 });
