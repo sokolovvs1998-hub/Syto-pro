@@ -66,40 +66,72 @@ function atelierSyncControls(provider){
   return `<section class="atelier-sync-settings"><h3>Автообновление при открытии</h3><p class="muted">Последние 7 дней. Только выбранные показатели и разрешённые системные источники.</p><label class="atelier-switch-row"><span class="atelier-switch-copy"><b>Автоматическая синхронизация</b></span><input class="atelier-switch" type="checkbox" role="switch" id="atelier-health-sync" ${atelierSyncEnabled(provider)?"checked":""} ${p.types.length?"":"disabled"}><span class="atelier-switch-track" aria-hidden="true"></span></label><details><summary>Показатели для обновления · ${p.types.length}</summary><form id="atelierHealthSyncTypes">${atelierSyncTypes.map(k=>`<label class="atelier-switch-row"><span class="atelier-switch-copy"><b>${esc(Health.metrics[k][0])}</b></span><input class="atelier-switch" type="checkbox" role="switch" name="syncType" value="${k}" ${p.types.includes(k)?"checked":""}><span class="atelier-switch-track" aria-hidden="true"></span></label>`).join("")}<p class="muted">Для новых показателей сначала предоставьте системный доступ через импорт. Подробные измерения пульса нужно импортировать вручную.</p><button type="submit" class="btn secondary full">Сохранить выбор</button></form></details>${atelierSyncMessage?`<p role="status" class="muted">${esc(atelierSyncMessage)}</p>`:""}${atelierSyncEnabled(provider)?'<button class="btn secondary" data-action="health-sync-now">Обновить сейчас</button>':""}</section>`;
 }
 function atelierSyncIdle(){return !busy&&!storageProblem&&!!db&&!document.hidden&&!document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");}
-async function atelierForegroundHealthSync(force=false){
+let atelierSyncRetry=null;
+function atelierSyncSummary(selected,types,response,counts){
+  const seen=new Set(response.records.map(r=>r?.type));
+  const issues=[];
+  for(const k of selected){
+    const reason=!types.includes(k)||response.skipped?.includes(k)?"нет доступа":
+      response.failed?.includes(k)?"ошибка чтения":
+      response.limited?.includes(k)?"выберите короткий период в ручном импорте":
+      !seen.has(k)?"нет записей":"";
+    if(reason)issues.push(Health.metrics[k][0]+" — "+reason);
+  }
+  if(counts.rejected)issues.push("Пропущено записей — "+counts.rejected);
+  const saved=counts.added+counts.updated;
+  if(saved)issues.unshift("Добавлено или обновлено — "+saved);
+  return issues.join(" · ")||"Записи проверены";
+}
+async function atelierForegroundHealthSync(force=false,retries=5){
   const provider=SytoPlatform.healthProvider();
-  if(!provider||!atelierSyncEnabled(provider)||atelierSyncRunning||!atelierSyncIdle())return;
+  if(!provider||!atelierSyncEnabled(provider)||atelierSyncRunning||document.hidden||!db||storageProblem)return;
   const now=Date.now();
   if(!force&&now-atelierSyncAttempt<15*60000)return;
+  clearTimeout(atelierSyncRetry);
+  atelierSyncRetry=null;
+  const consent=JSON.stringify(atelierSyncPrefs(provider));
+  function retry(){
+    if(!retries||document.hidden||storageProblem)return;
+    atelierSyncRetry=setTimeout(()=>{
+      atelierSyncRetry=null;
+      if(provider===SytoPlatform.healthProvider()&&JSON.stringify(atelierSyncPrefs(provider))===consent)
+        return atelierForegroundHealthSync(force,retries-1);
+    },Math.min(12000,1500*2**(5-retries)));
+  }
+  if(!atelierSyncIdle())return retry();
   atelierSyncRunning=true;
-  const before=revision,consent=JSON.stringify(atelierSyncPrefs(provider));
+  const before=revision;
+  function stale(){
+    if(provider!==SytoPlatform.healthProvider()||!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent)return true;
+    if(!atelierSyncIdle()||revision!==before){retry();return true;}
+    return false;
+  }
   try{
     const status=await SytoPlatform.healthStatus();
     if(!status?.available)throw Error("unavailable");
-    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
+    if(stale())return;
     const types=atelierSyncPrefs(provider).types.filter(k=>status.types?.includes(k)&&(provider==="apple"||status.granted?.includes(k)));
     if(!types.length)throw Error("permissions");
     const range={from:new Date(shift(today(),-6)+"T00:00:00").valueOf(),to:Date.now(),types};
     const response=await SytoPlatform.healthRead(range);
-    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
+    if(stale())return;
     if(provider==="android"){
       const current=await SytoPlatform.healthStatus();
       if(!current?.available||!types.every(k=>current.granted?.includes(k)))throw Error("permissions");
     }
-    if(!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent||!atelierSyncIdle()||revision!==before)return;
+    if(stale())return;
     if(!Array.isArray(response.records))throw Error("invalid-import");
     const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
-    if(response.limited?.length)atelierSyncMessage="Для части данных нужно выбрать более короткий период.";
-    else if(types.length<atelierSyncPrefs(provider).types.length||plan.counts.rejected||response.skipped?.length||response.failed?.length)atelierSyncMessage="Часть записей недоступна или не поддерживается.";
-    else atelierSyncMessage=response.records.length?"Записи проверены":"Источник не вернул записей";
     if(plan.counts.added+plan.counts.updated){
       const ok=await change(s=>{const h=Health.writable(s);h.records=plan.records;h.sources[provider]={enabled:true,lastImport:now};});
       if(!ok)throw Error("save");
     }
+    atelierSyncMessage=atelierSyncSummary(JSON.parse(consent).types,types,response,plan.counts);
     atelierSyncAttempt=now;
     if(atelierSyncIdle())render();
   }catch(error){
-    atelierSyncMessage=error.message==="permissions"?"Нет доступа к выбранным данным":error.message==="save"?"Не удалось сохранить импорт":"Проверьте источник и доступ к данным";
+    if(provider!==SytoPlatform.healthProvider()||!atelierSyncEnabled(provider)||JSON.stringify(atelierSyncPrefs(provider))!==consent)return;
+    atelierSyncMessage=error.code==="permissions"||error.message==="permissions"?"Нет доступа к выбранным данным":error.message==="save"?"Не удалось сохранить импорт":"Проверьте источник и доступ к данным";
     if(atelierSyncIdle())render();
   }
   finally{atelierSyncRunning=false;}
