@@ -71,6 +71,7 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         await quick.locator("input").fill("250");
         assert.equal(await page.evaluate(()=>Array.from(cart[1].product.name).some(letter=>/\p{L}/u.test(letter)&&!/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(letter))),false,"Russian common-food query should not prioritize an imported mixed-script name");
         // Reverse synchronization: corrections to the full list must update the focused editor as well.
+        await page.locator("#cartReview").click();
         await page.locator("#cartRows input[data-cart='1']").fill("245");
         assert.equal(await quick.locator("input").inputValue(),"245");
         const expected=await page.evaluate(()=>cart.map(row=>({id:row.product.id,grams:row.grams,date:cartDay,meal:$("#batchForm").elements.meal.value})));
@@ -96,6 +97,32 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
       }finally{await context.close();}
     });
   }
+  await t.test("Breakfast: search with units, use a staple, reopen a portion, save all three",async()=>{
+    const page=await browser.newPage({viewport:{width:360,height:760},locale:"ru-RU",serviceWorkers:"block"});
+    try{
+      await page.goto(url);
+      await page.getByRole("button",{name:"Записать еду",exact:true}).first().click();
+      await page.locator('#batchForm select[name="meal"]').selectOption("Завтрак");
+      const oats=page.locator('[data-action=cartadd][data-id="sr28-08121"]');
+      await oats.waitFor();
+      assert.ok((await oats.boundingBox()).y<600);
+      await oats.click();
+      await page.locator("#quickMealPortion input").fill("180");
+      await page.locator("[data-quick-next]").click();
+      await page.locator("#foodSearch").fill("банан 0,12 кг");
+      await page.locator('[data-action=cartadd][data-id="sr28-09040"]').click();
+      assert.equal(await page.locator("#quickMealPortion input").inputValue(),"120");
+      await page.locator("[data-quick-next]").click();
+      await page.locator("#foodSearch").fill("яйцо варёное 100 г");
+      await page.locator('[data-action=cartadd][data-id="sr28-01129"]').click();
+      await page.locator("[data-quick-next]").click();
+      await page.locator('[data-tray-index="0"]').click();
+      await page.locator("#quickMealPortion input").fill("185");
+      await page.locator("#cartQuickSave").click();
+      await page.locator("#sheet").waitFor({state:"hidden"});
+      assert.deepEqual(await page.evaluate(()=>S.food.map(x=>[x.meal,x.product.id,x.grams])),[["Завтрак","sr28-08121",185],["Завтрак","sr28-09040",120],["Завтрак","sr28-01129",100]]);
+    }finally{await page.close();}
+  });
   await t.test("barcode from dashboard enters meal; no entry before portion confirmation",async()=>{
     const context=await browser.newContext({viewport:{width:390,height:800},locale:"ru-RU",timezoneId:"Europe/Moscow",serviceWorkers:"block"});
     try{

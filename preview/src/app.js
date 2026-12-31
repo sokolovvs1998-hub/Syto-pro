@@ -1477,7 +1477,7 @@ document.addEventListener("click", async (ev) => {
     }
     const f=findFood(b.dataset.id);
     if(f){
-      cart.push(mealDraftFoodItem(f,cartDay,!cartPlan));
+      cart.push(diarySelection(f));
       renderCart();
       showQuickMealPortion(cart.length-1);
     }

@@ -461,3 +461,52 @@
 #batchForm.nutrition-entry #cartAmountOverview{display:none}
 #batchForm.nutrition-entry #cartQuickSave.meal-delete{grid-column:1/-1;grid-row:2}
 :root #sheetbody:has(#batchForm.nutrition-entry .meal-save[data-empty=false]){scroll-padding-bottom:5rem}
+
+/* Search, quantity and full meal review share one form and one save action. */
+#batchForm[data-stage=review] #recipeQuickSearch,
+#batchForm[data-stage=review] #diaryTray,
+#batchForm[data-stage=portion] #recipeQuickSearch > :not(#quickMealPortion),
+#batchForm[data-stage=portion] #diaryTray,
+#batchForm[data-stage=search] #quickMealPortion,
+#batchForm[data-stage]:not([data-stage=review]) .everyday-cart,
+#batchForm[data-stage=portion] > details:not(#recipeQuickSearch),
+#batchForm[data-stage=portion] #everydayRepeat,
+#batchForm[data-query=yes] #habitualMealFoods,
+#batchForm[data-query=yes] #everydayRepeat,
+#batchForm[data-stage] #recipeQuickSearch > summary,
+#batchForm[data-stage] .atelier-search-label > span:first-child,
+#batchForm[data-stage] .signature-search-status:has([hidden]):not(:has(#foodResultCount:not(:empty))) {display:none!important}
+#batchForm[data-stage] .nutrition-context{align-items:center;grid-template-columns:1fr minmax(110px,44%);padding:4px 0 8px}
+#batchForm[data-stage] .nutrition-context label{font-size:0}
+#batchForm[data-stage] .nutrition-context select{font-size:15px;font-weight:650;border-radius:14px;margin:0}
+#batchForm[data-stage] .atelier-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin:8px 0;padding:0}
+#batchForm[data-stage] .atelier-search-label{grid-column:1;grid-row:1;min-width:0;margin:0}
+#batchForm[data-stage] .atelier-search-input{min-width:0;min-height:48px;padding:0 9px;gap:6px;border-radius:15px}
+#batchForm[data-stage] #foodSearch{min-width:0;width:100%;font-size:15px;min-height:46px}
+#batchForm[data-stage] [data-action=scan-food]{grid-column:2;grid-row:1;min-height:48px;padding:6px 10px;font-size:13px}
+#batchForm[data-stage] .everyday-capture{display:block;grid-column:2;grid-row:2;justify-self:end;margin:0}
+#batchForm[data-stage] #foodOtherMethods{padding:0;margin:0;border:0}
+#batchForm[data-stage] #foodOtherMethods[open]{padding:6px}
+#batchForm[data-stage] .everyday-capture:has(details[open]){grid-column:1/-1;grid-row:3;justify-self:stretch}
+#batchForm[data-stage] .food-filters{grid-row:2;grid-column:1;min-width:0;margin:0;padding:0}
+#batchForm[data-stage] .atelier-search:has(#foodOtherMethods[open]) .food-filters{grid-column:1/-1}
+#batchForm[data-stage] .food-filters .btn{font-size:12px;padding:5px 8px}
+#batchForm[data-stage] .signature-search-status{min-height:0;margin:0}
+#batchForm[data-stage] #foodResultCount{font-size:12px;margin:4px 0}
+#batchForm[data-stage] [data-action=resetfoodfilter]{padding:3px 8px;font-size:12px;min-height:36px}
+#batchForm[data-stage] #diaryTray:not([hidden]){display:flex;overflow:auto;gap:7px;scrollbar-width:none;padding:8px 0 2px}
+#batchForm[data-stage] #diaryTray button{flex-shrink:0;display:grid;gap:2px;text-align:left;padding:6px 11px;border:1px solid var(--line);background:var(--card);border-radius:14px;color:var(--ink);font:550 13px system-ui;min-height:48px}
+#diaryTray button span{max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#diaryTray button b{color:var(--accent);font-size:12px}
+#batchForm[data-stage] .atelier-search-result{padding:4px 0 2px}
+#batchForm[data-stage] .atelier-result-details summary{min-height:36px!important}
+#batchForm[data-stage] .atelier-result-favorite{height:38px;width:42px}
+#batchForm[data-stage=portion] #quickMealPortion{margin:12px 0 4px;padding:16px;gap:12px;box-shadow:none;border-radius:22px}
+#batchForm[data-stage=portion] .nutrition-portion-title b{font-size:20px;letter-spacing:-.4px}
+#batchForm[data-stage=portion] .diary-basis{font-size:13px;color:var(--muted);margin-top:-6px}
+#batchForm[data-stage=portion] .food-quantity input{font-size:30px;min-height:64px}
+#batchForm[data-stage=portion] .nutrition-portion-nutrients{font-size:15px;font-weight:600;padding:12px 0 0}
+#batchForm[data-stage=portion] .nutrition-portion-actions .btn{font-size:15px}
+#batchForm[data-stage=review] #cartHeading{scroll-margin-top:80px}
+#batchForm[data-stage] .meal-save[data-empty=true]{display:none}
+@media(max-width:360px){#batchForm[data-stage] #foodSearch{font-size:14px}#batchForm[data-stage=portion] #quickMealPortion{padding:12px}}

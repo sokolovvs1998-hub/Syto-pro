@@ -102,7 +102,7 @@ function currentMealUndo(){
 function undoMealReplacement(){
   const u=currentMealUndo();if(!u)return;
   cart=u.before.items;u.form.elements.meal.value=u.before.meal;
-  mealReplacementUndo=null;renderCart();rememberScanDraft();
+  mealReplacementUndo=null;renderCart();if(!cart.length&&!editedMeal)diaryStage("search");rememberScanDraft();
 }
 
 // Share the same historical cutoff between the diary shortcuts and meal editor.
@@ -415,6 +415,46 @@ let cart = [],
   editedMeal = null,
   editedProducts = [],
   cartPlan = null;
+// A bare number may be a brand, fat percentage or barcode. Only explicit units set a mass.
+function diaryQuery(raw){
+  const value=raw.trim();
+  const match=value.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(г|гр|мл|кг|g|ml|kg)\.?$/iu);
+  if(!match)return {text:value};
+  const unit=match[3].toLowerCase();
+  return {text:match[1].trim(),base:/^(мл|ml)$/.test(unit)?"ml":"g",
+    amount:Math.round(Number(match[2].replace(",","."))*(/^(кг|kg)$/.test(unit)?1000000:1000))/1000};
+}
+function diarySelection(product){
+  const item=mealDraftFoodItem(product,cartDay,!cartPlan);
+  const parsed=diaryQuery($("#foodSearch").value);
+  if(parsed.base){
+    item.grams=parsed.base===Food.baseUnit(product)&&finite(parsed.amount,1,5000)?parsed.amount:0;
+    if(!item.grams)item.measureWarning=parsed.base!==Food.baseUnit(product)?"На этикетке другие единицы. Введите количество вручную.":"Проверьте количество.";
+  }
+  return item;
+}
+function diaryStage(stage){
+  const form=$("#batchForm");if(!form)return;
+  form.dataset.stage=stage;
+  const review=stage==="review";
+  $("#cartReview").textContent=review?"К поиску":"Список";
+  if(review)$("#cartReview").disabled=false;
+  $("#sheetbody").scrollTop=0;
+}
+function diaryTray(){
+  const host=$("#diaryTray");if(!host)return;
+  host.hidden=!cart.length;
+  host.innerHTML=cart.map((row,i)=>'<button type="button" data-tray-index="'+i+'"><span>'+esc(row.product.name)+'</span><b>'+esc(finite(row.grams,1,5000)?amountLabel(row):"Уточнить")+'</b></button>').join("");
+}
+document.addEventListener("click",event=>{
+  const button=event.target.closest("#diaryTray [data-tray-index]");
+  if(button)showQuickMealPortion(Number(button.dataset.trayIndex));
+  if(event.target.closest("[data-diary-search]")){
+    quickMealRow=null;renderQuickMealPortion();diaryStage("search");
+    $("#recipeQuickSearch").open=true;initializeMealSearch();
+    $("#foodSearch").focus({preventScroll:true});$("#foodSearch").select();
+  }
+});
 let quickMealRow=null;
 let mealSearchLimit=12, mealSearchQuery=null;
 function foodPicker(m, f, editing = false, plan = null) {
@@ -453,15 +493,23 @@ function foodPicker(m, f, editing = false, plan = null) {
       : editing
         ? "Изменить приём пищи"
         : "Добавить еду",
-    `<form id="batchForm" class="nutrition-entry"><div class="nutrition-context"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}</div>${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<details id="recipeQuickSearch" class="family-recipe-quick-search" ${portionsFirst?"":"open"}><summary ${portionsFirst?"":"hidden"}>Добавить другие продукты</summary><div class="everyday-food-search atelier-search"><label class="atelier-search-label"><span>Найти продукт</span><span class="atelier-search-input"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id="foodSearch" type="search" enterkeyhint="search" autocomplete="off" placeholder="Название, бренд или штрихкод"></span></label><div class="everyday-capture" role="group" aria-label="Способы добавления"><button type="button" class="btn secondary" data-action="scan-food">Штрихкод</button><details class="food-details" id="foodOtherMethods"><summary>Другие способы</summary><div class="row wrap">${!plan ? '<button type="button" class="btn secondary" data-action="food-photo-cart">Фото блюда</button>' : ""}<button type="button" class="btn secondary" data-action="label-food">Вручную</button><button type="button" class="btn secondary" data-action="ocr-open">С этикетки</button></div></details></div><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><details class="everyday-search-options"><summary>Категории и каталог</summary><label>Категория<select id="foodCategory23">${Object.entries(
+    `<form id="batchForm" class="nutrition-entry" data-stage="${portionsFirst?"review":"search"}"><div class="nutrition-context"><p class="signature-meal-date" id="cartDate"></p>${mealSelect(cartMeal)}</div><div id="diaryTray" hidden></div>${plan ? "" : '<details id="mealVisualReference" hidden><summary>Посмотреть фото блюда</summary><img alt="Фото блюда для ручного ввода состава"><p class="muted">Укажите продукты и размеры порций по фото или по памяти.</p></details>'}<details id="recipeQuickSearch" class="family-recipe-quick-search" ${portionsFirst?"":"open"}><summary ${portionsFirst?"":"hidden"}>Добавить другие продукты</summary><div class="everyday-food-search atelier-search"><label class="atelier-search-label"><span>Найти продукт</span><span class="atelier-search-input"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id="foodSearch" type="search" enterkeyhint="search" autocomplete="off" placeholder="Например, банан 120 г"></span></label><div class="everyday-capture" role="group" aria-label="Способы добавления"><button type="button" class="btn secondary" data-action="scan-food">Штрихкод</button><details class="food-details" id="foodOtherMethods"><summary>Другие способы</summary><div class="row wrap">${!plan ? '<button type="button" class="btn secondary" data-action="food-photo-cart">Фото блюда</button>' : ""}<button type="button" class="btn secondary" data-action="label-food">Вручную</button><button type="button" class="btn secondary" data-action="ocr-open">С этикетки</button></div></details></div><div class="food-filters signature-filters" role="group" aria-label="Фильтр продуктов"><button type="button" class="btn secondary" data-action="allfoodfilter" aria-pressed="true">Все</button><button type="button" class="btn secondary" data-action="favfilter" aria-pressed="false">Избранное</button><button type="button" class="btn secondary" data-action="recentfilter" aria-pressed="false">Недавние</button><button type="button" class="btn secondary" data-action="frequentfilter" aria-pressed="false">Частые</button></div><details class="everyday-search-options"><summary>Категории и каталог</summary><label>Категория<select id="foodCategory23">${Object.entries(
       catLabels23,
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
       .join(
         "",
-      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><section id="quickMealPortion" class="nutrition-portion" hidden aria-label="Настроить порцию"></section><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычный приём пищи</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section id="habitualMealFoods" hidden aria-label="Привычные продукты"></section><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить</button></div><div class="composer-results" id="foodList"></div></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><button type="button" class="btn plain full" id="mealReplacementUndo" data-action="undo-meal-replacement" hidden>Отменить замену продуктов</button><div id="cartRows"></div><p class="advice" id="cartTotals"></p></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom" max="${today()}"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save signature-cart-overview atelier-cart-overview" data-empty="true"><p id="cartOverview" role="status">Продукты пока не выбраны</p><p id="cartAmountOverview" class="muted" hidden></p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">Список ${icon("right")}</button><button type="submit" class="btn family-cart-save" id="cartQuickSave" disabled>${plan ? "Сохранить план" : "Записать"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
+      )}</select></label><button type="button" class="btn plain full" data-action="load-archive">Расширенная библиотека продуктов</button><button type="button" class="btn plain full" data-action="load-brand-extra">Дополнительные этикетки USDA · США</button></details></div><section id="quickMealPortion" class="nutrition-portion" hidden aria-label="Настроить порцию"></section><details class="everyday-repeat" id="everydayRepeat" hidden><summary>Повторить привычный приём пищи</summary><button type="button" class="evo-meal-repeat" data-action="repeat-meal" id="repeatMealShortcut" hidden><span>Повторить прошлый приём</span><small></small>${icon("right")}</button><button type="button" class="evo-meal-repeat" data-action="repeat-combination" id="recurringMealShortcut" hidden><span>Привычное сочетание</span><small></small>${icon("right")}</button></details><section id="habitualMealFoods" hidden aria-label="Привычные продукты"></section><div class="row between wrap signature-search-status"><p class="muted" id="foodResultCount" role="status"></p><button type="button" class="btn plain" data-action="resetfoodfilter" hidden>Сбросить</button></div><div class="composer-results" id="foodList"></div></details><section class="everyday-cart" aria-labelledby="cartHeading"><h3 id="cartHeading" tabindex="-1">Выбранные продукты</h3><button type="button" class="btn plain full" id="mealReplacementUndo" data-action="undo-meal-replacement" hidden>Отменить замену продуктов</button><div id="cartRows"></div><p class="advice" id="cartTotals"></p><button type="button" class="btn secondary full" data-diary-search>Добавить продукт</button></section><details><summary>Выбрать дату или шаблон</summary><label>Дата для копирования<input type="date" name="copyFrom" max="${today()}"></label><button type="button" class="btn secondary" data-action="copy-meal">Загрузить с даты</button><label>Название шаблона (необязательно)<input name="template" maxlength="120" placeholder="Мой обычный завтрак"></label>${S.templates.length ? `<label>Загрузить шаблон<select id="templatePick"><option value="">Выберите</option>${S.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>` : ""}</details><div class="meal-save signature-cart-overview atelier-cart-overview" data-empty="true"><p id="cartOverview" role="status">Продукты пока не выбраны</p><p id="cartAmountOverview" class="muted" hidden></p><button type="button" class="btn plain" id="cartReview" data-action="cart-review">Список ${icon("right")}</button><button type="submit" class="btn family-cart-save" id="cartQuickSave" disabled>${plan ? "Сохранить план" : "Записать"}</button></div>${plan?.slot ? '<button type="button" class="btn plain full" data-action="delete-plan-meal">Убрать из плана</button>' : ""}</form>`,
   );
+  const methods=$("#foodOtherMethods");
+  methods.append($("#batchForm .everyday-search-options"));
+  methods.querySelector("summary").textContent="Ещё";
+  $("#batchForm .atelier-search").prepend($("#batchForm .atelier-search-label"));
+  $("#batchForm .atelier-search-label").after($("#batchForm [data-action=scan-food]"));
+  $("#batchForm .everyday-capture").after($("#batchForm .food-filters"));
+  $("#cartReview").textContent=portionsFirst?"К поиску":"Список";
   if(editing)$("#recipeQuickSearch").after($("#everydayRepeat"));
+  $("#batchForm").append($("#batchForm .meal-save"));
   if(!portionsFirst)initializeMealSearch();
   renderCart();
 }
@@ -532,7 +580,7 @@ function removeDraftPortion(index){
   cart.splice(index,1);
   mealReplacementUndo={form,before,after:JSON.stringify(cart),meal,removed:true};
   renderCart();
-  $("#mealReplacementUndo").scrollIntoView({block:"nearest"});
+  diaryStage("review");$("#mealReplacementUndo").scrollIntoView({block:"nearest"});
 }
 function updateCartSearchMarkers(){
   for(const marker of document.querySelectorAll("#foodList [data-cart-selection]")){
@@ -561,12 +609,14 @@ function syncMealQuantity(index, source) {
 function renderQuickMealPortion(){
   const host=$("#quickMealPortion");if(!host)return;
   const index=cart.indexOf(quickMealRow);
-  if(index<0){host.hidden=true;host.replaceChildren();host.row=null;return;}
+  if(index<0){host.hidden=true;host.replaceChildren();host.row=null;if($("#batchForm").dataset.stage==="portion")diaryStage("search");return;}
   const row=cart[index],product=row.product,base=Food.labels[Food.baseUnit(product)];
   host.hidden=false;
   if(host.row!==row||host.index!==index){
     host.row=row;host.index=index;
     host.innerHTML='<div class="nutrition-portion-title"><div><small>Размер порции</small><b>'+esc(product.name)+'</b></div><button type="button" class="iconbtn" data-quick-remove aria-label="Убрать выбранный продукт">×</button></div>'+
+      '<div class="diary-basis">'+fmt(product.k)+' ккал на 100 '+base+'</div>'+
+      (row.measureWarning?'<small class="measure-warning">'+esc(row.measureWarning)+'</small>':"")+
       quantityControls(row,"quick-cart",index)+
       '<div class="nutrition-quick-presets" role="group" aria-label="Быстрое количество">'+[50,100,150,200].map(value=>'<button type="button" data-quick-grams="'+value+'">'+value+' '+base+'</button>').join("")+'</div>'+
       '<p class="nutrition-portion-nutrients" id="quickMealNutrients" role="status"></p>'+
@@ -578,19 +628,20 @@ function renderQuickMealPortion(){
   // Unknown nutrients remain unknown, not zero. A portion is only a draft until Save.
   const valid=finite(row.grams,1,5000),totals=valid?E.sum([row]):null;
   $("#quickMealNutrients").textContent=valid?fmt(totals.k)+" ккал · Б "+fmt(totals.p,1)+" · Ж "+fmt(totals.f,1)+" · У "+fmt(totals.c,1)+" г":"Укажите порцию от 1 до 5000 "+base+".";
+  if(valid)host.querySelector(".measure-warning")?.remove();
   host.querySelector("[data-quick-next]").disabled=!valid;
   for(const button of host.querySelectorAll("[data-quick-grams]"))button.setAttribute("aria-pressed",String(Number(button.dataset.quickGrams)===row.grams));
 }
 function showQuickMealPortion(index){
   if(!cart[index])return;
-  quickMealRow=cart[index];
+  quickMealRow=cart[index];diaryStage("portion");
   const details=$("#recipeQuickSearch");
   details.open=true;details.querySelector("summary").hidden=true;
   renderQuickMealPortion();
   // Focus the quantity without selecting the entire document or losing the result to an async catalogue update.
   const input=$("#quickMealPortion input");
   input?.focus({preventScroll:true});input?.select();
-  $("#quickMealPortion").scrollIntoView({block:"nearest",behavior:"auto"});
+  $("#sheetbody").scrollTop=0;
 }
 function finishQuickMealPortion(){
   if(!quickMealRow||!finite(quickMealRow.grams,1,5000))return;
@@ -631,10 +682,16 @@ async function filterFood(q) {
   const container=$("#foodList"),generation=++foodSearchGeneration;
   if (!container) return;
   const options={category:foodCategory23,mode:foodMode,limit:40};
-  const local=foodSearchResults(q,options);
+  const query=diaryQuery(q).text;
+  const local=foodSearchResults(query,options);
+  if(!query&&foodMode==="all"&&foodCategory23==="all"){
+    const state=foodSearchState(),recent=Search.search(state.catalog,"",{...state,mode:"recent",limit:6});
+    const staples=["08121","01129","09040","20010","20445","08120"].map(code=>state.catalog.byId.get("sr28-"+code)).filter(Boolean);
+    local.items=[...new Map([...recent,...staples,...local.items].map(p=>[p.id,p])).values()].slice(0,40);
+  }
   renderFoodSearch(q,local);
   const current=()=>generation===foodSearchGeneration&&container===$("#foodList")&&!!container.closest("#sheet[open]");
-  const result=await latestDiaryRegional(active=>current()&&active()?regionalFoodResults(q,options,local):null,regionalDelay(q));
+  const result=await latestDiaryRegional(active=>current()&&active()?regionalFoodResults(query,options,local):null,regionalDelay(query));
   if(!current()||!result)return;
   if(result!==local)renderFoodSearch(q,result);
 }
@@ -658,6 +715,7 @@ function renderFoodSearch(q,{items:a,approximate,regionalUnavailable,regionalLim
   }
   if(q!==mealSearchQuery){mealSearchQuery=q;mealSearchLimit=12;}
   const shown=Math.min(mealSearchLimit,a.length);
+  $("#batchForm").dataset.query=q.trim()?"yes":"no";
   $("#foodResultCount").textContent=a.length?(approximate?"Возможные совпадения: ":"Продукты: ")+shown+(shown<a.length?" из "+a.length:""):"Нет совпадений";
   if(regionalLimited)$("#foodResultCount").textContent+=" · Уточните название или бренд";
   if(regionalUnavailable)$("#foodResultCount").textContent+=" · Региональное дополнение недоступно";
@@ -696,7 +754,7 @@ function cartTotals() {
   $("#cartDate").textContent=dateLabel(cartDay)+(cartPlan?" · План питания":" · Дневник питания");
   $("#cartOverview").textContent=cart.length?"Выбрано: "+cart.length+" · "+energy:"Продукты пока не выбраны";
   const amounts=$("#cartAmountOverview");if(amounts){amounts.hidden=!cart.length;amounts.textContent=mealDraftOverview(cart);}
-  $("#cartReview").disabled=!cart.length;
+  $("#cartReview").disabled=!cart.length&&$("#batchForm").dataset.stage!=="review";
   const quick=$("#cartQuickSave");
   if(quick){
     const removing=!cart.length&&editedMeal&&!cartPlan;
@@ -704,9 +762,10 @@ function cartTotals() {
     quick.classList.toggle("meal-delete",!!removing);
   }
   updateCartSearchMarkers();
-  renderQuickMealPortion();
+  renderQuickMealPortion();diaryTray();
   const section=$("#batchForm .everyday-cart");
   if(section) section.hidden=!cart.length&&!editedMeal&&!currentMealUndo();
+  if(section?.hidden&&$("#batchForm").dataset.stage==="review")diaryStage("search");
   const emptyNew=!cart.length&&!editedMeal;
   const footer=$("#batchForm .meal-save");
   footer.dataset.empty=String(emptyNew);
@@ -1429,6 +1488,10 @@ document.addEventListener("click",event=>{
     if(results){mealSearchLimit+=12;renderFoodSearch($("#foodSearch").value,results);}
   }
   if(action==="cart-review"){
+    if($("#batchForm").dataset.stage==="review"){
+      $("#batchForm [data-diary-search]").click();return;
+    }
+    diaryStage("review");
     const heading=$("#cartHeading");
     heading.focus({preventScroll:true});
     heading.scrollIntoView({block:"start",behavior:"auto"});
