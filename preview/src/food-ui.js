@@ -534,6 +534,17 @@ function removeDraftPortion(index){
   renderCart();
   $("#mealReplacementUndo").scrollIntoView({block:"nearest"});
 }
+function updateCartSearchMarkers(){
+  for(const marker of document.querySelectorAll("#foodList [data-cart-selection]")){
+    const value=cartSelectionText(cart,marker.dataset.cartSelection);
+    marker.textContent=value;marker.hidden=!value;
+    const button=marker.closest("button");
+    const matches=cart.filter(row=>row.product.id===marker.dataset.cartSelection);
+    button.querySelector(".atelier-result-plus").textContent=value?"✓":"+";
+    button.setAttribute("aria-label",(value?"Изменить порцию: ":"Добавить: ")+button.querySelector("b").textContent+(value?", "+value:""));
+    if(matches.length===1&&finite(matches[0].grams,1,5000)&&Number.isFinite(matches[0].product.k))marker.textContent+=" · "+num(matches[0].product.k*matches[0].grams/100,1)+" ккал";
+  }
+}
 function syncMealQuantity(index, source) {
   const row=cart[index];
   if(!row)return;
@@ -612,17 +623,6 @@ document.addEventListener("keydown",event=>{
   if(!event.target.closest('#quickMealPortion [data-measure-field="quick-cart"]')||event.key!=="Enter"||event.isComposing)return;
   event.preventDefault();finishQuickMealPortion();
 });
-function updateCartSearchMarkers(){
-  for(const marker of document.querySelectorAll("#foodList [data-cart-selection]")){
-    const value=cartSelectionText(cart,marker.dataset.cartSelection);
-    marker.textContent=value;marker.hidden=!value;
-    const button=marker.closest("button");
-    const matches=cart.filter(row=>row.product.id===marker.dataset.cartSelection);
-    button.querySelector(".atelier-result-plus").textContent=value?"✓":"+";
-    button.setAttribute("aria-label",(value?"Изменить порцию: ":"Добавить: ")+button.querySelector("b").textContent+(value?", "+value:""));
-    if(matches.length===1&&finite(matches[0].grams,1,5000)&&Number.isFinite(matches[0].product.k))marker.textContent+=" · "+num(matches[0].product.k*matches[0].grams/100,1)+" ккал";
-  }
-}
 function familyCartPresets(row,index){
   const base=Food.labels[Food.baseUnit(row.product)];
   return '<div class="family-cart-presets" role="group" aria-label="Быстрые порции: '+esc(row.product.name)+'">'+[50,100,150,200].map(n=>'<button class="btn secondary" type="button" data-cart-preset="'+n+'" data-cart-index="'+index+'">'+n+' '+base+'</button>').join("")+'</div>';
