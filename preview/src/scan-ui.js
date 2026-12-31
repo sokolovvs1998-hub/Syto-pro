@@ -123,7 +123,8 @@ document.addEventListener("click", async (event) => {
   if (!button) return;
   if (button.dataset.action === "scan-live") await liveScan(button);
   if (button.dataset.action === "scan-direct") {
-    returnToMeal = null;
+    foodPicker(mealGuess());
+    saveMealDraft();
     openScanner();
   }
   if (button.dataset.action === "scan-food") {

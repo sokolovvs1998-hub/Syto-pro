@@ -876,8 +876,8 @@ function restoreMealDraft(product, corrected=false) {
   restoreMealSearchContext(draft.search);
   renderCart();
   if(product)rememberScanDraft();
+  if(product)showQuickMealPortion(existing>=0?existing:cart.length-1);
   if(existing>=0){
-    focusCartPortion(existing);
     notify(corrected?"Этикетка обновлена. Проверьте количество.":"Продукт уже выбран. Можно изменить количество.");
   }
 }
@@ -1472,14 +1472,14 @@ document.addEventListener("click", async (ev) => {
   if (a === "cartadd") {
     const index=cart.findIndex(row=>row.product.id===b.dataset.id);
     if(index!==-1){
-      focusCartPortion(index);
+      showQuickMealPortion(index);
       return;
     }
     const f=findFood(b.dataset.id);
     if(f){
       cart.push(mealDraftFoodItem(f,cartDay,!cartPlan));
       renderCart();
-      b.closest("article")?.querySelector(".portion-strip")?.scrollIntoView({block:"nearest"});
+      showQuickMealPortion(cart.length-1);
     }
   } else if (a === "cartdel") {
     removeDraftPortion(Number(b.dataset.index));

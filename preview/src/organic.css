@@ -403,3 +403,46 @@
 #batchForm .atelier-result-add:has(.family-cart-selection:not([hidden])) .atelier-result-plus{background:var(--primary);color:var(--on-primary,#fff)}
 #batchForm #cartQuickSave.meal-delete{background:#aa3044;color:#fff;grid-column:1/-1}
 #batchForm #mealReplacementUndo:not([hidden]){margin-bottom:12px}
+
+/* Nutrition entry: one scroll surface, a dedicated portion editor and an always explicit save. */
+#batchForm.nutrition-entry{min-width:0}
+#batchForm.nutrition-entry .nutrition-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:10px;align-items:end;padding:0 0 8px;border-bottom:1px solid var(--line)}
+#batchForm.nutrition-entry .nutrition-context p{margin:0;font-size:13px;line-height:1.35;align-self:center;overflow-wrap:anywhere}
+#batchForm.nutrition-entry .nutrition-context label{margin:0;min-width:0;font-size:11px;color:var(--muted)}
+#batchForm.nutrition-entry .nutrition-context select{width:100%;min-width:0;margin:3px 0 0;min-height:44px;font-size:15px}
+#batchForm.nutrition-entry .food-filters{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px}
+#batchForm.nutrition-entry .food-filters .btn{flex:0 0 auto;padding:5px 8px;font-size:12px;min-height:44px}
+#batchForm.nutrition-entry #foodList.composer-results{max-height:none;overflow:visible;overscroll-behavior:auto}
+#batchForm.nutrition-entry .atelier-result-main{gap:7px}
+#batchForm.nutrition-entry .atelier-result-copy b{font-size:14px;line-height:1.35}
+#batchForm.nutrition-entry .atelier-result-copy small{font-size:11px}
+#batchForm.nutrition-entry .atelier-result-details summary{font-size:12px;min-height:36px}
+#batchForm.nutrition-entry .family-cart-selection{color:var(--accent);font-weight:650}
+#batchForm.nutrition-entry .nutrition-portion:not([hidden]){display:grid;gap:12px;margin:10px 0 16px;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:0 6px 18px #0000000a;scroll-margin:12px}
+#batchForm.nutrition-entry .nutrition-portion-title{display:flex;justify-content:space-between;align-items:start;gap:8px}
+#batchForm.nutrition-entry .nutrition-portion-title>div{display:grid;gap:4px;min-width:0}
+#batchForm.nutrition-entry .nutrition-portion-title small{font-size:12px;font-weight:600;color:var(--muted)}
+#batchForm.nutrition-entry .nutrition-portion-title b{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+#batchForm.nutrition-entry .nutrition-portion-title button{flex:0 0 44px;min-height:44px;margin:0}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity{display:flex;gap:8px;align-items:center;width:100%;min-width:0}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity input{flex:1;min-width:0;width:0;min-height:56px;margin:0;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;text-align:center}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity select{flex:1;min-width:0;max-width:58%;min-height:48px;margin:0;font-size:14px}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity>span{padding:0 8px;font-size:16px}
+#batchForm.nutrition-entry .nutrition-quick-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#batchForm.nutrition-entry .nutrition-quick-presets button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font:600 13px/1.2 system-ui;padding:4px 1px}
+#batchForm.nutrition-entry .nutrition-quick-presets button[aria-pressed=true]{background:var(--primary);color:var(--on-primary,#fff);border-color:var(--primary)}
+#batchForm.nutrition-entry .nutrition-portion-nutrients{margin:0;padding:8px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums;line-height:1.5}
+#batchForm.nutrition-entry .nutrition-portion-actions{display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
+#batchForm.nutrition-entry .nutrition-portion-actions .btn{min-width:0;min-height:48px;padding:8px 5px;white-space:normal;line-height:1.25;font-size:13px}
+#batchForm.nutrition-entry .meal-save[data-empty=true] {display:none}
+#batchForm.nutrition-entry .meal-save[data-empty=false]{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
+#batchForm.nutrition-entry #cartQuickSave{grid-column:1/-1}
+#batchForm.nutrition-entry #cartAmountOverview{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#batchForm.nutrition-entry #cartReview{grid-column:2;grid-row:1}
+#batchForm.nutrition-entry #cartOverview{grid-column:1;grid-row:1;font-size:14px;font-weight:650;line-height:1.35}
+#batchForm.nutrition-entry .nutrition-more{min-height:48px;border-top:1px solid var(--line)}
+@media(max-width:359px){
+  #batchForm.nutrition-entry .atelier-result-main .adaptive-food-glyph{display:none}
+  #batchForm.nutrition-entry .nutrition-portion:not([hidden]){padding:11px}
+  #batchForm.nutrition-entry .nutrition-context{gap:7px}
+}

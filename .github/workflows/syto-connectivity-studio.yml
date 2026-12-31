@@ -20,6 +20,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: node tests/connectivity-studio-browser.cjs
+      - run: node --test tests/nutrition-flow-browser.cjs
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
