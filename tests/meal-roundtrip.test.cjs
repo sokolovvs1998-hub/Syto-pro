@@ -21,7 +21,7 @@ function setup(){
     const $=()=>form,mealSearchContext=()=>({query:"мол"}),restoreMealSearchContext=q=>log.search=q;
     function foodPicker(){cart=[];cartDay=day;fields.template.value="";}
     const mealDraftFoodItem=product=>({product,grams:100}),renderCart=()=>{},notify=()=>{},
-      focusCartPortion=i=>log.focus=i,rememberScanDraft=()=>log.draft=structuredClone(cart),
+      showQuickMealPortion=i=>log.focus=i,rememberScanDraft=()=>log.draft=structuredClone(cart),
       finite=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b,change=async fn=>{fn(state);S=structuredClone(state);dateIndex=null;return true},
       done=()=>{},id=()=>"added",C={snapshot:structuredClone};
     ${block(ui,"function storedFoodItem(","function readMeasure(")}
@@ -54,6 +54,7 @@ test("scanner return retains template, search and updated draft",()=>{
   assert.equal(fields.template.value,"До работы");
   assert.equal(log.search.query,"мол");
   assert.equal(log.draft.length,2);
+  assert.equal(log.focus,1);
 });
 test("saving after a scan affects the selected day once and recalculates all macros",async()=>{
   const {api,state}=setup();

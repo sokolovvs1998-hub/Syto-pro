@@ -133,9 +133,9 @@ const fill = async (page, form, values) => {
     await page.locator(`#${form} [name=${field}]`).fill(String(value));
 };
 const formSubmit = (page, form) =>
-  page
+  form==="batchForm"?page.locator("#cartQuickSave").click():page
     .locator(`#${form} button`)
-    .filter({ hasText: /^(Сохранить|Показать)/ })
+    .filter({ hasText: /^(Сохранить|Показать|Записать)/ })
     .first()
     .click();
 const stable = (page) => page.locator("dialog").waitFor({ state: "hidden" });

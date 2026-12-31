@@ -20,6 +20,7 @@ import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.ZoneId
 import kotlin.reflect.KClass
 
 @CapacitorPlugin(name = "SytoHealthConnect")
@@ -171,8 +172,11 @@ class SytoHealthConnectPlugin : Plugin() {
             .put("origin", listOfNotNull(record.metadata.dataOrigin.packageName, record.metadata.device?.model)
                 .joinToString(" · ").take(200))
             .put("start", start.toEpochMilli()).put("end", end.toEpochMilli())
-            .put("offset", zone?.totalSeconds?.div(60) ?: JSONObject.NULL)
-            .put("offsetEnd", endZone?.totalSeconds?.div(60) ?: JSONObject.NULL)
+            // Older Samsung Health records can omit zone offsets. Use the phone's
+            // zone at each instant (including DST) and label it as an estimate.
+            .put("offset", (zone ?: ZoneId.systemDefault().rules.getOffset(start)).totalSeconds / 60)
+            .put("offsetEnd", (endZone ?: ZoneId.systemDefault().rules.getOffset(end)).totalSeconds / 60)
+            .put("zone", if (zone == null || endZone == null) "Часовой пояс телефона (оценка)" else JSONObject.NULL)
             .put("updatedAt", record.metadata.lastModifiedTime.toEpochMilli())
             .put("value", value).put("method", method).put("activity", activity ?: JSONObject.NULL)
         return when (record) {

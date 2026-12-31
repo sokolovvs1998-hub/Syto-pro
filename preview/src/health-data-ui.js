@@ -122,7 +122,8 @@ async function atelierForegroundHealthSync(force=false,retries=5){
     if(stale())return;
     if(!Array.isArray(response.records))throw Error("invalid-import");
     const plan=Health.planImport(Health.state(S),provider,response.records,range,now);
-    if(plan.counts.added+plan.counts.updated){
+    // A successful repeat read is still a synchronization, even with no new rows.
+    if(plan.counts.added+plan.counts.updated+plan.counts.unchanged){
       const ok=await change(s=>{const h=Health.writable(s);h.records=plan.records;h.sources[provider]={enabled:true,lastImport:now};});
       if(!ok)throw Error("save");
     }
@@ -206,6 +207,19 @@ function watchStatus(provider){
   if(atelierSyncMessage)return atelierSyncMessage;
   return (atelierSyncEnabled(provider)?"Автообновление":"Ручной импорт")+(src.lastImport?" · "+new Date(src.lastImport).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"");
 }
+function healthCoverageCard(native){
+  const dates=Array.from({length:7},(_,i)=>shift(today(),i-6));
+  const reasons={"source-conflict":"Выберите источник","source-missing":"Нет выбранного источника","overlap":"Пересечение записей","cross-day":"Интервал пересекает полночь",missing:"Нет данных",present:"Есть данные"};
+  const rows=["steps","sleep","resting","hrv","active","workout","weight","distance","fat","heart"].map(type=>{
+    const series=importedHealthSeries(type), cells=Health.coverage(series,dates);
+    const received=cells.filter(c=>c.status==="present").length;
+    const selected=series.sources.find(s=>s.key===series.selected);
+    const latest=cells.at(-1);
+    const warning=latest.status==="present"?"":reasons[latest.status];
+    return '<div class="health-coverage-row"><div class="health-coverage-label"><b>'+esc(Health.metrics[type][0])+'</b><small>'+esc(selected?selected.origin:series.sources.length?"Несколько источников":"Не поступало")+'</small></div><div class="health-coverage-days">'+cells.map(c=>'<span role="img" data-status="'+c.status+'" title="'+esc(c.date+" · "+reasons[c.status])+'" aria-label="'+esc(c.date+" · "+reasons[c.status])+'"></span>').join("")+'</div><div class="health-coverage-right"><b>'+received+'/7</b>'+ (warning?'<small>'+esc(warning)+'</small>':'')+(series.sources.length?'<button class="btn plain" type="button" data-action="health-source-select" data-id="'+type+'">Источник</button>':'')+'</div></div>';
+  }).join("");
+  return '<section class="health-coverage"><div class="row between"><div><h3>Качество данных с устройств</h3><p class="muted">'+esc(dateLabel(dates[0]))+' — '+esc(dateLabel(dates[6]))+'</p></div><span class="health-coverage-tag">7 дней</span></div><div class="health-coverage-legend"><span><i data-status="present"></i> Есть данные</span><span><i data-status="source-conflict"></i> Требует проверки</span><span><i data-status="missing"></i> Нет данных</span></div>'+rows+'<p class="muted">Ячейка означает, что день содержит показатель, а не что он записан полностью. Пропуски не равны нулю.</p>'+(native?'<button class="btn secondary full" type="button" data-action="health-open" data-id="'+native+'">Проверить доступ и импорт</button>':'')+'</section>';
+}
 function healthSettingsCard() {
   const local = Health.state(S),
     native = SytoPlatform.healthProvider();
@@ -235,6 +249,7 @@ function healthSettingsCard() {
     <p class="muted">Отключение импорта не отзывает системные разрешения и не удаляет сохранённые записи.</p>
     ${native==="android"?watchAccessHint():""}
     ${providerCard}
+    ${native||local.records.length?healthCoverageCard(native):""}
     ${native&&local.sources[native]?.enabled?atelierSyncControls(native):""}
     ${local.records.length?atelierSourceSettings():""}
     ${local.records.length ? '<button class="btn secondary" data-action="health-records">Записи и совпадающие измерения</button>' : ""}
@@ -387,7 +402,7 @@ function healthRecordsForm() {
     <label>Источник для графика<select name="source"><option value="">Автоматически, если источник один</option>
        ${data.sources.map((s) => `<option value="${esc(s.key)}" ${local.choices[type] === s.key ? "selected" : ""}>${healthProviderLabel(s.provider)} · ${esc(s.origin)} · ${methodNames[s.method] || s.method}</option>`).join("")}</select></label>
     ${data.sources.length ? '<button class="btn secondary" type="submit">Сохранить источник</button>' : ""}
-    <p class="notice">Для графика используется один источник и метод. Дней без выбранного источника: ${data.unresolved}. Дней с пересечением в источнике: ${data.overlapping}. Записей с интервалом через полночь, оставленных только в списке: ${data.crossDay}. Сон относится к дате окончания записи.</p>
+    <p class="notice">Для графика используется один источник и метод. Дней без выбранного источника: ${data.unresolved}. Дней с пересечением в источнике: ${data.overlapping}. Точных дублей исключено из расчётов: ${data.duplicates}. Записей с интервалом через полночь, оставленных только в списке: ${data.crossDay}. Сон относится к дате окончания записи.</p>
     </form><p class="muted">Фильтр меняет только список записей, но не данные на графике.</p><div class="row between wrap health-list-paging"><button class="btn secondary" data-action="health-list-prev" ${healthListPage===0?"disabled":""}>Назад</button><span role="status" id="healthListCount">${matching.length?num(healthListPage*healthListSize+1)+"–"+num(Math.min((healthListPage+1)*healthListSize,matching.length))+" из "+num(matching.length):"0 записей"}</span><button class="btn secondary" data-action="health-list-next" ${healthListPage+1>=pages?"disabled":""}>Далее</button></div>${rows.length ? rows.map((row) => healthRecordMarkup(row, true)).join("") : '<p class="empty">Записей этого типа для выбранного источника пока нет.</p>'}`,
   );
 }

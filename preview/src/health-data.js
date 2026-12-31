@@ -240,12 +240,25 @@
       ? checkedDate(row.end, row.offsetEnd ?? row.offset)
       : checkedDate(row.start, row.offset);
   const valueOf = (row) => row.correction?.value ?? row.value;
+  // Exact duplicates from the same selected source are safe to collapse for display.
+  // Never merge differing intervals, values, stages or corrected measurements.
+  function uniqueSamples(rows) {
+    const seen=new Set(), result=[];
+    for(const row of rows){
+      const key=JSON.stringify([sourceKey(row),row.start,row.end,row.offset,row.offsetEnd,row.value,row.correction?.value??null,row.sleepStages??null,row.activity??null]);
+      if(seen.has(key))continue;
+      seen.add(key);result.push(row);
+    }
+    return result;
+  }
   function daily(data, type) {
     if (!Object.hasOwn(metrics, type)) throw Error("invalid-type");
     const groups = new Map(),
       typesources = new Map(),
       reducer = metrics[type][2];
     let crossDay = 0;
+    const issuesByDate=new Map();
+    let duplicates=0;
     for (const row of data.records) {
       if (row.type !== type || (type==="sleep" && row.method==="session")) continue;
       const key = sourceKey(row),
@@ -265,6 +278,7 @@
         ) !== date
       ) {
         crossDay++;
+        issuesByDate.set(date,"cross-day");
         continue;
       }
       if (!groups.has(date)) groups.set(date, new Map());
@@ -281,14 +295,15 @@
     for (const [date, bySource] of groups) {
       if (!selected || !bySource.has(selected)) {
         unresolved++;
+        issuesByDate.set(date,selected?"source-missing":"source-conflict");
         continue;
       }
-      const samples = bySource
-        .get(selected)
-        .sort(
+      const all=bySource.get(selected);
+      const samples = uniqueSamples(all).sort(
           (a, b) =>
             a.start - b.start || a.end - b.end || a.id.localeCompare(b.id),
         );
+      duplicates+=all.length-samples.length;
       let lastEnd = -1,
         lastStart = -1,
         conflict = false;
@@ -303,6 +318,7 @@
       }
       if (conflict) {
         overlapping++;
+        issuesByDate.set(date,"overlap");
         continue;
       }
       const total = samples.reduce((sum, r) => sum + valueOf(r), 0);
@@ -322,17 +338,26 @@
       unresolved,
       overlapping,
       crossDay,
+      duplicates,
+      issuesByDate,
     };
   }
   function sleepTimeline(data,date){
     const series=daily(data,"sleep"),selected=series.selected;
-    const rows=data.records.filter(r=>r.type==="sleep"&&measurementDate(r)===date&&sourceKey(r)===selected).sort((a,b)=>a.start-b.start);
+    const rows=uniqueSamples(data.records.filter(r=>r.type==="sleep"&&measurementDate(r)===date&&sourceKey(r)===selected)).sort((a,b)=>a.start-b.start);
     if(!series.observations.has(date)||!rows.length)return {status:"unavailable",segments:[],source:null};
     const segments=rows.flatMap(r=>r.sleepStages||[]).sort((a,b)=>a.start-b.start);
     if(!segments.length)return {status:"legacy",segments:[],source:selected};
     const duration=Object.fromEntries(sleepStageKinds.map(k=>[k,0]));
     for(const s of segments)duration[s.kind]+=(s.end-s.start)/60000;
     return {status:rows.every(r=>r.sleepStages)?"recorded":"partial",segments,duration,source:selected,start:rows[0].start,end:Math.max(...rows.map(r=>r.end)),corrected:rows.some(r=>r.correction!=null),provider:rows[0].provider,offset:rows[0].offset};
+  }
+  function coverage(series, dates) {
+    return dates.map(date=>({
+      date,
+      value:series.observations.has(date)?series.observations.get(date):null,
+      status:series.observations.has(date)?"present":series.issuesByDate?.get(date)||"missing",
+    }));
   }
   function removeProvider(data, provider) {
     const h = writable(data);
@@ -357,5 +382,6 @@
     sourceKey,
     removeProvider,
     sleepTimeline,
+    coverage,
   };
 })(globalThis);

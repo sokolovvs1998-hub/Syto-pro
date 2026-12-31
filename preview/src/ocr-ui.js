@@ -24,7 +24,7 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
   resetOCR();
   openSheet(
     "Распознать этикетку",
-    `<form id="ocrForm">
+    `<form id="ocrForm" class="scan-studio">
     <input type="hidden" name="barcode" value="${esc(barcode)}">
     <div class="row wrap scan-actions">
     <label class="btn secondary scan-file">Сфотографировать этикетку<input type="file" id="ocrCapture" accept="image/*" capture="environment"></label>
@@ -36,7 +36,8 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
     <label class="check"><input type="checkbox" name="contrast">Усилить контраст</label>
     <button class="btn secondary full" type="button" data-action="ocr-run" disabled>Распознать текст</button>
     <p id="ocrStatus" class="muted" role="status">Фото обрабатывается на устройстве.</p>
-    <label>Текст этикетки<textarea rows="6" name="text" maxlength="16000" placeholder="Результат появится здесь. Можно поправить текст.">${esc(text)}</textarea></label>
+    <section id="ocrFields" class="scan-studio-result" aria-live="polite"><h3>Пищевая ценность</h3><p class="muted">Сфотографируйте таблицу БЖУ крупно, без бликов.</p></section>
+    <details class="scan-raw-details"><summary>Текст распознавания / ручная правка</summary><label>Текст с этикетки<textarea rows="6" name="text" maxlength="16000" placeholder="Например: На 100 г, Белки 8 г, Жиры 3 г…">${esc(text)}</textarea></label></details>
     <label>Данные на этикетке<select name="basis">
     ${[
       ["", "Определить по этикетке"],
@@ -49,10 +50,18 @@ function openLabelOCR(barcode = "", text = "", savedBasis = "") {
           `<option value="${value}" ${value === savedBasis ? "selected" : ""}>${label}</option>`,
       )
       .join("")}</select></label>
-    <button class="btn full" type="submit">Проверить распознанные данные</button>
+    <button class="btn full" type="submit">Проверить поля</button>
     <button class="btn plain full" type="button" data-action="scan-from-ocr">К штрихкоду</button>
     </form>`,
   );
+  renderOCRFields($("#ocrForm"));
+}
+function renderOCRFields(form){
+  const parsed=SytoLabel.parse(form.elements.text.value,{basis:form.elements.basis.value});
+  const known=["k","p","f","c"].filter(k=>Number.isFinite(parsed.fields[k]));
+  form.querySelector("#ocrFields").innerHTML='<h3>Пищевая ценность '+(parsed.unit?"на 100 "+(parsed.unit==="ml"?"мл":"г"):"")+'</h3><div class="scan-studio-nutrients">'+[["ккал","k"],["Белки","p"],["Жиры","f"],["Углеводы","c"]].map(([label,k])=>'<div><strong>'+(known.includes(k)?fmt(parsed.fields[k],1):"—")+'</strong><small>'+label+'</small></div>').join("")+'</div><p class="muted">'+(known.length===4?"Проверьте все значения с упаковкой.":known.length?"Не все поля прочитаны. Остальные можно заполнить в карточке.":form.elements.text.value?"Точные значения не найдены. Уточните единицы или заполните карточку вручную.":"Сфотографируйте таблицу БЖУ крупно, без бликов.")+'</p>';
+  if(parsed.unclear.length)form.querySelector("#ocrFields").insertAdjacentHTML("beforeend",'<p class="notice">Есть неоднозначные значения — они оставлены пустыми.</p>');
+  return parsed;
 }
 async function ocrPreview(form) {
   const image = form.querySelector("#ocrPreview");
@@ -99,12 +108,14 @@ document.addEventListener("change", async (event) => {
     await ocrPreview(form);
   }
   if (field.name === "contrast" && ocrFile) await ocrPreview(form);
+  if (field.name === "basis")renderOCRFields(form);
   if(field.name==="language"&&ocrRequest){cancelOCR(form);form.querySelector("#ocrStatus").textContent="Язык изменён. Запустите распознавание снова.";}
 });
 document.addEventListener("input",event=>{
  const field=event.target,form=field.form;
- if(form?.id!=="ocrForm"||field.name!=="text"||!ocrRequest)return;
- cancelOCR(form);form.querySelector("#ocrStatus").textContent="Распознавание остановлено. Ваш текст сохранён в черновике.";
+ if(form?.id!=="ocrForm"||field.name!=="text")return;
+ if(ocrRequest){cancelOCR(form);form.querySelector("#ocrStatus").textContent="Распознавание остановлено. Ваш текст сохранён в черновике.";}
+ renderOCRFields(form);
 });
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
@@ -147,9 +158,13 @@ document.addEventListener("click", async (event) => {
     });
     if (!ocrWorkCurrent(request,ocrRequest,ocrFormOpen(form))) return;
     form.elements.text.value = result.text.slice(0, 16000);
-    status.textContent = result.text.trim()
-      ? "Текст получен. Проверьте числа и единицы."
-      : "Текст не прочитан. Попробуйте повернуть фото или усилить контраст.";
+    const parsed=renderOCRFields(form);
+    const count=["k","p","f","c"].filter(k=>Number.isFinite(parsed.fields[k])).length;
+    status.textContent = count===0
+      ? "Не удалось уверенно прочитать БЖУ. Снимите таблицу крупнее или заполните вручную."
+      : result.confidence<55 ? "Низкая уверенность распознавания. Обязательно сверьте числа с упаковкой."
+      : "Текст получен. Проверьте распознанные поля и единицы.";
+    form.dataset.ocrLowConfidence=String(!Number.isFinite(result.confidence)||result.confidence<55);
     form.dataset.elapsedMs = String(Math.round(performance.now() - started));
     rememberScanDraft();
   } catch {
@@ -204,7 +219,8 @@ document.addEventListener("submit", (event) => {
   ];
   const payload = {
     id: old?.id,
-    name: parsed.name || old?.name,
+    // The first OCR line is often a fragment of ingredients or a corrupted heading.
+    name: old?.name || (form.dataset.ocrLowConfidence==="true" ? "" : SytoScan.readableName(parsed.name)) || "",
     unit: parsed.unit || old?.unit || "g",
     category23: old?.category23,
     portions,

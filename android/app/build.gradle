@@ -3,6 +3,8 @@ apply plugin: 'org.jetbrains.kotlin.android'
 
 def withHealth = !project.hasProperty('sytoWithoutHealth')
 def summitPreview = project.hasProperty("sytoSummitPreview")
+def studioPreview = project.hasProperty("sytoStudioPreview")
+if (summitPreview && studioPreview) throw new GradleException("Select only one preview variant.")
 def localSigner = [
     store: System.getenv('SYTO_SIGNING_STORE'),
     password: System.getenv('SYTO_SIGNING_STORE_PASSWORD'),
@@ -23,6 +25,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 10
         versionName "1.0.0-rc.1"
+        if (studioPreview) {
+            versionCode 12
+            versionName "1.0.0-nutrition.2"
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -32,6 +38,7 @@ android {
     }
     sourceSets {
         if (summitPreview) debug.res.srcDir "src/summit/res"
+        if (studioPreview) debug.res.srcDir "src/studio/res"
         main.java.srcDir withHealth ? 'src/health/java' : 'src/legacy/java'
         if (withHealth) {
             debug.manifest.srcFile 'src/health/AndroidManifest.xml'
@@ -51,6 +58,7 @@ android {
     buildTypes {
         debug {
             if (summitPreview) applicationIdSuffix ".summit"
+            if (studioPreview) applicationIdSuffix ".studio"
             if (hasLocalSigner) signingConfig signingConfigs.retained
         }
         release {

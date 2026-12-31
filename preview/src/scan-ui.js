@@ -40,20 +40,20 @@ document.addEventListener("visibilitychange", () => {
 function openScanner(code = "") {
   scannedProduct = null;
   openSheet(
-    "Штрихкод продукта",
-    `<form id="scanForm">
-    <div class="row wrap scan-actions">
-    <button class="btn secondary" type="button" data-action="scan-live">Включить камеру</button>
-    <label class="btn secondary scan-file">Сфотографировать штрихкод<input id="scanCapture" type="file" accept="image/*" capture="environment"></label>
+    "Сканер продуктов",
+    `<form id="scanForm" class="scan-studio">
+    <div class="scan-studio-hero"><div class="scan-studio-mark" aria-hidden="true">▥</div><div><h3>Код на упаковке</h3><p>Штрихкод EAN / UPC или квадратный код маркировки Data Matrix.</p></div></div>
+    <button class="btn full" type="button" data-action="scan-live">Включить камеру</button>
+    <div class="scan-studio-tools">
+    <label class="btn secondary scan-file">Снять фото<input id="scanCapture" type="file" accept="image/*" capture="environment"></label>
     <label class="btn secondary scan-file">Из галереи<input id="scanPhoto" type="file" accept="image/*"></label>
     </div>
     <div class="family-scan-frame"><video id="scanVideo" playsinline muted hidden aria-label="Камера для штрихкода"></video><div class="family-scan-guide" aria-hidden="true"><i></i></div></div>
     <label>Штрихкод<input name="code" inputmode="numeric" pattern="[0-9]{8,14}" minlength="8" maxlength="14" required autocomplete="off" value="${esc(code)}"></label>
-    <p class="muted">Сначала проверим встроенный каталог. Если вы запустите поиск в Open Food Facts через интернет, будет передан только штрихкод. Фото останется на устройстве.</p>
+    <p class="muted scan-privacy">Сначала ищем на устройстве, затем в Open Food Facts. В сеть передаётся только GTIN; фото и серийный номер остаются на устройстве.</p>
     <button class="btn full" type="submit">Найти продукт</button>
-    <button class="btn plain full" type="button" data-action="scan-manual">Ввести данные с этикетки</button>
-    <button class="btn plain full" type="button" data-action="ocr-open">Распознать этикетку</button>
-    <p id="scanStatus" role="status"></p><div id="scanResult"></div>
+    <p id="scanStatus" role="status" aria-live="polite"></p><div id="scanResult"></div>
+    <div class="scan-studio-fallback"><h3>Нет кода или продукта?</h3><div class="scan-studio-tools"><button class="btn secondary" type="button" data-action="ocr-open">Фото БЖУ</button><button class="btn plain" type="button" data-action="scan-manual">Ввести вручную</button></div></div>
     ${returnToMeal ? '<button class="btn plain full" type="button" data-action="back-to-meal">Вернуться к приёму пищи</button>' : ""}
     </form>`,
   );
@@ -87,7 +87,7 @@ async function liveScan(button) {
       closeStream();
       return;
     }
-    status.textContent = "Наведите камеру на штрихкод.";
+    status.textContent = "Наведите камеру на штрихкод или квадратный код маркировки.";
     const frame = SytoScan.cameraDecoder(video);
     const next = async () => {
       if (!active) return;
@@ -123,7 +123,8 @@ document.addEventListener("click", async (event) => {
   if (!button) return;
   if (button.dataset.action === "scan-live") await liveScan(button);
   if (button.dataset.action === "scan-direct") {
-    returnToMeal = null;
+    foodPicker(mealGuess());
+    saveMealDraft();
     openScanner();
   }
   if (button.dataset.action === "scan-food") {
@@ -185,7 +186,8 @@ document.addEventListener("submit", async (event) => {
     if(!scanIsCurrent(form,token)||form.elements.code.value.trim()!==code)return;
     const found = await barcodeLookup(code, local, navigator.onLine);
     if (!scanIsCurrent(form,token) || form.elements.code.value.trim() !== code) return;
-    if (!nutrient(found.product)) throw new Error("incomplete");
+    if (!nutrient(found.product) || !SytoScan.readableName(found.product.name)) throw new Error("incomplete");
+    if (found.product.barcode && !SytoScan.equivalent(found.product.barcode,code)) throw new Error("identity");
     const product = found.product;
     scannedProduct = product;
     status.textContent =
@@ -194,13 +196,20 @@ document.addEventListener("submit", async (event) => {
         : found.source === "cache"
           ? "Сохранённый результат Open Food Facts · ODbL"
           : "Open Food Facts · ODbL. Сверьте данные с упаковкой.";
-    result.innerHTML = `<article class="card"><h3>${esc(product.name)}</h3><p>${fmt(product.k, 1)} ккал / 100 ${product.unit === "ml" ? "мл" : "г"} · Б ${fmt(product.p, 1)} · Ж ${fmt(product.f, 1)} · У ${fmt(product.c, 1)}</p>
+    result.innerHTML = `<article class="card scan-studio-result"><small>На 100 ${product.unit === "ml" ? "мл" : "г"}</small><h3>${esc(product.name)}</h3><div class="scan-studio-nutrients">${[["ккал","k"],["Белки","p"],["Жиры","f"],["Углеводы","c"]].map(([label,key])=>`<div><strong>${Number.isFinite(product[key])?fmt(product[key],1):"—"}</strong><small>${label}</small></div>`).join("")}</div>
+      ${["k","p","f","c"].some(key=>!Number.isFinite(product[key]))?'<p class="notice">Часть значений отсутствует. Сверьте упаковку.</p>':""}
       <button class="btn secondary full" type="button" data-action="scan-save">${!returnToMeal ? "Сохранить в каталог" : scannedMealIndex(returnToMeal.items,product)>=0 ? "Изменить выбранную порцию" : "Добавить к приёму пищи"}</button>
       <button class="btn plain full" type="button" data-action="scan-edit">Исправить карточку</button></article>`;
   } catch (error) {
     if(!scanIsCurrent(form,token))return;
+    if(error.message==="offline" && !navigator.onLine){
+      status.textContent="В каталоге устройства этот код не найден.";
+      result.innerHTML='<div class="scan-studio-fallback"><button class="btn secondary full" type="button" data-action="scan-online">Найти в Open Food Facts</button><small>В интернет уйдёт только GTIN продукта.</small></div>';
+      return;
+    }
     status.textContent =
       {
+        identity:"Ответ содержит другой штрихкод. Продукт не добавлен.",
         missing: "В базе нет этого штрихкода. Можно занести этикетку вручную.",
         incomplete:
           "В базе не хватает данных. Сверьте или внесите этикетку вручную.",

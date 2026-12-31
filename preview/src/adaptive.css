@@ -287,3 +287,43 @@ body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
 .everyday-workout-footer .btn {margin:0;min-height:44px;}
 @media(max-width:365px){#athlete-rows .athlete-exercise{padding:.65rem .45rem}#athlete-rows .athlete-set{padding:.4rem}#athlete-rows .athlete-set-main{gap:.25rem;grid-template-columns:1rem minmax(0,1fr) minmax(0,1fr) 44px}.everyday-workout-time b{font-size:1.35rem}}
 :root[data-short-viewport="true"] #sheetbody .everyday-workout-bar,:root[data-short-viewport="true"] #sheetbody .everyday-workout-footer {position:static;}
+
+/* Scan Studio — isolated, responsive to the existing theme. */
+#scanForm.scan-studio,#ocrForm.scan-studio{display:grid;gap:12px;min-width:0}
+.scan-studio-hero{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--soft);color:var(--ink)}
+.scan-studio-hero h3,.scan-studio-fallback h3,.scan-studio-result h3{margin:0 0 6px;overflow-wrap:anywhere}
+.scan-studio-hero p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.45}
+.scan-studio-mark{display:grid;place-items:center;width:54px;height:54px;background:var(--card);border-radius:16px;font-size:34px;color:var(--accent)}
+.scan-studio-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scan-studio-tools .btn{min-height:46px;white-space:normal;text-align:center}
+.scan-studio .scan-privacy{font-size:.8rem;margin:0;line-height:1.45}
+.scan-studio-result,.scan-studio-fallback{padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line);min-width:0}
+.scan-studio-result>small{color:var(--muted);font-size:.8rem}
+.scan-studio-result .btn{margin-top:8px}
+.scan-studio-nutrients{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.scan-studio-nutrients>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px 5px;text-align:center;background:var(--soft);border-radius:12px}
+.scan-studio-nutrients strong{font-size:clamp(1rem,4vw,1.4rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scan-studio-nutrients small{font-size:.67rem;color:var(--muted);overflow-wrap:anywhere}
+.scan-raw-details{border:1px solid var(--line);border-radius:14px;padding:12px}
+.scan-raw-details summary{cursor:pointer;color:var(--muted);font-size:.88rem;font-weight:600}
+.scan-raw-details[open] label{margin-top:12px}
+.scan-studio #scanStatus:empty{display:none}
+.health-coverage{border:1px solid var(--line);border-radius:20px;padding:14px;margin:12px 0;background:var(--card);min-width:0}
+.health-coverage h3{font-size:1.05rem;margin:0 0 4px}
+.health-coverage .row p{margin:0;font-size:.8rem}
+.health-coverage-tag{font-size:.75rem;padding:5px 10px;border-radius:20px;background:var(--soft);color:var(--accent);white-space:nowrap}
+.health-coverage-legend{display:flex;flex-wrap:wrap;gap:8px 12px;color:var(--muted);font-size:.7rem;margin:14px 0 8px}
+.health-coverage-legend span{display:flex;align-items:center;gap:4px}
+.health-coverage-legend i{width:10px;height:10px;border-radius:3px;display:block}
+.health-coverage-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(68px,1fr) minmax(62px,.75fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.health-coverage-label,.health-coverage-right{min-width:0;display:grid;gap:3px}
+.health-coverage-label b,.health-coverage-right b{font-size:.82rem;overflow-wrap:anywhere}
+.health-coverage-row small{font-size:.68rem;color:var(--muted);overflow-wrap:anywhere;line-height:1.25}
+.health-coverage-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.health-coverage-days span{height:15px;border-radius:4px;background:var(--soft)}
+.health-coverage [data-status="present"]{background:var(--accent)}
+.health-coverage [data-status="source-conflict"],.health-coverage [data-status="source-missing"],.health-coverage [data-status="overlap"],.health-coverage [data-status="cross-day"]{background:#d69b4b}
+.health-coverage [data-status="missing"]{background:var(--line)}
+.health-coverage-right .btn{padding:0;min-height:30px;line-height:1.2;font-size:.69rem;justify-content:flex-start;text-align:left}
+.health-coverage>p{font-size:.78rem;line-height:1.35;margin:10px 0}
+@media(max-width:360px){.health-coverage-row{grid-template-columns:minmax(0,1fr) minmax(65px,1fr)}.health-coverage-right{grid-column:1/-1;display:flex;align-items:center;gap:8px}.scan-studio-nutrients{grid-template-columns:repeat(2,minmax(0,1fr))}}

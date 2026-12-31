@@ -1,0 +1,70 @@
+name: SYTO Connectivity Studio verification
+on:
+  push:
+    branches: [develop/connectivity-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/connectivity-studio-browser.cjs
+      - run: node --test tests/nutrition-flow-browser.cjs
+        env:
+          SYTO_SCREENSHOTS: test-results/nutrition
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-nutrition-ui-checks
+          path: test-results/nutrition
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Install Android SDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$sdkmanager"
+          "$sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+      - run: npm ci
+      - name: Build isolated side-by-side preview
+        run: |
+          npm run build
+          npx cap sync android
+          cd android
+          ./gradlew -PsytoStudioPreview :app:assembleDebug :app:testDebugUnitTest
+      - run: python3 scripts/verify-apk.py
+      - name: Verify Studio package identity
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='app.sytopro.mobile.studio'"
+      - name: Verify development APK signature
+        run: '"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-connectivity-studio-standalone
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
