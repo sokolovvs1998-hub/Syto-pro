@@ -13,3 +13,6 @@ Base: `develop/final-product-rc` at `fe2e37f3c278130564e9983ff00f203334c1453a`.
 ## Verification
 - Local: new regression suite and existing health-data tests (12 tests), including actual ZXing/WASM Data Matrix reading, large record imports, source conflict and duplicate handling.
 - Not yet verified on a physical Galaxy Watch/S26 Ultra: Android permissions, Samsung Health export behavior, actual camera capture, and missing-offset travel history. The device timezone estimate is not proof of the original timezone.
+
+## Side-by-side preview
+Build with `-PsytoStudioPreview` for a separate debug application ID, `app.sytopro.mobile.studio`, and the launcher name «СЫТО Studio». The existing production and Summit packages remain installed and their storage is separate. A new preview starts with an empty diary; use the app's backup export/import only if you want to copy your diary. New Health Connect permissions are required for the separate application.
