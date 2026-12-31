@@ -510,3 +510,17 @@
 #batchForm[data-stage=review] #cartHeading{scroll-margin-top:80px}
 #batchForm[data-stage] .meal-save[data-empty=true]{display:none}
 @media(max-width:360px){#batchForm[data-stage] #foodSearch{font-size:14px}#batchForm[data-stage=portion] #quickMealPortion{padding:12px}}
+/* Keep the query and navigation readable on the narrow outer display. */
+#batchForm.nutrition-entry[data-stage] .atelier-search{grid-template-columns:minmax(0,1fr) 48px;gap:5px}
+#batchForm.nutrition-entry[data-stage] [data-action=scan-food]{width:48px;display:grid;place-items:center;padding:0}
+#batchForm.nutrition-entry[data-stage] [data-action=scan-food] svg{width:26px;height:26px}
+#batchForm.nutrition-entry[data-stage] .everyday-capture{min-width:0;justify-self:stretch}
+#batchForm.nutrition-entry[data-stage] #foodOtherMethods>summary{font-size:12px;justify-content:center;gap:4px;padding:0}
+#batchForm.nutrition-entry[data-stage] .food-filters{display:flex;overflow:visible;flex-wrap:wrap;gap:2px}
+#batchForm.nutrition-entry[data-stage] .food-filters .btn{flex:1 0 auto;min-width:0;font-size:12px;padding:5px 4px}
+#batchForm.nutrition-entry[data-stage] .food-filters .btn[aria-pressed=false]{font-weight:550}
+@media(max-width:375px){
+ #batchForm.nutrition-entry[data-stage] .food-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #batchForm.nutrition-entry[data-stage] .food-filters .btn{width:100%;min-height:38px}
+ #batchForm.nutrition-entry[data-stage] .everyday-capture:not(:has(details[open])){align-self:start}
+}

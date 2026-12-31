@@ -40,6 +40,10 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
         await page.getByRole("button",{name:"Записать еду",exact:true}).first().click();
         await page.locator('#batchForm select[name="meal"]').selectOption("Обед");
+        assert.ok(await page.locator("#batchForm .food-filters").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await page.locator("#foodOtherMethods > summary").click();
+        assert.ok(await page.locator("#foodOtherMethods [data-action=label-food]").isVisible());
+        await page.locator("#foodOtherMethods > summary").click();
         await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
         if(screenshots){await fs.mkdir(screenshots,{recursive:true});await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').waitFor();await page.screenshot({path:path.join(screenshots,"search-"+width+".png")});}
         await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
@@ -109,6 +113,11 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
       await oats.click();
       await page.locator("#quickMealPortion input").fill("180");
       await page.locator("[data-quick-next]").click();
+      await page.locator("#foodSearch").fill("банан 120 мл");
+      await page.locator('[data-action=cartadd][data-id="sr28-09040"]').click();
+      assert.equal(await page.locator("#cartQuickSave").isDisabled(),true);
+      await page.locator("[data-quick-remove]").click();
+      await page.locator("#cartReview").click();
       await page.locator("#foodSearch").fill("банан 0,12 кг");
       await page.locator('[data-action=cartadd][data-id="sr28-09040"]').click();
       assert.equal(await page.locator("#quickMealPortion input").inputValue(),"120");
