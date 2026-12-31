@@ -29,7 +29,7 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
   const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox","--no-proxy-server"]}:{});
   t.after(()=>browser.close());
   const screenshots=process.env.SYTO_SCREENSHOTS;
-  for(const width of [320,390]){
+  for(const width of [320,390,720]){
     await t.test(width+"px: add two products, validate quantity, save, reload, correct",async()=>{
       const context=await browser.newContext({viewport:{width,height:800},locale:"ru-RU",timezoneId:"Europe/Moscow",colorScheme:width===320?"dark":"light",serviceWorkers:"block"});
       try{
@@ -46,7 +46,6 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         const quick=page.locator("#quickMealPortion"),amount=quick.locator("input");
         assert.equal(await quick.isVisible(),true);
         await amount.fill("0");
-        assert.equal(await quick.locator("[data-quick-save]").isDisabled(),true);
         assert.equal(await page.locator("#cartQuickSave").isDisabled(),true);
         assert.equal(await page.evaluate(()=>S.food.length),0);
         await quick.locator("[data-quick-grams='150']").click();
@@ -59,6 +58,9 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector("#foodList")).maxHeight),"none");
         const fits=await quick.evaluate(node=>node.scrollWidth<=node.clientWidth+1);
         assert.equal(fits,true);
+        const saveBox=await page.locator("#cartQuickSave").boundingBox();
+        assert.ok(saveBox&&saveBox.y>=0&&saveBox.y+saveBox.height<=800,"Save is reachable without scrolling to the bottom of the results");
+        assert.equal(await page.locator("#batchForm button[type=submit]").count(),1);
         if(screenshots){await fs.mkdir(screenshots,{recursive:true});await page.screenshot({path:path.join(screenshots,"portion-"+width+".png")});}
         await quick.locator("[data-quick-next]").click();
         assert.equal(await page.locator("#foodSearch").inputValue(),"");
@@ -67,13 +69,14 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         await page.locator("#foodSearch").fill("молоко");
         await page.locator("#foodList [data-action='cartadd']").first().click();
         await quick.locator("input").fill("250");
+        assert.equal(await page.evaluate(()=>Array.from(cart[1].product.name).some(letter=>/\p{L}/u.test(letter)&&!/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(letter))),false,"Russian common-food query should not prioritize an imported mixed-script name");
         // Reverse synchronization: corrections to the full list must update the focused editor as well.
         await page.locator("#cartRows input[data-cart='1']").fill("245");
         assert.equal(await quick.locator("input").inputValue(),"245");
         const expected=await page.evaluate(()=>cart.map(row=>({id:row.product.id,grams:row.grams,date:cartDay,meal:$("#batchForm").elements.meal.value})));
         assert.equal(expected.length,2);
         assert.equal(await page.evaluate(()=>S.food.length),0);
-        await quick.locator("[data-quick-save]").click();
+        await page.locator("#cartQuickSave").click();
         await page.locator("#sheet").waitFor({state:"hidden"});
         const diary=()=>page.evaluate(()=>S.food.map(row=>({id:row.product.id,grams:row.grams,date:row.date,meal:row.meal})));
         assert.deepEqual(await diary(),expected);
@@ -111,7 +114,7 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
       await page.locator('[data-action="scan-save"]').click();
       await page.locator("#quickMealPortion input").fill("95");
       assert.equal(await page.evaluate(()=>S.food.length),0);
-      await page.locator("#quickMealPortion [data-quick-save]").click();
+      await page.locator("#cartQuickSave").click();
       await page.locator("#sheet").waitFor({state:"hidden"});
       assert.deepEqual(await page.evaluate(()=>S.food.map(row=>({meal:row.meal,date:row.date,grams:row.grams,barcode:row.product.barcode}))),[{...target,grams:95,barcode:"4600338010984"}]);
       assert.deepEqual(errors,[]);

@@ -136,6 +136,10 @@
     };
   }
 
+  // Normalization omits unsupported alphabets; that must never turn a mixed-script imported label into a false exact Russian match.
+  function foreignLetters(value){
+    return (String(value||"").match(/\p{L}/gu)||[]).some(letter=>!/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(letter));
+  }
   function ranked(catalog, input, options, allowTypo = false) {
     const q = C.normalize(input).slice(0, 120);
     const codeMatch=/^(?:sr28 )?(\d{5})$/.exec(q);
@@ -143,6 +147,7 @@
     const barcode=/^\d{8,14}$/.test(q)?root.SytoScan?.canonical(q):null;
     const explicitPercentages=percentages(input);
     const textQuery=explicitPercentages.length?C.normalize(String(input).replace(/\d{1,3}(?:[.,]\d{1,3})?\s*%/g," ")).slice(0,120):q;
+    const russianLabelSearch=options.regionalPriority&&/[а-яё]/i.test(String(input))&&!foreignLetters(input)&&!barcode&&!codeMatch&&!fnddsMatch;
     const tokens = textQuery ? textQuery.split(" ") : [];
     const expanded = tokens.map(variants);
     const favorite = options.favorite || new Set();
@@ -193,8 +198,9 @@
         }
       }
       if (!matched || (allowTypo && !typoUsed)) continue;
+      const mixedLabel=russianLabelSearch&&foreignLetters(product.name);
       if (q) {
-        if (name === q) score += 160;
+        if (name === q&&!mixedLabel) score += 160;
         else if (name.startsWith(q)) score += 50;
         if (cooked.test(q) && dry.test(name) && !cooked.test(name)) score -= 65;
         if (dry.test(q) && cooked.test(name) && !dry.test(name)) score -= 65;
@@ -208,6 +214,8 @@
         (fav ? 8 : 0) +
         Math.min(7, used) +
         (last ? 3 : 0);
+      // Keep imported names reachable, but do not rank a lossy normalized title as a Russian exact match.
+      if(mixedLabel&&!fav&&!used&&options.mode!=="recent"&&options.mode!=="frequent")score-=70;
       // Favor known regional sales markets for similarly matching text, never override exact GTIN.
       if(q&&!barcode&&product.source==="Open Food Facts · ODbL"&&Array.isArray(product.market)&&product.market.length)score+=product.market.includes("en:russia")?16:12;
       // Text search prioritizes local labels and general ingredients over US retail labels.

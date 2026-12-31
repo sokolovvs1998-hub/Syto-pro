@@ -446,3 +446,18 @@
   #batchForm.nutrition-entry .nutrition-portion:not([hidden]){padding:11px}
   #batchForm.nutrition-entry .nutrition-context{gap:7px}
 }
+
+/* Verified on 320/390 px: a single confirmation bar, not a second save button. */
+:root #batchForm.nutrition-entry .food-filters{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+:root #batchForm.nutrition-entry .food-filters .btn{flex:0 0 auto;padding-inline:8px}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity input{appearance:textfield;-moz-appearance:textfield}
+#batchForm.nutrition-entry .nutrition-portion .food-quantity input::-webkit-inner-spin-button,#batchForm.nutrition-entry .nutrition-portion .food-quantity input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#batchForm.nutrition-entry .nutrition-portion-actions{grid-template-columns:minmax(0,1fr)}
+:root #batchForm.nutrition-entry .meal-save[data-empty=false]{position:sticky;bottom:0;z-index:2;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:7px 8px max(7px,env(safe-area-inset-bottom));align-items:center}
+#batchForm.nutrition-entry #cartOverview{grid-column:1;grid-row:1;font-size:12px;line-height:1.28}
+#batchForm.nutrition-entry #cartReview{grid-column:2;grid-row:1;min-width:44px;padding:5px 6px;font-size:12px}
+#batchForm.nutrition-entry #cartReview .ico{display:none}
+#batchForm.nutrition-entry #cartQuickSave{grid-column:3;grid-row:1;white-space:normal;min-width:88px;min-height:48px;padding:7px 9px;font-size:13px}
+#batchForm.nutrition-entry #cartAmountOverview{display:none}
+#batchForm.nutrition-entry #cartQuickSave.meal-delete{grid-column:1/-1;grid-row:2}
+:root #sheetbody:has(#batchForm.nutrition-entry .meal-save[data-empty=false]){scroll-padding-bottom:5rem}
