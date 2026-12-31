@@ -28,12 +28,37 @@
     if (typeof code !== "string") return null;
     code = code.trim();
     if (!/^(?:[0-9]{8}|[0-9]{12,14})$/.test(code)) return null;
-    if (format === "upc_e" || (code.length === 8 && !checksum(code))) {
+    if (format === "upc_e" || (!format && code.length === 8 && !checksum(code))) {
       const expanded = expandUPCE(code);
       return expanded && checksum(expanded) ? expanded : null;
     }
     if (!checksum(code)) return null;
     return code.length === 13 && code.startsWith("0") ? code.slice(1) : code;
+  }
+  // Only accept a verified GTIN at the start of a GS1 marking. Never store or send serial/crypto data.
+  function decodeProductCode(value, format) {
+    if (typeof value !== "string") return null;
+    const kind = String(format || "").toLowerCase().replace(/[-_ ]/g, "");
+    if (kind === "datamatrix") {
+      const raw = value.replace(/^(?:\]d2|\u001d)/, "");
+      const match = raw.match(/^(?:\(01\)|01)([0-9]{14})(?=$|\u001d|\(21\)|21|\(10\)|10|\(17\)|17|\(11\)|11|\(91\)|91|\(93\)|93)/);
+      if (!match || !checksum(match[1])) return null;
+      const gtin = match[1];
+      return canonical(gtin.startsWith("0") ? gtin.slice(1) : gtin);
+    }
+    if (kind && !["ean13","ean8","upca","upce","itf","itf14"].includes(kind)) return null;
+    const lengths = {ean13:13,ean8:8,upca:12,upce:8,itf:14,itf14:14};
+    if (kind === "upce" && value.trim().length === 12) return canonical(value,"upca");
+    if (kind && value.trim().length !== lengths[kind]) return null;
+    return canonical(value, kind === "upce" ? "upc_e" : kind || undefined);
+  }
+  function readableName(value) {
+    if (typeof value !== "string") return null;
+    const name = value.normalize("NFC").replace(/\s+/g," ").trim();
+    if (!name || !/\p{L}/u.test(name) || /[\u0000-\u001f\u007f-\u009f\ufffd\u202a-\u202e\u2066-\u2069]/u.test(name)) return null;
+    // Common UTF-8/Windows-1251 mojibake: use another supplied name rather than guessing.
+    if (/(?:[РС][\u0400-\u045f]){3,}|(?:[ÐÑ][\u0080-\u00bf]){2,}/u.test(name)) return null;
+    return name.slice(0,120);
   }
   const validBarcode = (code) => canonical(code) !== null;
   const equivalent = (a, b) =>
@@ -41,11 +66,10 @@
     validBarcode(a);
 
   function fromOpenFoodFacts(code, product) {
-    const name =
-      product?.product_name_ru ||
-      product?.product_name ||
-      product?.generic_name;
-    if (typeof name !== "string" || !name.trim()) throw new Error("incomplete");
+    const name = [product?.product_name_ru, product?.product_name, product?.generic_name]
+      .map(readableName).find(Boolean);
+    if (!name) throw new Error("incomplete");
+    if (product.code != null && !equivalent(String(product.code), code)) throw new Error("identity");
     const data = product.nutriments || {};
     const field = (key, max) => {
       const value = data[key + "_100g"];
@@ -126,7 +150,7 @@
     }
   }
 
-  const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "itf"];
+  const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "itf", "data_matrix"];
   let scriptLoad;
   async function loadZXing() {
     scriptLoad ??= new Promise((resolve, reject) => {
@@ -169,17 +193,13 @@
     const rows = await reader.readBarcodes(
       context.getImageData(0, 0, canvas.width, canvas.height),
       {
-        formats: ["EAN13", "EAN8", "UPCA", "UPCE", "ITF14"],
+        formats: ["EAN13", "EAN8", "UPCA", "UPCE", "ITF14", "DataMatrix"],
         tryHarder: true,
         maxNumberOfSymbols: 1,
       },
     );
     for (const result of rows) {
-      const format =
-        result.format === "UPCE" && result.text.length === 8
-          ? "upc_e"
-          : undefined;
-      const code = canonical(result.text, format);
+      const code = decodeProductCode(result.text, result.format);
       if (code) return code;
     }
     return null;
@@ -190,7 +210,7 @@
     if (detector) {
       try {
         for (const result of await detector.detect(canvas)) {
-          const code = canonical(result.rawValue, result.format);
+          const code = decodeProductCode(result.rawValue, result.format);
           if (code) return code;
         }
       } catch {
@@ -219,7 +239,7 @@
       if (native) {
         try {
           for (const result of await native.detect(canvas)) {
-            const code = canonical(result.rawValue, result.format);
+            const code = decodeProductCode(result.rawValue, result.format);
             if (code) return code;
           }
         } catch {
@@ -287,6 +307,8 @@
   }
   root.SytoScan = {
     validBarcode,
+    decodeProductCode,
+    readableName,
     canonical,
     equivalent,
     fromOpenFoodFacts,
