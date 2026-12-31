@@ -21,6 +21,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/connectivity-studio-browser.cjs
       - run: node --test tests/nutrition-flow-browser.cjs
+        env:
+          SYTO_SCREENSHOTS: test-results/nutrition
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syto-nutrition-ui-checks
+          path: test-results/nutrition
+          if-no-files-found: error
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -41,6 +41,7 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         await page.getByRole("button",{name:"Записать еду",exact:true}).first().click();
         await page.locator('#batchForm select[name="meal"]').selectOption("Обед");
         await page.locator("#foodSearch").fill("рис длиннозёрный отварной");
+        if(screenshots){await fs.mkdir(screenshots,{recursive:true});await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').waitFor();await page.screenshot({path:path.join(screenshots,"search-"+width+".png")});}
         await page.locator('[data-action="cartadd"][data-id="sr28-20445"]').click();
         const quick=page.locator("#quickMealPortion"),amount=quick.locator("input");
         assert.equal(await quick.isVisible(),true);
@@ -80,8 +81,9 @@ test("Nutrition Studio: real diary search, portions, persistence, correction and
         await page.getByRole("heading",{name:"Сегодня",exact:true}).waitFor();
         assert.deepEqual(await diary(),expected);
         await page.locator('#nav [data-page="food"]').click();
+        if(screenshots)await page.screenshot({path:path.join(screenshots,"diary-"+width+".png")});
         const id=await page.evaluate(()=>S.food[0].id);
-        await page.locator('.atelier-food-face[data-id="'+id+'"]').click();
+        await page.locator('.orbit-meal-entries .atelier-food-face[data-id="'+id+'"]').click();
         await page.locator("#portionForm input[data-single]").fill("180");
         await page.locator("#portionForm button[type=submit],#portionForm button.btn.full").first().click();
         await page.locator("#sheet").waitFor({state:"hidden"});
